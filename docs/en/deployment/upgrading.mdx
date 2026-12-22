@@ -201,3 +201,10 @@ Migrations 0026 and 0027 run at startup. They only add a column and two tables: 
 - MCP sessions belong to the API key that opened them: a client that changes keys opens a new session.
 - Changing the URL of an MCP server to another origin forgets its OAuth tokens: sign in to it again.
 - MCP clients registered as public must send their `client_id` when they refresh a token, as OAuth requires.
+
+**Single sign-on** (better-auth 1.7). There is nothing to change at your identity provider: the callback address stays `${APP_URL}/api/auth/oauth2/callback/<provider id>`. Accounts and open sessions are kept too. MetaMCP is stricter with the ID token, though, and checks its signature, issuer, audience and nonce. Standard providers pass these checks. Sign-ins fail with `unable_to_get_user_info` when:
+
+- the provider signs ID tokens with the client secret (HS256) instead of a key published in its JWKS. In authentik, this happens when the provider has no signing key: select one;
+- the `issuer` of the discovery document is not the one written in ID tokens, for example because `OIDC_DISCOVERY_URL` uses an internal host name: use the public address.
+
+Try an SSO sign-in after the upgrade while you still have an administrator session open. better-auth changes nothing in the database, so you can still go back to 3.1.0.

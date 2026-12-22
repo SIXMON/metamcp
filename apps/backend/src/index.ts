@@ -1,11 +1,8 @@
 import express from "express";
 
-import { auth } from "./auth";
-import { runWithAuthRequestContext } from "./lib/access/auth-request-context";
 import { activityLog } from "./lib/activity/activity-log.service";
 import { startUpdateScheduler } from "./lib/mcp-updates/scheduler";
 import {
-  clientAddress,
   requestContextMiddleware,
   trustProxySetting,
 } from "./lib/request-context";
@@ -13,6 +10,7 @@ import { secretsService } from "./lib/secrets/secrets.service";
 import { initializeIdleServers, initializeOnStartup } from "./lib/startup";
 import { assertSecureConfiguration } from "./lib/startup-checks";
 import { httpRateLimit } from "./middleware/rate-limits.middleware";
+import authRouter from "./routers/auth";
 import mcpProxyRouter from "./routers/mcp-proxy";
 import oauthRouter from "./routers/oauth";
 import publicEndpointsRouter from "./routers/public-metamcp";
@@ -51,72 +49,8 @@ app.use((req, res, next) => {
 // Mount OAuth metadata endpoints at root level for .well-known discovery
 app.use(oauthRouter);
 
-// Mount better-auth routes by calling auth API directly
-app.use(async (req, res, next) => {
-  if (req.path.startsWith("/api/auth")) {
-    try {
-      // Create a web Request object from Express request
-      const url = new URL(req.url, `http://${req.headers.host}`);
-      const headers = new Headers();
-
-      // Copy headers from Express request
-      Object.entries(req.headers).forEach(([key, value]) => {
-        if (value) {
-          headers.set(key, Array.isArray(value) ? value[0] : value);
-        }
-      });
-      // better-auth keys its sign-in rate limits on X-Forwarded-For. The
-      // incoming header may be client-supplied (Next.js passes it through
-      // untouched), so hand over the address resolved from trusted proxies.
-      const address = clientAddress(req);
-      if (address) {
-        headers.set("x-forwarded-for", address);
-      } else {
-        headers.delete("x-forwarded-for");
-      }
-
-      // Create Request object
-      const request = new Request(url.toString(), {
-        method: req.method,
-        headers,
-        body:
-          req.method !== "GET" && req.method !== "HEAD"
-            ? JSON.stringify(req.body)
-            : undefined,
-      });
-
-      // Call better-auth directly. The request context lets OIDC profile
-      // mapping hand the groups claim over to the RBAC database hooks.
-      const response = await runWithAuthRequestContext({}, () =>
-        auth.handler(request),
-      );
-
-      // Convert Response back to Express response
-      res.status(response.status);
-
-      // Copy headers. Set-Cookie can repeat (session token, cached session
-      // data...): setting it once per value would keep only the last cookie.
-      response.headers.forEach((value, key) => {
-        if (key.toLowerCase() !== "set-cookie") {
-          res.setHeader(key, value);
-        }
-      });
-      const cookies = response.headers.getSetCookie();
-      if (cookies.length > 0) {
-        res.setHeader("set-cookie", cookies);
-      }
-
-      // Send body
-      const body = await response.text();
-      res.send(body);
-    } catch (error) {
-      logger.error("Auth route error:", error);
-      res.status(500).json({ error: "Internal server error" });
-    }
-    return;
-  }
-  next();
-});
+// Mount better-auth routes (/api/auth)
+app.use(authRouter);
 
 // Mount public endpoints routes (must be before JSON middleware to handle raw streams)
 app.use("/metamcp", publicEndpointsRouter);

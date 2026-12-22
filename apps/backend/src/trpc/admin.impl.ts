@@ -196,11 +196,14 @@ async function createCredentialUser(input: {
   return await runWithAuthRequestContext(
     { bypassSignupRestrictions: true },
     async () => {
-      const user = await ctx.internalAdapter.createUser({
-        name: input.name,
-        email: input.email,
-        emailVerified: true,
-      });
+      const user = await ctx.internalAdapter.createUser(
+        {
+          name: input.name,
+          email: input.email,
+          emailVerified: true,
+        },
+        { method: "admin" },
+      );
       if (!user) {
         throw new Error("Failed to create user");
       }

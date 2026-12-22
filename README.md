@@ -452,6 +452,7 @@ MetaMCP has been tested with popular OIDC providers:
 ### 🔒 **Security Features**
 
 - 🔐 **PKCE (Proof Key for Code Exchange)** enabled by default
+- 🪪 **Verified ID tokens**: signature, issuer, audience and nonce
 - 🛡️ **Authorization Code Flow** with automatic user creation
 - 🔄 **Auto-discovery** of OIDC endpoints
 - 🍪 **Seamless session management** with existing auth system
