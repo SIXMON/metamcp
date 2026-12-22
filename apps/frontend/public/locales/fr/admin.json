@@ -458,7 +458,13 @@
       "mcp_server": {
         "created": "Serveur MCP ajouté",
         "updated": "Serveur MCP modifié",
-        "deleted": "Serveur MCP supprimé"
+        "deleted": "Serveur MCP supprimé",
+        "update_available": "Mise à jour disponible",
+        "version_updated": "Version mise à jour",
+        "version_update_failed": "Mise à jour de version en échec",
+        "version_update_held": "Mise à jour de version en attente",
+        "version_changed": "Version ou outils changés d'eux-mêmes",
+        "update_policy_changed": "Politique de mise à jour modifiée"
       },
       "namespace": {
         "created": "Namespace créé",

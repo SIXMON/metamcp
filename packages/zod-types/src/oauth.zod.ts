@@ -265,6 +265,7 @@ export const OAuthSessionCreateInputSchema = z.object({
   tokens: UpstreamTokenResponseSchema.nullable().optional(),
   code_verifier: z.string().nullable().optional(),
   expected_state: z.string().optional(),
+  token_endpoint: z.string().optional(),
 });
 
 export const OAuthSessionUpdateInputSchema = z.object({
@@ -273,6 +274,7 @@ export const OAuthSessionUpdateInputSchema = z.object({
   tokens: UpstreamTokenResponseSchema.nullable().optional(),
   code_verifier: z.string().nullable().optional(),
   expected_state: z.string().optional(),
+  token_endpoint: z.string().optional(),
 });
 
 // Export repository types
@@ -294,6 +296,9 @@ export const DatabaseOAuthSessionSchema = z.object({
   // this column was added, and rows where the exchange already cleared
   // the value, both carry NULL. NEVER serialized to the frontend.
   expected_state: z.string().nullable(),
+  // Token endpoint the tokens were issued by (NULL for older sessions until
+  // their next refresh).
+  token_endpoint: z.string().nullable(),
   created_at: z.date(),
   updated_at: z.date(),
 });

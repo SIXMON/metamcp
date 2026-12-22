@@ -122,6 +122,7 @@ async function doRefresh(
   );
   const tokenEndpoint = resolveTokenEndpoint({
     clientInformation,
+    issuedBy: session.token_endpoint,
     discovered,
     serverUrl: serverParams.url,
   });
@@ -177,6 +178,7 @@ async function doRefresh(
   await oauthSessionsRepository.upsert({
     mcp_server_uuid: serverParams.uuid,
     tokens: newTokens,
+    token_endpoint: tokenEndpoint,
   });
 
   logger.info(

@@ -15,7 +15,11 @@ const nextConfig = {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
   experimental: {
-    proxyTimeout: 1000 * 120,
+    // Silence allowed on a proxied request. The backend applies the MCP
+    // timeouts set by the administrators; cut before, a long tool call would
+    // fail here while the tool goes on. Read when the server starts, so this
+    // file is part of the image.
+    proxyTimeout: 1000 * 60 * 60,
   },
   async rewrites() {
     // Use localhost for rewrites since frontend and backend run in the same container

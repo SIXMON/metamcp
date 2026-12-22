@@ -44,33 +44,33 @@ jobs:
       run: |
         # Check if the tag name contains -test suffix
         if [[ "$REF_NAME" == *"-test" ]]; then
-          echo "on-main=false" >> $GITHUB_OUTPUT
-          echo "on-test=true" >> $GITHUB_OUTPUT
-          echo "on-docker-per-mcp=false" >> $GITHUB_OUTPUT
+          echo "on-main=false" >> "$GITHUB_OUTPUT"
+          echo "on-test=true" >> "$GITHUB_OUTPUT"
+          echo "on-docker-per-mcp=false" >> "$GITHUB_OUTPUT"
         # Check if the tag name contains -docker-per-mcp suffix
         elif [[ "$REF_NAME" == *"-docker-per-mcp" ]]; then
-          echo "on-main=false" >> $GITHUB_OUTPUT
-          echo "on-test=false" >> $GITHUB_OUTPUT
-          echo "on-docker-per-mcp=true" >> $GITHUB_OUTPUT
+          echo "on-main=false" >> "$GITHUB_OUTPUT"
+          echo "on-test=false" >> "$GITHUB_OUTPUT"
+          echo "on-docker-per-mcp=true" >> "$GITHUB_OUTPUT"
         # Check if the current tag is reachable from the default branch
         elif git merge-base --is-ancestor "$COMMIT_SHA" "origin/$DEFAULT_BRANCH"; then
-          echo "on-main=true" >> $GITHUB_OUTPUT
-          echo "on-test=false" >> $GITHUB_OUTPUT
-          echo "on-docker-per-mcp=false" >> $GITHUB_OUTPUT
+          echo "on-main=true" >> "$GITHUB_OUTPUT"
+          echo "on-test=false" >> "$GITHUB_OUTPUT"
+          echo "on-docker-per-mcp=false" >> "$GITHUB_OUTPUT"
         # Check if the current tag is reachable from test branch
         elif git merge-base --is-ancestor "$COMMIT_SHA" origin/test; then
-          echo "on-main=false" >> $GITHUB_OUTPUT
-          echo "on-test=true" >> $GITHUB_OUTPUT
-          echo "on-docker-per-mcp=false" >> $GITHUB_OUTPUT
+          echo "on-main=false" >> "$GITHUB_OUTPUT"
+          echo "on-test=true" >> "$GITHUB_OUTPUT"
+          echo "on-docker-per-mcp=false" >> "$GITHUB_OUTPUT"
         # Check if the current tag is reachable from docker-per-mcp branch
         elif git merge-base --is-ancestor "$COMMIT_SHA" origin/docker-per-mcp; then
-          echo "on-main=false" >> $GITHUB_OUTPUT
-          echo "on-test=false" >> $GITHUB_OUTPUT
-          echo "on-docker-per-mcp=true" >> $GITHUB_OUTPUT
+          echo "on-main=false" >> "$GITHUB_OUTPUT"
+          echo "on-test=false" >> "$GITHUB_OUTPUT"
+          echo "on-docker-per-mcp=true" >> "$GITHUB_OUTPUT"
         else
-          echo "on-main=false" >> $GITHUB_OUTPUT
-          echo "on-test=false" >> $GITHUB_OUTPUT
-          echo "on-docker-per-mcp=false" >> $GITHUB_OUTPUT
+          echo "on-main=false" >> "$GITHUB_OUTPUT"
+          echo "on-test=false" >> "$GITHUB_OUTPUT"
+          echo "on-docker-per-mcp=false" >> "$GITHUB_OUTPUT"
         fi
 
     - name: Image name

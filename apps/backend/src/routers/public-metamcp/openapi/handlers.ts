@@ -1,16 +1,9 @@
-import { RequestOptions } from "@modelcontextprotocol/sdk/shared/protocol.js";
-import {
-  CallToolResult,
-  CompatibilityCallToolResultSchema,
-  ListToolsResultSchema,
-  Tool,
-} from "@modelcontextprotocol/sdk/types.js";
+import { Tool } from "@modelcontextprotocol/sdk/types.js";
 
 import logger from "@/utils/logger";
 
-import { configService } from "../../../lib/config.service";
-import { ConnectedClient } from "../../../lib/metamcp";
 import { getMcpServers } from "../../../lib/metamcp/fetch-metamcp";
+import { requestWithSessionRecovery } from "../../../lib/metamcp/list-handler-recovery";
 import { mcpServerPool } from "../../../lib/metamcp/mcp-server-pool";
 import { createAuditCallToolMiddleware } from "../../../lib/metamcp/metamcp-middleware/audit-requests.functional";
 import {
@@ -23,28 +16,37 @@ import {
   ListToolsHandler,
   MetaMCPHandlerContext,
 } from "../../../lib/metamcp/metamcp-middleware/functional-middleware";
+import { getNamespaceToolMappings } from "../../../lib/metamcp/metamcp-middleware/namespace-tool-mappings";
 import { resolveToolIdentity } from "../../../lib/metamcp/metamcp-middleware/tool-identity";
 import {
   createToolOverridesCallToolMiddleware,
   createToolOverridesListToolsMiddleware,
 } from "../../../lib/metamcp/metamcp-middleware/tool-overrides.functional";
-import { serverSnapshots } from "../../../lib/metamcp/server-snapshots";
+import {
+  listAllTools,
+  serverSnapshots,
+} from "../../../lib/metamcp/server-snapshots";
+import { parseToolName } from "../../../lib/metamcp/tool-name-parser";
+import {
+  callUpstreamTool,
+  upstreamRequestOptions,
+} from "../../../lib/metamcp/upstream-call";
 import { sanitizeName } from "../../../lib/metamcp/utils";
 
 // Original List Tools Handler (adapted from metamcp-proxy.ts)
 export const createOriginalListToolsHandler = (
   includeInactiveServers: boolean = false,
 ): ListToolsHandler => {
-  return async (request, context) => {
+  return async (_request, context) => {
     const serverParams = await getMcpServers(
       context.namespaceUuid,
       includeInactiveServers,
     );
-    const allTools: Tool[] = [];
+    const { sessionId, namespaceUuid } = context;
 
     // Servers without a connection are listed from their snapshot, without
     // being started (MCP_TOOLS_CACHE_TTL)
-    const held = mcpServerPool.getSessionConnections(context.sessionId) ?? {};
+    const held = mcpServerPool.getSessionConnections(sessionId) ?? {};
     const snapshots = await serverSnapshots.fresh(
       Object.entries(serverParams)
         .filter(
@@ -53,170 +55,130 @@ export const createOriginalListToolsHandler = (
         .map(([uuid]) => uuid),
     );
 
-    await Promise.allSettled(
-      Object.entries(serverParams).map(async ([mcpServerUuid, params]) => {
-        const snapshot = snapshots.get(mcpServerUuid);
-        if (snapshot) {
-          if (!snapshot.capabilities.tools) return;
-          const serverName = params.name || snapshot.serverInfo?.name || "";
-          allTools.push(
-            ...snapshot.tools.map((tool) => ({
+    // Smallest uuid first: it owns a name several servers expose
+    const lists = await Promise.all(
+      Object.entries(serverParams)
+        .sort(([a], [b]) => (a < b ? -1 : 1))
+        .map(async ([serverUuid, params]): Promise<Tool[]> => {
+          const withPrefix = (tools: Tool[], serverName: string) =>
+            tools.map((tool) => ({
               ...tool,
               name: `${sanitizeName(serverName)}__${tool.name}`,
-            })),
-          );
-          return;
-        }
+            }));
 
-        const session = await mcpServerPool.getSession(
-          context.sessionId,
-          mcpServerUuid,
-          params,
-          context.namespaceUuid,
-        );
-        if (!session) return;
+          const snapshot = snapshots.get(serverUuid);
+          if (snapshot) {
+            return snapshot.capabilities.tools
+              ? withPrefix(
+                  snapshot.tools,
+                  params.name || snapshot.serverInfo?.name || "",
+                )
+              : [];
+          }
 
-        const capabilities = session.client.getServerCapabilities();
-        if (!capabilities?.tools) return;
+          try {
+            const session = await mcpServerPool.getSession(
+              sessionId,
+              serverUuid,
+              params,
+              namespaceUuid,
+            );
+            if (!session?.client.getServerCapabilities()?.tools) return [];
 
-        // Use name assigned by user, fallback to name from server
-        const serverName =
-          params.name || session.client.getServerVersion()?.name || "";
-        try {
-          // Get configurable timeout values to bypass MCP SDK default enforcement
-          const resetTimeoutOnProgress =
-            await configService.getMcpResetTimeoutOnProgress();
-          const timeout = await configService.getMcpTimeout();
-          const maxTotalTimeout = await configService.getMcpMaxTotalTimeout();
-
-          const mcpRequestOptions: RequestOptions = {
-            resetTimeoutOnProgress,
-            timeout,
-            maxTotalTimeout,
-          };
-
-          const result = await session.client.request(
-            {
-              method: "tools/list",
-              params: { _meta: request.params?._meta },
-            },
-            ListToolsResultSchema,
-            mcpRequestOptions,
-          );
-
-          const toolsWithSource =
-            result.tools?.map((tool) => {
-              const toolName = `${sanitizeName(serverName)}__${tool.name}`;
-              return {
-                ...tool,
-                name: toolName,
-                description: tool.description,
-              };
-            }) || [];
-
-          allTools.push(...toolsWithSource);
-        } catch (error) {
-          logger.error(`Error fetching tools from: ${serverName}`, error);
-        }
-      }),
+            // Use name assigned by user, fallback to name from server
+            const serverName =
+              params.name || session.client.getServerVersion()?.name || "";
+            const options = await upstreamRequestOptions(context);
+            const tools = await requestWithSessionRecovery({
+              pool: mcpServerPool,
+              sessionId,
+              serverUuid,
+              params,
+              namespaceUuid,
+              operation: "tools/list",
+              serverName,
+              session,
+              attempt: (active) => listAllTools(active, options),
+            });
+            return withPrefix(tools, serverName);
+          } catch (error) {
+            logger.error(`Error fetching tools from: ${params.name}`, error);
+            return [];
+          }
+        }),
     );
 
-    return { tools: allTools };
+    const tools = new Map<string, Tool>();
+    for (const tool of lists.flat()) {
+      if (!tools.has(tool.name)) tools.set(tool.name, tool);
+    }
+    return { tools: [...tools.values()] };
   };
 };
 
 // Original Call Tool Handler (adapted from metamcp-proxy.ts)
 export const createOriginalCallToolHandler = (): CallToolHandler => {
-  const toolToClient: Record<string, ConnectedClient> = {};
-  const toolToServerUuid: Record<string, string> = {};
-
   return async (request, context) => {
-    const { name, arguments: args } = request.params;
+    const { name } = request.params;
+    const { sessionId, namespaceUuid } = context;
 
-    // Extract the original tool name by removing the server prefix
-    const firstDoubleUnderscoreIndex = name.indexOf("__");
-    if (firstDoubleUnderscoreIndex === -1) {
+    const parsed = parseToolName(name);
+    if (!parsed) {
       throw new Error(`Invalid tool name format: ${name}`);
     }
 
-    const serverPrefix = name.substring(0, firstDoubleUnderscoreIndex);
-    const originalToolName = name.substring(firstDoubleUnderscoreIndex + 2);
+    // The server that has this tool, then the other ones of that name
+    const mappings = await getNamespaceToolMappings(namespaceUuid);
+    const known = mappings.tool(name)?.serverUuid;
+    const candidates = Object.entries(await getMcpServers(namespaceUuid)).sort(
+      ([a], [b]) => {
+        if (a === known) return -1;
+        if (b === known) return 1;
+        return a < b ? -1 : 1;
+      },
+    );
 
-    // Get server parameters and find the right session for this tool
-    const serverParams = await getMcpServers(context.namespaceUuid);
-    let targetSession = null;
-
-    for (const [mcpServerUuid, params] of Object.entries(serverParams)) {
+    for (const [serverUuid, params] of candidates) {
       // Don't open connections to servers the tool name rules out
-      if (params.name && sanitizeName(params.name) !== serverPrefix) continue;
+      if (params.name && sanitizeName(params.name) !== parsed.serverName) {
+        continue;
+      }
 
       const session = await mcpServerPool.getSession(
-        context.sessionId,
-        mcpServerUuid,
+        sessionId,
+        serverUuid,
         params,
-        context.namespaceUuid,
+        namespaceUuid,
       );
-      if (!session) continue;
-
-      const capabilities = session.client.getServerCapabilities();
-      if (!capabilities?.tools) continue;
+      if (!session?.client.getServerCapabilities()?.tools) continue;
 
       // Use name assigned by user, fallback to name from server
       const serverName =
         params.name || session.client.getServerVersion()?.name || "";
+      if (sanitizeName(serverName) !== parsed.serverName) continue;
 
-      if (sanitizeName(serverName) === serverPrefix) {
-        targetSession = session;
-        toolToClient[name] = session;
-        toolToServerUuid[name] = mcpServerUuid;
-        break;
+      try {
+        return await callUpstreamTool({
+          context,
+          request,
+          toolName: parsed.originalToolName,
+          serverUuid,
+          serverName,
+          params,
+          session,
+        });
+      } catch (error) {
+        logger.error(
+          `Error calling tool "${name}" through ${
+            session.client.getServerVersion()?.name || "unknown"
+          }:`,
+          error,
+        );
+        throw error;
       }
     }
 
-    if (!targetSession) {
-      throw new Error(`Unknown tool: ${name}`);
-    }
-
-    try {
-      // Get configurable timeout values to bypass MCP SDK default enforcement
-      const resetTimeoutOnProgress =
-        await configService.getMcpResetTimeoutOnProgress();
-      const timeout = await configService.getMcpTimeout();
-      const maxTotalTimeout = await configService.getMcpMaxTotalTimeout();
-
-      const mcpRequestOptions: RequestOptions = {
-        resetTimeoutOnProgress,
-        timeout,
-        maxTotalTimeout,
-      };
-
-      // Use the correct schema for tool calls with timeout options
-      const result = await targetSession.client.request(
-        {
-          method: "tools/call",
-          params: {
-            name: originalToolName,
-            arguments: args || {},
-            _meta: {
-              progressToken: request.params._meta?.progressToken,
-            },
-          },
-        },
-        CompatibilityCallToolResultSchema,
-        mcpRequestOptions,
-      );
-
-      // Cast the result to CallToolResult type
-      return result as CallToolResult;
-    } catch (error) {
-      logger.error(
-        `Error calling tool "${name}" through ${
-          targetSession.client.getServerVersion()?.name || "unknown"
-        }:`,
-        error,
-      );
-      throw error;
-    }
+    throw new Error(`Unknown tool: ${name}`);
   };
 };
 
@@ -224,7 +186,10 @@ export const createOriginalCallToolHandler = (): CallToolHandler => {
 export const createMiddlewareEnabledHandlers = (
   sessionId: string,
   namespaceUuid: string,
-  requestContext?: Pick<MetaMCPHandlerContext, "endpointName" | "auth">,
+  requestContext?: Pick<
+    MetaMCPHandlerContext,
+    "endpointName" | "auth" | "signal"
+  >,
 ) => {
   // Create the handler context
   const handlerContext: MetaMCPHandlerContext = {
@@ -232,32 +197,23 @@ export const createMiddlewareEnabledHandlers = (
     sessionId,
     endpointName: requestContext?.endpointName || "unknown",
     auth: requestContext?.auth,
+    signal: requestContext?.signal,
   };
 
-  // Create original handlers
-  const originalListToolsHandler = createOriginalListToolsHandler();
-  const originalCallToolHandler = createOriginalCallToolHandler();
-
-  // Compose middleware with handlers
+  // Compose middleware with handlers (same order as metamcp-proxy.ts)
   const listToolsWithMiddleware = compose(
-    createToolOverridesListToolsMiddleware({ cacheEnabled: true }),
-    createFilterListToolsMiddleware({ cacheEnabled: true }),
-    // Add more middleware here as needed
-    // createLoggingMiddleware(),
-    // createRateLimitingMiddleware(),
-  )(originalListToolsHandler);
+    createToolOverridesListToolsMiddleware(),
+    createFilterListToolsMiddleware(),
+  )(createOriginalListToolsHandler());
 
   const callToolWithMiddleware = compose(
     createAuditCallToolMiddleware({ resolveToolIdentity }),
+    createToolOverridesCallToolMiddleware(),
     createFilterCallToolMiddleware({
-      cacheEnabled: true,
       customErrorMessage: (toolName, reason) =>
         `Access denied to tool "${toolName}": ${reason}`,
     }),
-    createToolOverridesCallToolMiddleware({ cacheEnabled: true }),
-    // Add more middleware here as needed
-    // createAuthorizationMiddleware(),
-  )(originalCallToolHandler);
+  )(createOriginalCallToolHandler());
 
   return {
     handlerContext,

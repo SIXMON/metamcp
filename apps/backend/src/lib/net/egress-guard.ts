@@ -9,8 +9,9 @@ import { BlockList, isIP } from "node:net";
  * a normal use); link-local addresses and the known metadata endpoints are
  * refused. ALLOW_LINK_LOCAL_EGRESS=true lifts the restriction.
  *
- * The check resolves the host name before the request; it is a safeguard,
- * not a full SSRF firewall (restrict egress at the network level for that).
+ * Every redirect is checked like the first address. The check resolves the
+ * host name before the request; it is a safeguard, not a full SSRF firewall
+ * (restrict egress at the network level for that).
  */
 
 const blocked = new BlockList();
@@ -29,13 +30,47 @@ export class EgressBlockedError extends Error {
   }
 }
 
+/** The 16-bit groups of an IPv6 address, without its zone. */
+function ipv6Groups(address: string): number[] {
+  // URL spells every IPv6 form the same way: hexadecimal groups only
+  const canonical = new URL(`http://[${address.split("%")[0]}]`).hostname;
+  const [head, tail] = canonical.slice(1, -1).split("::");
+  const parse = (part: string | undefined) =>
+    part ? part.split(":").map((group) => parseInt(group, 16)) : [];
+  const start = parse(head);
+  if (tail === undefined) return start;
+  const end = parse(tail);
+  return [
+    ...start,
+    ...new Array<number>(8 - start.length - end.length).fill(0),
+    ...end,
+  ];
+}
+
+/**
+ * The IPv4 address an IPv6 one leads to: IPv4-mapped (::ffff:0:0/96), NAT64
+ * (64:ff9b::/96) or 6to4 (2002::/16).
+ */
+function embeddedIpv4(groups: number[]): string | undefined {
+  const dotted = (high: number, low: number) =>
+    [high >> 8, high & 0xff, low >> 8, low & 0xff].join(".");
+  const prefix = groups
+    .slice(0, 6)
+    .map((group) => group.toString(16))
+    .join(":");
+  if (prefix === "0:0:0:0:0:ffff" || prefix === "64:ff9b:0:0:0:0") {
+    return dotted(groups[6], groups[7]);
+  }
+  return groups[0] === 0x2002 ? dotted(groups[1], groups[2]) : undefined;
+}
+
 export function isBlockedAddress(address: string): boolean {
-  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(address);
-  if (mapped?.[1]) return blocked.check(mapped[1], "ipv4");
   const family = isIP(address);
   if (family === 4) return blocked.check(address, "ipv4");
-  if (family === 6) return blocked.check(address, "ipv6");
-  return false;
+  if (family !== 6) return false;
+  const ipv4 = embeddedIpv4(ipv6Groups(address));
+  if (ipv4) return blocked.check(ipv4, "ipv4");
+  return blocked.check(address.split("%")[0], "ipv6");
 }
 
 export async function assertEgressAllowed(target: string | URL): Promise<void> {
@@ -55,14 +90,60 @@ export async function assertEgressAllowed(target: string | URL): Promise<void> {
   }
 }
 
+const MAX_REDIRECTS = 5;
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
+
+/** The request to send to `next`, as fetch() does when it follows. */
+function redirectedInit(
+  init: RequestInit,
+  status: number,
+  from: URL,
+  next: URL,
+): RequestInit {
+  const method = (init.method ?? "GET").toUpperCase();
+  const headers = new Headers(init.headers);
+  let { body } = init;
+  let nextMethod = method;
+  if (
+    (status === 303 && method !== "GET" && method !== "HEAD") ||
+    ((status === 301 || status === 302) && method === "POST")
+  ) {
+    nextMethod = "GET";
+    body = undefined;
+    for (const name of ["content-type", "content-length", "content-encoding"]) {
+      headers.delete(name);
+    }
+  }
+  if (from.origin !== next.origin) {
+    for (const name of ["authorization", "cookie", "proxy-authorization"]) {
+      headers.delete(name);
+    }
+  }
+  return { ...init, method: nextMethod, headers, body };
+}
+
 /** fetch() that refuses metadata / link-local destinations (see above). */
 export const guardedFetch: typeof fetch = async (input, init) => {
-  const target =
-    input instanceof Request
-      ? input.url
-      : input instanceof URL
-        ? input
-        : String(input);
-  await assertEgressAllowed(target);
-  return fetch(input, init);
+  if (process.env.ALLOW_LINK_LOCAL_EGRESS === "true") return fetch(input, init);
+  if (input instanceof Request || (init?.redirect ?? "follow") !== "follow") {
+    // A Request's body cannot be sent twice: its redirects are not followed
+    await assertEgressAllowed(input instanceof Request ? input.url : input);
+    return fetch(input, { redirect: "manual", ...init });
+  }
+
+  let url = new URL(input);
+  let request: RequestInit = init ?? {};
+  for (let redirects = 0; ; redirects++) {
+    await assertEgressAllowed(url);
+    const response = await fetch(url.href, { ...request, redirect: "manual" });
+    const location = response.headers.get("location");
+    if (!REDIRECT_STATUSES.has(response.status) || !location) return response;
+    if (redirects === MAX_REDIRECTS) {
+      throw new TypeError(`Too many redirects from ${new URL(input).origin}`);
+    }
+    await response.body?.cancel();
+    const next = new URL(location, url);
+    request = redirectedInit(request, response.status, url, next);
+    url = next;
+  }
 };

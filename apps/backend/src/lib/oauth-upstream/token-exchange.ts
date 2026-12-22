@@ -290,10 +290,13 @@ export async function discoverAuthorizationServerMetadata(
 // Determine the token endpoint to POST against. Priority:
 //   1. `client_information.token_endpoint` (set by the pre-registered-client
 //      UI for providers like Salesforce that publish the endpoint OOB)
-//   2. The `token_endpoint` returned by `.well-known` discovery
-//   3. Fallback to `<server_url>/token` (matches the MCP SDK's behavior)
+//   2. The endpoint the session's tokens came from: whatever the server
+//      announces now, its refresh token is not sent anywhere else
+//   3. The `token_endpoint` returned by `.well-known` discovery
+//   4. Fallback to `<server_url>/token` (matches the MCP SDK's behavior)
 export function resolveTokenEndpoint(args: {
   clientInformation: Record<string, unknown> | null | undefined;
+  issuedBy?: string | null;
   discovered: OAuthAuthorizationServerMetadata | null;
   serverUrl: string;
 }): string {
@@ -303,6 +306,9 @@ export function resolveTokenEndpoint(args: {
     | undefined;
   if (typeof ci?.token_endpoint === "string" && ci.token_endpoint.length > 0) {
     return ci.token_endpoint;
+  }
+  if (args.issuedBy) {
+    return args.issuedBy;
   }
   if (
     args.discovered?.token_endpoint &&
@@ -350,6 +356,9 @@ export function isUpstreamUnauthorizedError(error: unknown): boolean {
     return true;
   }
   if (!(error instanceof Error)) return false;
+
+  // The status of the SDK's transport errors is not in their message
+  if ((error as { code?: unknown }).code === 401) return true;
 
   const message = error.message;
 

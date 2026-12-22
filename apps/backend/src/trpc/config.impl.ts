@@ -11,6 +11,7 @@ const DEDICATED_SETTINGS: ReadonlySet<string> = new Set([
   "OIDC_GROUPS_CLAIM",
   "OIDC_SYNC_GROUPS",
   "OIDC_REQUIRE_GROUP_MATCH",
+  "MCP_UPDATE_SETTINGS",
 ]);
 
 /** Records a settings change made by an administrator (UI or admin tools). */

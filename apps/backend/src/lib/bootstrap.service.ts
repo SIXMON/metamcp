@@ -181,7 +181,13 @@ function getOwnerEmail(config: {
   user_email?: string;
   owner?: string;
 }): string | undefined {
-  return config.user_email ?? config.owner;
+  const email = config.user_email ?? config.owner;
+  return email === undefined ? undefined : normalizeEmail(email);
+}
+
+/** better-auth stores (and looks up) every address in lower case. */
+function normalizeEmail(email: string): string {
+  return email.trim().toLowerCase();
 }
 
 function parseEnvConfig(): EnvConfig {
@@ -201,6 +207,12 @@ function parseEnvConfig(): EnvConfig {
       password: singleUserPassword,
       name: nonEmpty(process.env.BOOTSTRAP_USER_NAME) ?? "Administrator",
     });
+  }
+
+  for (const user of usersArray) {
+    if (typeof user.email === "string") {
+      user.email = normalizeEmail(user.email);
+    }
   }
 
   return {
@@ -914,7 +926,7 @@ async function bootstrapGroups(
 
       if (group.system_key !== "everyone") {
         const memberIds = (groupConfig.members ?? [])
-          .map((email) => userMap.get(email) ?? null)
+          .map((email) => userMap.get(normalizeEmail(email)) ?? null)
           .filter((id): id is string => Boolean(id));
         await groupsRepository.addMembers(group.uuid, memberIds, "manual");
       }
@@ -1249,8 +1261,12 @@ export async function initializeEnvironmentConfiguration(): Promise<void> {
 
   // Delete other users after bootstrapping configured users
   try {
-    const bootstrappedEmails = Array.from(userMap.keys());
-    await maybeDeleteOtherUsers(config, bootstrappedEmails);
+    // A configured user that could not be set up this time is not "other"
+    const configuredEmails = config.users.map((user) => user.email);
+    await maybeDeleteOtherUsers(
+      config,
+      userMap.size > 0 ? configuredEmails.filter(Boolean) : [],
+    );
   } catch (err) {
     console.warn("⚠️ User cleanup step failed:", err);
   }
@@ -1287,7 +1303,16 @@ export async function initializeEnvironmentConfiguration(): Promise<void> {
 
   // Mark one-time bootstrap complete
   if (config.bootstrapOnlyOnFirstRun) {
-    if (userMap.size > 0 || namespaceMap.size > 0) {
+    // Not while a user is missing (such as one refused for its placeholder
+    // password): it could otherwise never be created.
+    const missingUsers = config.users.filter(
+      (user) => !userMap.has(user.email),
+    );
+    if (missingUsers.length > 0) {
+      console.warn(
+        `⚠️ ${missingUsers.length} configured user(s) could not be set up: the bootstrap will run again at the next start.`,
+      );
+    } else if (userMap.size > 0 || namespaceMap.size > 0) {
       await markBootstrapComplete();
     }
   }

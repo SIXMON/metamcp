@@ -35,6 +35,7 @@ This is the [SIXMON](https://github.com/SIXMON) fork of MetaMCP, published as `g
 - **Activity log** of administration events ([docs](docs/en/concepts/activity-log.mdx)), and a French locale.
 - **Scoped API keys**: a key limited to some endpoints only reaches their MCP servers.
 - **Security hardening** from a full review ([docs](docs/en/deployment/security.mdx)).
+- **Versions and updates of MCP servers**: which version runs, known vulnerabilities, updates tried before they are installed, on demand or automatically ([docs](docs/en/concepts/mcp-updates.mdx)).
 - **Low memory use**: MCP servers start on demand and are released when unused ([docs](docs/en/deployment/performance.mdx)).
 
 Coming from upstream 2.4? Follow [Upgrading from v2.4](docs/en/deployment/upgrading.mdx).

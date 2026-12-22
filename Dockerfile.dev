@@ -5,7 +5,11 @@ FROM ghcr.io/astral-sh/uv:debian AS base
 RUN apt-get update && apt-get install -y \
     curl \
     gnupg \
-    && curl -fsSL https://deb.nodesource.com/setup_24.x | bash - \
+    # Not piped into bash: a failed download would go unnoticed and the older
+    # Node.js of Debian would be installed instead
+    && curl -fsSL https://deb.nodesource.com/setup_24.x -o /tmp/nodesource.sh \
+    && bash /tmp/nodesource.sh \
+    && rm /tmp/nodesource.sh \
     && apt-get install -y nodejs \
     && npm install -g pnpm@10.29.3 \
     && apt-get clean \
@@ -26,7 +30,7 @@ RUN apt-get update && apt-get install -y tini \
 FROM base AS dev
 WORKDIR /app
 
-ENV NEXT_TELEMETRY_DISABLED 1
+ENV NEXT_TELEMETRY_DISABLED=1
 ENV NODE_ENV=development
 ENV WATCHPACK_POLLING=true
 ENV CHOKIDAR_USEPOLLING=true

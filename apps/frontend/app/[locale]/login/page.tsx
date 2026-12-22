@@ -24,9 +24,22 @@ const LOGIN_ERROR_ALIASES: Record<string, string> = {
   signup_disabled: "sso_signup_disabled",
 };
 
-/** A local path to go to after signing in (never another site). */
+/**
+ * A local path to go to after signing in (never another site). Browsers drop
+ * tabs and line breaks from URLs ("/\t/evil.com" is "//evil.com"): resolve
+ * the value like they do rather than only looking at its first characters.
+ */
 function safeCallbackUrl(value: string | null): string {
-  return value && /^\/(?![/\\])/.test(value) ? value : "/";
+  if (!value?.startsWith("/")) return "/";
+  try {
+    const base = "http://local.invalid";
+    const url = new URL(value, base);
+    // Resolving "/.//evil.com" yields the path "//evil.com"
+    if (url.origin !== base || url.pathname.startsWith("//")) return "/";
+    return url.pathname + url.search + url.hash;
+  } catch {
+    return "/";
+  }
 }
 
 function LoginForm() {
@@ -38,7 +51,8 @@ function LoginForm() {
   const [isSignupDisabled, setIsSignupDisabled] = useState(false);
   const [isBasicAuthDisabled, setIsBasicAuthDisabled] = useState(false);
   const [isOidcLoading, setIsOidcLoading] = useState(false);
-  const [isOidcEnabled, setIsOidcEnabled] = useState(false);
+  const [oidcProviderId, setOidcProviderId] = useState<string | null>(null);
+  const isOidcEnabled = oidcProviderId !== null;
   const [authProvidersLoading, setAuthProvidersLoading] = useState(true);
 
   const router = useRouter();
@@ -90,10 +104,9 @@ function LoginForm() {
       try {
         const providers =
           await vanillaTrpcClient.frontend.config.getAuthProviders.query();
-        const oidcProvider = providers.find(
-          (provider) => provider.id === "oidc" && provider.enabled,
+        setOidcProviderId(
+          providers.find((provider) => provider.enabled)?.id ?? null,
         );
-        setIsOidcEnabled(!!oidcProvider);
       } catch (error) {
         console.error("Failed to fetch OIDC config:", error);
       } finally {
@@ -129,12 +142,17 @@ function LoginForm() {
   };
 
   const handleOidcSignIn = async () => {
+    if (!oidcProviderId) return;
+    setError("");
     setIsOidcLoading(true);
     try {
-      await authClient.signIn.social({
-        provider: "oidc",
+      const { error } = await authClient.signIn.social({
+        provider: oidcProviderId,
         callbackURL: callbackUrl,
       });
+      if (error) {
+        setError(error.message || t("auth:oidcSignInError"));
+      }
     } catch (error) {
       console.error("OIDC sign in failed:", error);
       setError(t("auth:oidcSignInError"));

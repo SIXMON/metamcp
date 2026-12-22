@@ -85,6 +85,7 @@ export default function McpServersPage() {
       if (data.success) {
         // Invalidate and refetch the server list
         utils.frontend.mcpServers.list.invalidate();
+        utils.frontend.mcpUpdates.invalidate();
         setIsDialogOpen(false);
         form.reset();
         toast.success(t("mcp-servers:serverCreated"));

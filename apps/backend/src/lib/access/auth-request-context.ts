@@ -12,7 +12,12 @@ export type AuthRequestStore = {
    * Set during an OIDC callback: group values read from the configured claim,
    * or null when the claim was absent (unknown, not "no groups").
    */
-  oidc?: { groups: string[] | null; email: string | null };
+  oidc?: {
+    groups: string[] | null;
+    email: string | null;
+    /** The provider says that nobody checked this address */
+    emailUnverified: boolean;
+  };
   /**
    * Trusted server-side operations (bootstrap, admin-created users) bypass the
    * "registration disabled" switches, which only target self-service sign-up.

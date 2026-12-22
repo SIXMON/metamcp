@@ -1,9 +1,6 @@
 "use client";
 
-import {
-  BulkImportMcpServersRequest,
-  McpServerTypeEnum,
-} from "@repo/zod-types";
+import { BulkImportMcpServersRequest } from "@repo/zod-types";
 import { Download, Upload } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -19,7 +16,9 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
+import { useCopy } from "@/hooks/useCopy";
 import { useTranslations } from "@/hooks/useTranslations";
+import { serverToConfig } from "@/lib/server-export";
 import { trpc } from "@/lib/trpc";
 
 export function ExportImportButtons({
@@ -29,6 +28,7 @@ export function ExportImportButtons({
   canImport?: boolean;
 }) {
   const { t } = useTranslations();
+  const copy = useCopy();
   const [importOpen, setImportOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [importJson, setImportJson] = useState("");
@@ -70,6 +70,7 @@ export function ExportImportButtons({
 
         // Invalidate the MCP servers list query to refetch data
         utils.frontend.mcpServers.list.invalidate();
+        utils.frontend.mcpUpdates.invalidate();
 
         // Close the dialog and reset
         setImportOpen(false);
@@ -104,47 +105,13 @@ export function ExportImportButtons({
 
   // Function to generate export JSON
   const generateExportJson = () => {
-    const mcpServersConfig: Record<string, Record<string, unknown>> = {};
-
-    exportableServers.forEach((server) => {
-      const config: Record<string, unknown> = {
-        type: server.type.toUpperCase(),
-      };
-
-      if (server.description) {
-        config.description = server.description;
-      }
-
-      if (server.type === McpServerTypeEnum.enum.STDIO) {
-        if (server.command) {
-          config.command = server.command;
-        }
-        if (server.args && server.args.length > 0) {
-          config.args = server.args;
-        }
-        if (server.env && Object.keys(server.env).length > 0) {
-          config.env = server.env;
-        }
-      } else if (
-        server.type === McpServerTypeEnum.enum.SSE ||
-        server.type === McpServerTypeEnum.enum.STREAMABLE_HTTP
-      ) {
-        if (server.url) {
-          config.url = server.url;
-        }
-        if (server.bearerToken) {
-          config.bearerToken = server.bearerToken;
-        }
-        if (server.headers && Object.keys(server.headers).length > 0) {
-          config.headers = server.headers;
-        }
-      }
-
-      mcpServersConfig[server.name] = config;
-    });
-
     return {
-      mcpServers: mcpServersConfig,
+      mcpServers: Object.fromEntries(
+        exportableServers.map((server) => [
+          server.name,
+          serverToConfig(server),
+        ]),
+      ),
     };
   };
 
@@ -170,10 +137,8 @@ export function ExportImportButtons({
   const copyExportJson = () => {
     const exportData = generateExportJson();
     const jsonString = JSON.stringify(exportData, null, 2);
-    navigator.clipboard.writeText(jsonString).then(() => {
-      toast.success(t("mcp-servers:export.copiedToClipboard"), {
-        description: t("mcp-servers:export.copiedDescription"),
-      });
+    void copy(jsonString, t("mcp-servers:export.copiedToClipboard"), {
+      description: t("mcp-servers:export.copiedDescription"),
     });
   };
 

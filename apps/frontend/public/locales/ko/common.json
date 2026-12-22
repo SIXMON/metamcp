@@ -16,6 +16,8 @@
   "clear": "지우기",
   "refresh": "새로고침",
   "copy": "복사",
+  "copied": "클립보드에 복사됨",
+  "copyFailed": "복사할 수 없음: 브라우저가 클립보드 접근을 거부했습니다",
   "export": "내보내기",
   "import": "가져오기",
   "download": "다운로드",

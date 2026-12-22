@@ -1,0 +1,196 @@
+{
+  "title": "MCP server updates",
+  "description": "What each server runs, what has been published since, and what MetaMCP does about it.",
+  "checkAll": "Check now",
+  "checkOne": "Check now",
+  "checking": "Checking…",
+  "checked": {
+    "one": "{{count}} server checked",
+    "other": "{{count}} servers checked"
+  },
+  "checkedWithFailures": {
+    "one": "{{count}} server checked, {{failed}} failed",
+    "other": "{{count}} servers checked, {{failed}} failed"
+  },
+  "checkFailed": "The check failed",
+  "neverChecked": "Not checked yet",
+  "filterLabel": "Show",
+  "filters": {
+    "all": "All servers",
+    "update": "To update",
+    "attention": "Needs attention",
+    "unpinned": "Not pinned",
+    "untracked": "Not tracked"
+  },
+  "columns": {
+    "server": "Server",
+    "version": "Version",
+    "status": "Status",
+    "policy": "When an update is out",
+    "checked": "Last check",
+    "actions": "Actions"
+  },
+  "empty": {
+    "title": "No servers yet",
+    "description": "Servers you add or that are shared with you appear here with their version.",
+    "filtered": "No server matches this filter."
+  },
+  "loadError": "The versions could not be loaded",
+  "retry": "Try again",
+  "status": {
+    "up_to_date": "Up to date",
+    "update_available": "Update available",
+    "unknown": "Version unknown",
+    "unchecked": "Not checked yet",
+    "check_failed": "Check failed",
+    "untracked": "Not tracked",
+    "held": "Waiting for your review",
+    "skipped": "Version skipped",
+    "running_trial": "Testing {{version}}…",
+    "running_update": "Updating to {{version}}…"
+  },
+  "change": {
+    "patch": "patch",
+    "minor": "minor",
+    "major": "major"
+  },
+  "untracked": {
+    "remote": "Hosted elsewhere: its operator updates it. MetaMCP records when it changes.",
+    "container": "Runs from a container image: change the image tag to update it.",
+    "not_from_registry": "Comes from a repository, an address or a folder, which have no published versions to compare.",
+    "custom_registry": "Names its own package registry, which MetaMCP does not contact.",
+    "command": "Runs a program MetaMCP cannot link to a published package."
+  },
+  "pin": {
+    "none": "Not pinned: a newer version can start at any time, without a test. Updating pins the version.",
+    "tag": "Follows a tag: a newer version can start at any time, without a test. Updating pins the version.",
+    "range": "Follows a range of versions: a newer one can start at any time, without a test. Updating pins the version."
+  },
+  "notPinned": "Not pinned",
+  "card": {
+    "title": "Version",
+    "current": "Running",
+    "latest": "Latest",
+    "reported": "Reported by the server",
+    "package": "Package",
+    "unknown": "unknown",
+    "published": "published {{when}}",
+    "source": "Source code",
+    "unknownHelp": "MetaMCP will know which version runs once the server has started here."
+  },
+  "actions": {
+    "update": "Update",
+    "review": "Review",
+    "chooseVersion": "Choose a version",
+    "skip": "Skip this version",
+    "unskip": "Stop skipping",
+    "policyFailed": "The setting could not be saved",
+    "pin": "Pin a version"
+  },
+  "policy": {
+    "label": "When an update is out",
+    "notify": "Tell me",
+    "notifyHelp": "Shown here and in the activity log. Nothing is installed.",
+    "auto": "Install it",
+    "autoHelp": "Tested first. Kept back for your review if it fails to start or changes tools beyond what the settings allow.",
+    "ignore": "Do nothing",
+    "ignoreHelp": "This server is no longer checked.",
+    "level": "Up to",
+    "levels": {
+      "patch": "Fixes only",
+      "minor": "New features",
+      "major": "Any version"
+    }
+  },
+  "deprecated": "Version withdrawn",
+  "advisories": {
+    "title": {
+      "one": "{{count}} known vulnerability in the version you run",
+      "other": "{{count}} known vulnerabilities in the version you run"
+    },
+    "short": {
+      "one": "{{count}} known vulnerability",
+      "other": "{{count}} known vulnerabilities"
+    }
+  },
+  "dialog": {
+    "title": "Change the version of {{name}}",
+    "version": "Version to install",
+    "prerelease": "pre-release",
+    "withdrawn": "withdrawn",
+    "current": "running",
+    "recent": "Published {{when}}. Harmful releases are usually found within days: consider waiting.",
+    "test": "Test",
+    "testing": "Starting {{version}} next to the version in use. The first start can take a few minutes while it downloads.",
+    "updating": "Installing {{version}}…",
+    "testHelp": "Testing starts this version aside and compares its tools. The version in use keeps running.",
+    "update": "Install {{version}}",
+    "updateAnyway": "Install anyway",
+    "close": "Close",
+    "testPassed": {
+      "one": "It starts and offers {{count}} tool.",
+      "other": "It starts and offers {{count}} tools."
+    },
+    "testFailed": "This version does not work here. The version in use was not touched.",
+    "updateFailed": "The update failed. The version in use was not touched.",
+    "updated": "{{name}} now runs {{version}}",
+    "startFailed": "This could not be started",
+    "releasesFailed": "The published versions could not be loaded"
+  },
+  "diff": {
+    "same": "The tools are the same.",
+    "unknown": "The tools of the version in use could not be read, so nothing was compared.",
+    "added": "Added",
+    "removed": "Removed",
+    "changed": "Changed",
+    "breaking": "may break existing calls",
+    "fields": {
+      "title": "title",
+      "description": "description",
+      "inputSchema": "arguments",
+      "outputSchema": "result",
+      "annotations": "hints"
+    },
+    "summary": "{{added}} added, {{removed}} removed, {{changed}} changed",
+    "details": "Show the tools",
+    "risk": "Clients that call these tools as they are today may fail.",
+    "label": "Tool changes"
+  },
+  "history": {
+    "title": "History",
+    "empty": "Nothing yet. Updates and changes appear here.",
+    "updated": "Updated",
+    "update_failed": "Update failed",
+    "update_held": "Update kept back",
+    "changed_upstream": "Changed by itself",
+    "automatic": "automatically",
+    "by": "by {{name}}",
+    "rollback": "Go back to {{version}}",
+    "output": "Show the error"
+  },
+  "settings": {
+    "title": "MCP server updates",
+    "description": "How MetaMCP looks for new versions, and what automatic updates may do.",
+    "interval": "Check every",
+    "intervalHelp": "MetaMCP asks the npm and PyPI registries about the packages your servers run.",
+    "intervals": {
+      "0": "Only on demand",
+      "6": "6 hours",
+      "12": "12 hours",
+      "24": "Day",
+      "168": "Week"
+    },
+    "minAge": "Minimum age for automatic updates",
+    "minAgeHelp": "In days. Harmful releases are usually found and withdrawn within days of publication.",
+    "holdOn": "Keep an automatic update back when it",
+    "holdOnHelp": "It then waits for someone to review what changes.",
+    "breaking": "removes or breaks a tool",
+    "any": "changes any tool, even its description",
+    "vulnerabilities": "Look for known vulnerabilities",
+    "vulnerabilitiesHelp": "Sends the name and version of the packages in use to osv.dev.",
+    "save": "Save",
+    "saved": "Update settings saved",
+    "saveFailed": "The update settings could not be saved",
+    "hours": "{{count}} hours"
+  }
+}

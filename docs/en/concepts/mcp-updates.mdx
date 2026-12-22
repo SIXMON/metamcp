@@ -1,0 +1,90 @@
+---
+title: "Versions and updates"
+description: "Know which version each MCP server runs, try newer ones, and automate updates"
+---
+
+MetaMCP recognises the package a STDIO server runs, follows its registry, and updates it once the new version has been tried. The **Updates** page lists every server you can see; the page of a server shows its version, known vulnerabilities and history.
+
+## What is followed
+
+| Server | Followed |
+|--------|----------|
+| `npx`, `npm exec`, `pnpm dlx`, `yarn dlx`, `bunx` | npm registry |
+| `uvx`, `uv tool run`, `pipx run` | PyPI |
+| Remote servers (SSE, Streamable HTTP) | No: only the version the server reports is shown |
+| `docker run`, packages from git, a URL or a folder, other commands | No |
+| A server that names its own registry in its arguments or environment | No: MetaMCP only asks the registries its operator chose |
+
+For each package, MetaMCP shows the version in use, the one its maintainers recommend, whether the version in use was withdrawn, and its known vulnerabilities ([osv.dev](https://osv.dev)).
+
+## Pin your servers
+
+`npx -y some-server` asks the registry at every start and runs whatever is newest: the server updates itself, without a trial and without a trace. MetaMCP marks such servers as **Not pinned**.
+
+Updating a server from MetaMCP writes the exact version in its arguments (`some-server@1.4.2`, `some-server==1.4.2`). It then only changes when you, or the policy you chose, decide so.
+
+## Update a server
+
+1. Open **Updates**, then **Update** on the server. The latest version is selected; any other published version can be chosen.
+2. **Test** starts that version next to the one in use, compares their tools and stops it. Clients notice nothing.
+3. **Install** pins the version and puts it in service. Without a test beforehand, MetaMCP tests it first.
+
+The comparison shows the tools removed, changed and added. A tool that is removed, or that now requires more arguments, can break the calls clients make today, and is marked as such.
+
+If the version does not start, nothing changes, and the output of the server says why. **Install anyway** skips the test, for servers that cannot run twice at the same time.
+
+<Warning>
+A test runs the server with its real environment variables and credentials. A server that acts on its own when it starts does so during the test too.
+</Warning>
+
+To go back, use **Go back to…** in the history of the server.
+
+## Automatic updates
+
+Each server has its own policy:
+
+| When an update is out | What MetaMCP does |
+|-----------------------|-------------------|
+| **Tell me** (default) | Shows it on the **Updates** page and in the [activity log](/en/concepts/activity-log) |
+| **Install it** | Tests it, then installs it, up to the chosen level: fixes only, new features, or any version |
+| **Do nothing** | Stops checking the server |
+
+An automatic update is kept back, for someone to review, when the version:
+
+- does not start;
+- removes or breaks a tool, or changes any tool if the settings say so;
+- cannot be compared, because the tools of the version in use cannot be read.
+
+A version reported as malicious is never installed. A version kept back is not tried again; the next one is. After someone goes back to an earlier version, the versions that were already out up to the one they left are not installed automatically either.
+
+**Settings → MCP server updates** (administrators) sets:
+
+- how often MetaMCP checks: once a day by default, or only on demand;
+- the minimum age of a version before it is installed automatically: 7 days by default. Harmful releases are usually found and withdrawn within days of publication;
+- which tool changes keep an update back;
+- whether to look for known vulnerabilities.
+
+## Servers that change by themselves
+
+When the tools or the version of a server change although nobody updated it (a server that is not pinned, a remote server), the change is added to its history and to the activity log. A tool whose description was rewritten deserves a look: models read it as instructions.
+
+## Who can do what
+
+| Action | Needs |
+|--------|-------|
+| See the versions | Access to the server |
+| See the package, vulnerabilities and history, check for updates | *Edit* on the server |
+| Test, install, change the policy | *Edit* on the server and the *STDIO servers* permission |
+| Change the settings | Administrator |
+
+## Outgoing connections
+
+MetaMCP sends the names of the packages to the registries and, unless turned off in the settings, their names and versions to `api.osv.dev`. Nothing else about the servers is sent.
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `MCP_UPDATE_CHECK_INTERVAL_HOURS` | `24` | Hours between two checks (`0` = only on demand), until an administrator saves the settings |
+| `MCP_NPM_REGISTRY_URL` | `https://registry.npmjs.org` | npm registry or mirror to ask |
+| `MCP_PYPI_INDEX_URL` | `https://pypi.org/simple` | PyPI index or mirror to ask. It must offer the JSON form of the Simple API |
+
+These variables only change where MetaMCP looks for versions. To make the servers download from a mirror, configure the launchers (`NPM_CONFIG_REGISTRY`, `UV_DEFAULT_INDEX`).

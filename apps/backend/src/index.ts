@@ -3,6 +3,7 @@ import express from "express";
 import { auth } from "./auth";
 import { runWithAuthRequestContext } from "./lib/access/auth-request-context";
 import { activityLog } from "./lib/activity/activity-log.service";
+import { startUpdateScheduler } from "./lib/mcp-updates/scheduler";
 import {
   clientAddress,
   requestContextMiddleware,
@@ -149,6 +150,9 @@ async function start(): Promise<void> {
   // Activity log retention (ACTIVITY_LOG_RETENTION_DAYS, default 365 days)
   activityLog.startRetention();
 
+  // Versions of MCP servers: checks and automatic updates
+  startUpdateScheduler();
+
   app.listen(12009, async (error?: Error) => {
     // Express 5 reports listen failures (port in use...) here
     if (error) {
@@ -205,6 +209,12 @@ const gracefulShutdown = async (signal: string) => {
   // eslint-disable-next-line no-process-exit -- intentional: terminate the process after async cleanup in the shutdown signal handler
   process.exit(0);
 };
+
+// Node.js stops on an unhandled rejection by default: one upstream server
+// failing at the wrong time would end the sessions of every client.
+process.on("unhandledRejection", (reason) => {
+  logger.error("Unhandled promise rejection:", reason);
+});
 
 process.on("SIGTERM", () => gracefulShutdown("SIGTERM"));
 process.on("SIGINT", () => gracefulShutdown("SIGINT"));

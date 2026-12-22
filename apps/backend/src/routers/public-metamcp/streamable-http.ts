@@ -100,20 +100,6 @@ function normalizeStreamableHttpAcceptHeader(req: express.Request) {
   }
 }
 
-function getSafeHeaders(req: express.Request): Record<string, unknown> {
-  const headers = { ...req.headers };
-  if (headers.authorization) {
-    headers.authorization = "<redacted>";
-  }
-  if (headers["x-api-key"]) {
-    headers["x-api-key"] = "<redacted>";
-  }
-  if (headers.cookie) {
-    headers.cookie = "<redacted>";
-  }
-  return headers;
-}
-
 // Cleanup function for a specific session
 const cleanupSession = async (
   sessionId: string,
@@ -218,17 +204,12 @@ streamableHttpRouter.post(
     const { namespaceUuid, endpointName } = authReq;
     const sessionId = req.headers["mcp-session-id"] as string | undefined;
 
-    // Log authentication information for debugging
-    logger.info(`POST /mcp request for endpoint: ${endpointName}`);
-    logger.info(`Authentication method: ${authReq.authMethod || "none"}`);
-    logger.info(`Session ID: ${sessionId || "new session"}`);
-    logger.info("StreamableHTTP request headers:", getSafeHeaders(req));
-
+    // Never the headers: clients carry their own credentials in some of
+    // them (forward_headers), and the session id lets its holder in.
     res.on("finish", () => {
       logger.info(
-        `StreamableHTTP response finished with status ${res.statusCode}`,
+        `POST /mcp on endpoint ${endpointName} (${sessionId ? "existing" : "new"} session, authentication: ${authReq.authMethod || "none"}): ${res.statusCode}`,
       );
-      logger.info("StreamableHTTP response headers:", res.getHeaders());
     });
 
     if (!sessionId) {
@@ -314,8 +295,6 @@ streamableHttpRouter.post(
         logger.info(
           `Public Endpoint Client <-> Proxy sessionId: ${newSessionId} for endpoint ${endpointName} -> namespace ${namespaceUuid}`,
         );
-        logger.info(`Stored transport for sessionId: ${newSessionId}`);
-        logger.info(`Current stored sessions:`, sessionManager.getSessionIds());
         logger.info(
           `Total active sessions: ${sessionManager.getSessionCount()}`,
         );

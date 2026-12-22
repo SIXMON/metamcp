@@ -1,3 +1,4 @@
+import type { RequestOptions } from "@modelcontextprotocol/sdk/shared/protocol.js";
 import {
   type Implementation,
   type ListToolsResult,
@@ -17,6 +18,7 @@ import {
 import { nonNegativeIntFromEnv } from "../session-lifetime-manager";
 import type { ConnectedClient } from "./client";
 import { serverRequiresForwardedHeaders } from "./header-forwarding";
+import { collectPages } from "./pagination";
 
 /**
  * tools/list starts every server of a namespace to read its tools, and so do
@@ -33,7 +35,17 @@ export interface ServerSnapshot {
   listedAt: Date;
 }
 
+/** Told what a server lists now and what it listed before, if known. */
+export type SnapshotListener = (
+  params: ServerParameters,
+  previous: Pick<McpServerSnapshotRow, "server_info" | "tools"> | undefined,
+  current: { serverInfo?: Implementation; tools: Tool[] },
+) => Promise<void>;
+
 export interface SnapshotStore {
+  findByServerUuid(
+    serverUuid: string,
+  ): Promise<McpServerSnapshotRow | undefined>;
   findListedSince(
     serverUuids: string[],
     listedSince: Date,
@@ -42,31 +54,27 @@ export interface SnapshotStore {
   deleteByServerUuid(serverUuid: string): Promise<void>;
 }
 
-/** Upper bound on the pages read from one tools/list. */
-const MAX_PAGES = 100;
-
 /** Every page of the tools of a connected server. */
-export async function listAllTools(client: ConnectedClient): Promise<Tool[]> {
-  const tools: Tool[] = [];
-  const seenCursors = new Set<string>();
-  let cursor: string | undefined;
-  do {
+export function listAllTools(
+  client: ConnectedClient,
+  options?: RequestOptions,
+): Promise<Tool[]> {
+  return collectPages(async (cursor) => {
     const result: ListToolsResult = await client.client.request(
       { method: "tools/list", params: cursor ? { cursor } : {} },
       ListToolsResultSchema,
+      options,
     );
-    tools.push(...(result.tools ?? []));
-    cursor = result.nextCursor;
-    // A server repeating its cursor would loop forever
-    if (cursor && seenCursors.has(cursor)) break;
-    if (cursor) seenCursors.add(cursor);
-  } while (cursor && seenCursors.size < MAX_PAGES);
-  return tools;
+    return { items: result.tools, nextCursor: result.nextCursor };
+  });
 }
 
 export class ServerSnapshots {
   // When the snapshot of each server was last known to be listed
   private readonly listedAt = new Map<string, number>();
+  // Incremented when a snapshot is dropped
+  private readonly epochs = new Map<string, number>();
+  private listener: SnapshotListener | undefined;
 
   constructor(
     private readonly store: SnapshotStore,
@@ -77,6 +85,11 @@ export class ServerSnapshots {
 
   get enabled(): boolean {
     return this.ttlMs > 0;
+  }
+
+  /** `listener` learns what every server lists from now on. */
+  setListener(listener: SnapshotListener): void {
+    this.listener = listener;
   }
 
   /**
@@ -113,23 +126,38 @@ export class ServerSnapshots {
     return snapshots;
   }
 
+  /**
+   * Take it before listing a server, and give it to record(): a list that
+   * was running while the server's configuration (or version) changed holds
+   * the tools of the previous one.
+   */
+  epoch(serverUuid: string): number {
+    return this.epochs.get(serverUuid) ?? 0;
+  }
+
   /** Records the tools a server listed on a live connection. */
   async record(
     params: ServerParameters,
     client: ConnectedClient,
     tools: Tool[],
+    epoch: number = this.epoch(params.uuid),
   ): Promise<void> {
-    if (!this.canUse(params)) {
+    if (!this.canUse(params) || epoch !== this.epoch(params.uuid)) {
       return;
     }
     try {
+      const serverInfo = client.client.getServerVersion();
+      const previous = this.listener
+        ? await this.store.findByServerUuid(params.uuid)
+        : undefined;
       await this.store.upsert({
         mcp_server_uuid: params.uuid,
-        server_info: client.client.getServerVersion() ?? null,
+        server_info: serverInfo ?? null,
         capabilities: client.client.getServerCapabilities() ?? {},
         tools,
       });
       this.listedAt.set(params.uuid, Date.now());
+      await this.listener?.(params, previous, { serverInfo, tools });
     } catch (error) {
       logger.error(
         `Error recording the snapshot of MCP server ${params.name} (${params.uuid}):`,
@@ -153,8 +181,9 @@ export class ServerSnapshots {
     }
     // Only one refresh at a time per server
     this.listedAt.set(params.uuid, Date.now());
+    const epoch = this.epoch(params.uuid);
     listAllTools(client)
-      .then((tools) => this.record(params, client, tools))
+      .then((tools) => this.record(params, client, tools, epoch))
       .catch((error) => {
         this.listedAt.set(params.uuid, listedAt);
         logger.warn(
@@ -166,6 +195,7 @@ export class ServerSnapshots {
 
   /** Drops the snapshot of a server whose configuration changed. */
   async forget(serverUuid: string): Promise<void> {
+    this.epochs.set(serverUuid, this.epoch(serverUuid) + 1);
     this.listedAt.delete(serverUuid);
     try {
       await this.store.deleteByServerUuid(serverUuid);

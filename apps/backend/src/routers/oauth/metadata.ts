@@ -98,13 +98,11 @@ metadataRouter.get(
     try {
       const baseUrl = getBaseUrl(req);
 
-      // Ensure the issuer URL has a trailing slash for OAuth validation
-      // This is required by RFC 8414 and RFC 9728 for exact matching
-      const issuerUrl = baseUrl.endsWith("/") ? baseUrl : baseUrl + "/";
-
       const metadata = {
-        // Issuer identifier (required by RFC 8414)
-        issuer: issuerUrl,
+        // Issuer identifier. Clients compare it, character for character,
+        // with the authorization server advertised by the protected resource
+        // metadata above (RFC 8414 §3.3): same value, no trailing slash.
+        issuer: baseUrl,
 
         // MCP-compatible OAuth endpoints (proxied through frontend)
         authorization_endpoint: `${baseUrl}/oauth/authorize`,

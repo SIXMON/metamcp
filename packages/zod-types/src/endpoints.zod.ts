@@ -3,57 +3,104 @@ import { z } from "zod";
 import { ResourceAccessSchema, ResourceOwnerSchema } from "./access.zod";
 import { DatabaseNamespaceSchema, NamespaceSchema } from "./namespaces.zod";
 
-// Endpoint schema definitions
-export const createEndpointFormSchema = z.object({
-  name: z
-    .string()
-    .min(1, "validation:endpointName.required")
-    .regex(/^[a-zA-Z0-9_-]+$/, "validation:endpointName.urlCompatible"),
-  description: z.string().optional(),
-  namespaceUuid: z.string().uuid("Please select a valid namespace"),
-  enableApiKeyAuth: z.boolean(),
-  enableClientMaxRate: z.boolean(),
-  enableMaxRate: z.boolean(),
-  maxRateSeconds: z.number().min(1, "validation:maxRateSeconds").optional(),
-  maxRate: z.number().min(1, "validation:maxRate").optional(),
-  clientMaxRate: z.number().min(1, "validation:clientMaxRate").optional(),
-  clientMaxRateSeconds: z
-    .number()
-    .min(1, "validation:clientMaxRateSeconds")
-    .optional(),
-  clientMaxRateStrategy: z.string().optional(),
-  clientMaxRateStrategyKey: z.string().optional(),
-  enableOauth: z.boolean(),
-  useQueryParamAuth: z.boolean(),
-  enableMetamcpAdminTools: z.boolean().default(false),
-  createMcpServer: z.boolean(),
-  user_id: z.string().nullable().optional(),
-});
+type RateLimitFields = {
+  enableMaxRate: boolean;
+  maxRate?: number;
+  maxRateSeconds?: number;
+  enableClientMaxRate: boolean;
+  clientMaxRate?: number;
+  clientMaxRateSeconds?: number;
+};
 
-export const editEndpointFormSchema = z.object({
-  name: z
-    .string()
-    .min(1, "validation:endpointName.required")
-    .regex(/^[a-zA-Z0-9_-]+$/, "validation:endpointName.urlCompatible"),
-  description: z.string().optional(),
-  namespaceUuid: z.string().uuid("Please select a valid namespace"),
-  enableApiKeyAuth: z.boolean().optional(),
-  enableClientMaxRate: z.boolean(),
-  enableMaxRate: z.boolean(),
-  maxRateSeconds: z.number().min(1, "validation:maxRateSeconds").optional(),
-  maxRate: z.number().min(1, "validation:maxRate").optional(),
-  clientMaxRate: z.number().min(1, "validation:clientMaxRate").optional(),
-  clientMaxRateSeconds: z
-    .number()
-    .min(1, "validation:clientMaxRateSeconds")
-    .optional(),
-  clientMaxRateStrategy: z.string().optional(),
-  clientMaxRateStrategyKey: z.string().optional(),
-  enableOauth: z.boolean().optional(),
-  useQueryParamAuth: z.boolean().optional(),
-  enableMetamcpAdminTools: z.boolean().optional(),
-  user_id: z.string().nullable().optional(),
-});
+/** A limit that is switched on without its values would not limit anything. */
+const requireRateLimitValues = (
+  data: RateLimitFields,
+  ctx: z.RefinementCtx,
+): void => {
+  const required = [
+    ...(data.enableMaxRate ? (["maxRate", "maxRateSeconds"] as const) : []),
+    ...(data.enableClientMaxRate
+      ? (["clientMaxRate", "clientMaxRateSeconds"] as const)
+      : []),
+  ];
+  for (const field of required) {
+    if (data[field] === undefined) {
+      ctx.addIssue({
+        code: "custom",
+        message: `validation:${field}.required`,
+        path: [field],
+      });
+    }
+  }
+};
+
+// Endpoint schema definitions
+export const createEndpointFormSchema = z
+  .object({
+    name: z
+      .string()
+      .min(1, "validation:endpointName.required")
+      .regex(/^[a-zA-Z0-9_-]+$/, "validation:endpointName.urlCompatible"),
+    description: z.string().optional(),
+    namespaceUuid: z.string().uuid("Please select a valid namespace"),
+    enableApiKeyAuth: z.boolean(),
+    enableClientMaxRate: z.boolean(),
+    enableMaxRate: z.boolean(),
+    maxRateSeconds: z
+      .number()
+      .min(1, "validation:maxRateSeconds.tooSmall")
+      .optional(),
+    maxRate: z.number().min(1, "validation:maxRate.tooSmall").optional(),
+    clientMaxRate: z
+      .number()
+      .min(1, "validation:clientMaxRate.tooSmall")
+      .optional(),
+    clientMaxRateSeconds: z
+      .number()
+      .min(1, "validation:clientMaxRateSeconds.tooSmall")
+      .optional(),
+    clientMaxRateStrategy: z.string().optional(),
+    clientMaxRateStrategyKey: z.string().optional(),
+    enableOauth: z.boolean(),
+    useQueryParamAuth: z.boolean(),
+    enableMetamcpAdminTools: z.boolean().default(false),
+    createMcpServer: z.boolean(),
+    user_id: z.string().nullable().optional(),
+  })
+  .superRefine(requireRateLimitValues);
+
+export const editEndpointFormSchema = z
+  .object({
+    name: z
+      .string()
+      .min(1, "validation:endpointName.required")
+      .regex(/^[a-zA-Z0-9_-]+$/, "validation:endpointName.urlCompatible"),
+    description: z.string().optional(),
+    namespaceUuid: z.string().uuid("Please select a valid namespace"),
+    enableApiKeyAuth: z.boolean().optional(),
+    enableClientMaxRate: z.boolean(),
+    enableMaxRate: z.boolean(),
+    maxRateSeconds: z
+      .number()
+      .min(1, "validation:maxRateSeconds.tooSmall")
+      .optional(),
+    maxRate: z.number().min(1, "validation:maxRate.tooSmall").optional(),
+    clientMaxRate: z
+      .number()
+      .min(1, "validation:clientMaxRate.tooSmall")
+      .optional(),
+    clientMaxRateSeconds: z
+      .number()
+      .min(1, "validation:clientMaxRateSeconds.tooSmall")
+      .optional(),
+    clientMaxRateStrategy: z.string().optional(),
+    clientMaxRateStrategyKey: z.string().optional(),
+    enableOauth: z.boolean().optional(),
+    useQueryParamAuth: z.boolean().optional(),
+    enableMetamcpAdminTools: z.boolean().optional(),
+    user_id: z.string().nullable().optional(),
+  })
+  .superRefine(requireRateLimitValues);
 
 export const CreateEndpointRequestSchema = z.object({
   name: z
@@ -65,12 +112,18 @@ export const CreateEndpointRequestSchema = z.object({
   enableApiKeyAuth: z.boolean().default(true),
   enableClientMaxRate: z.boolean(),
   enableMaxRate: z.boolean(),
-  maxRateSeconds: z.number().min(1, "validation:maxRateSeconds").optional(),
-  maxRate: z.number().min(1, "validation:maxRate").optional(),
-  clientMaxRate: z.number().min(1, "validation:clientMaxRate").optional(),
+  maxRateSeconds: z
+    .number()
+    .min(1, "validation:maxRateSeconds.tooSmall")
+    .optional(),
+  maxRate: z.number().min(1, "validation:maxRate.tooSmall").optional(),
+  clientMaxRate: z
+    .number()
+    .min(1, "validation:clientMaxRate.tooSmall")
+    .optional(),
   clientMaxRateSeconds: z
     .number()
-    .min(1, "validation:clientMaxRateSeconds")
+    .min(1, "validation:clientMaxRateSeconds.tooSmall")
     .optional(),
   clientMaxRateStrategy: z.string().optional(),
   clientMaxRateStrategyKey: z.string().optional(),
@@ -89,12 +142,18 @@ export const EndpointSchema = z.object({
   enable_api_key_auth: z.boolean(),
   enableClientMaxRate: z.boolean(),
   enableMaxRate: z.boolean(),
-  maxRateSeconds: z.number().min(1, "validation:maxRateSeconds").optional(),
-  maxRate: z.number().min(1, "validation:maxRate").optional(),
-  clientMaxRate: z.number().min(1, "validation:clientMaxRate").optional(),
+  maxRateSeconds: z
+    .number()
+    .min(1, "validation:maxRateSeconds.tooSmall")
+    .optional(),
+  maxRate: z.number().min(1, "validation:maxRate.tooSmall").optional(),
+  clientMaxRate: z
+    .number()
+    .min(1, "validation:clientMaxRate.tooSmall")
+    .optional(),
   clientMaxRateSeconds: z
     .number()
-    .min(1, "validation:clientMaxRateSeconds")
+    .min(1, "validation:clientMaxRateSeconds.tooSmall")
     .optional(),
   clientMaxRateStrategy: z.string().optional(),
   clientMaxRateStrategyKey: z.string().optional(),
@@ -143,12 +202,18 @@ export const UpdateEndpointRequestSchema = z.object({
   enableApiKeyAuth: z.boolean().optional(),
   enableClientMaxRate: z.boolean(),
   enableMaxRate: z.boolean(),
-  maxRateSeconds: z.number().min(1, "validation:maxRateSeconds").optional(),
-  maxRate: z.number().min(1, "validation:maxRate").optional(),
-  clientMaxRate: z.number().min(1, "validation:clientMaxRate").optional(),
+  maxRateSeconds: z
+    .number()
+    .min(1, "validation:maxRateSeconds.tooSmall")
+    .optional(),
+  maxRate: z.number().min(1, "validation:maxRate.tooSmall").optional(),
+  clientMaxRate: z
+    .number()
+    .min(1, "validation:clientMaxRate.tooSmall")
+    .optional(),
   clientMaxRateSeconds: z
     .number()
-    .min(1, "validation:clientMaxRateSeconds")
+    .min(1, "validation:clientMaxRateSeconds.tooSmall")
     .optional(),
   clientMaxRateStrategy: z.string().optional(),
   clientMaxRateStrategyKey: z.string().optional(),

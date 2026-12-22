@@ -151,6 +151,25 @@ export async function convertDbServerToParams(
 }
 
 /**
+ * MetaMCP's own secrets: a "${VAR}" placeholder never hands them to an MCP
+ * server. Operators who want a server to receive such a value give it a name
+ * of its own in MetaMCP's environment.
+ */
+const PRIVATE_ENV_VARS = [
+  /^DATABASE_URL$/i,
+  /^(POSTGRES_|PG)PASSWORD$/i,
+  /^BETTER_AUTH_SECRET$/i,
+  /^OIDC_CLIENT_SECRET$/i,
+  /^BOOTSTRAP_/i,
+  /^SECRETS_ENCRYPTION_KEY/i,
+  /^(OPENBAO|VAULT)_(TOKEN|SECRET_ID|ROLE_ID)/i,
+];
+
+export function isPrivateEnvVar(name: string): boolean {
+  return PRIVATE_ENV_VARS.some((pattern) => pattern.test(name));
+}
+
+/**
  * Resolves environment variable placeholders in an environment object.
  * Replaces values like "${VAR_NAME}" with the actual environment variable value.
  * @param envObject Environment object that may contain placeholder values
@@ -172,16 +191,20 @@ export function resolveEnvVariables(envObject: EnvRecord): EnvRecord {
       value.endsWith("}")
     ) {
       const varName = value.slice(2, -1);
+      if (isPrivateEnvVar(varName)) {
+        logger.warn(
+          `Refused to give MetaMCP's own ${varName} to an MCP server (variable ${key})`,
+        );
+        continue;
+      }
       const envValue = process.env[varName];
       if (envValue) {
         resolved[key] = envValue;
-        logger.info(
-          `Resolved environment variable: ${key}=${value} -> ${varName}=[REDACTED]`,
-        );
+        logger.info(`Resolved environment variable ${key} from ${varName}`);
       } else {
         resolved[key] = value; // Keep original value if env var not found
         logger.warn(
-          `Environment variable not found: ${varName}, keeping original value: ${value}`,
+          `Environment variable not found: ${varName}, keeping the placeholder`,
         );
       }
     } else {

@@ -3,7 +3,9 @@ import express from "express";
 
 import logger from "@/utils/logger";
 
+import { publicErrorMessage } from "../../../lib/errors";
 import { mcpServerPool } from "../../../lib/metamcp/mcp-server-pool";
+import { ACCESS_DENIED_META } from "../../../lib/metamcp/metamcp-middleware/filter-tools.functional";
 import { MetaMCPHandlerContext } from "../../../lib/metamcp/metamcp-middleware/functional-middleware";
 import { metaMcpServerPool } from "../../../lib/metamcp/metamcp-server-pool";
 import { createMiddlewareEnabledHandlers } from "./handlers";
@@ -43,13 +45,18 @@ export const executeToolWithMiddleware = async (
     // Use deterministic session ID for OpenAPI endpoints
     const sessionId = `openapi_${namespaceUuid}`;
 
+    // The caller hung up: stop the tool too
+    const abort = new AbortController();
+    res.on("close", () => {
+      if (!res.writableFinished) abort.abort();
+    });
+
     // Create middleware-enabled handlers
     const { handlerContext, callToolWithMiddleware } =
-      createMiddlewareEnabledHandlers(
-        sessionId,
-        namespaceUuid,
-        getRequestContext(req),
-      );
+      createMiddlewareEnabledHandlers(sessionId, namespaceUuid, {
+        ...getRequestContext(req),
+        signal: abort.signal,
+      });
 
     // Use middleware-enabled call tool handler
     const callToolRequest: CallToolRequest = {
@@ -64,14 +71,15 @@ export const executeToolWithMiddleware = async (
       callToolWithMiddleware(callToolRequest, handlerContext),
     );
 
-    // Check if the result indicates an error (from middleware)
     if (result.isError) {
       const firstBlock = result.content?.[0];
       const message =
         firstBlock && "text" in firstBlock ? firstBlock.text : undefined;
-      return res.status(403).json({
-        error: "Tool access denied",
-        message: message || "Tool is inactive",
+      // Refused by MetaMCP, or the tool ran and failed
+      const denied = result._meta?.[ACCESS_DENIED_META] === true;
+      return res.status(denied ? 403 : 500).json({
+        error: denied ? "Tool access denied" : "Tool execution failed",
+        message: message || (denied ? "Tool is inactive" : "The tool failed"),
         timestamp: new Date().toISOString(),
       });
     }
@@ -93,7 +101,7 @@ export const executeToolWithMiddleware = async (
 
       return res.status(500).json({
         error: "Tool execution failed",
-        message: error.message,
+        message: publicErrorMessage(error, "The tool failed"),
         timestamp: new Date().toISOString(),
       });
     }

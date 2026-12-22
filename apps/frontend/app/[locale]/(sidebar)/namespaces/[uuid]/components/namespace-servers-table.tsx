@@ -1,10 +1,6 @@
 "use client";
 
-import {
-  McpServerErrorStatusEnum,
-  McpServerTypeEnum,
-  NamespaceServer,
-} from "@repo/zod-types";
+import { McpServerErrorStatusEnum, NamespaceServer } from "@repo/zod-types";
 import {
   ColumnDef,
   flexRender,
@@ -47,7 +43,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { useCopy } from "@/hooks/useCopy";
 import { useTranslations } from "@/hooks/useTranslations";
+import { serverToConfig } from "@/lib/server-export";
 import { trpc } from "@/lib/trpc";
 
 interface NamespaceServersTableProps {
@@ -67,6 +65,7 @@ export function NamespaceServersTable({
 }: NamespaceServersTableProps) {
   const router = useRouter();
   const { t } = useTranslations();
+  const copy = useCopy();
   const [sorting, setSorting] = useState<SortingState>([
     {
       id: "name",
@@ -83,6 +82,12 @@ export function NamespaceServersTable({
   const updateServerStatusMutation =
     trpc.frontend.namespaces.updateServerStatus.useMutation({
       onSuccess: (data) => {
+        if (!data.success) {
+          toast.error(t("namespaces:serversTable.failedToUpdateServerStatus"), {
+            description: data.message || t("common:unexpectedError"),
+          });
+          return;
+        }
         toast.success(t("namespaces:serversTable.serverStatusUpdated"), {
           description:
             data.message ||
@@ -370,47 +375,14 @@ export function NamespaceServersTable({
         const server = row.original;
 
         const copyServerJson = () => {
-          const config: Record<string, unknown> = {
-            type: server.type,
-          };
-
-          if (server.description) {
-            config.description = server.description;
-          }
-
-          if (server.type === McpServerTypeEnum.enum.STDIO) {
-            if (server.command) {
-              config.command = server.command;
-            }
-            if (server.args && server.args.length > 0) {
-              config.args = server.args;
-            }
-            if (server.env && Object.keys(server.env).length > 0) {
-              config.env = server.env;
-            }
-          } else if (
-            server.type === McpServerTypeEnum.enum.SSE ||
-            server.type === McpServerTypeEnum.enum.STREAMABLE_HTTP
-          ) {
-            if (server.url) {
-              config.url = server.url;
-            }
-            if (server.bearerToken) {
-              config.bearerToken = server.bearerToken;
-            }
-            if (server.headers && Object.keys(server.headers).length > 0) {
-              config.headers = server.headers;
-            }
-          }
-
           const exportFormat = {
             mcpServers: {
-              [server.name]: config,
+              [server.name]: serverToConfig(server),
             },
           };
 
           const serverJson = JSON.stringify(exportFormat, null, 2);
-          navigator.clipboard.writeText(serverJson);
+          copy(serverJson);
         };
 
         const handleViewDetails = () => {
@@ -426,9 +398,7 @@ export function NamespaceServersTable({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem
-                onClick={() => navigator.clipboard.writeText(server.uuid)}
-              >
+              <DropdownMenuItem onClick={() => copy(server.uuid)}>
                 <Copy className="mr-2 h-4 w-4" />
                 {t("namespaces:serversTable.copyServerUuid")}
               </DropdownMenuItem>

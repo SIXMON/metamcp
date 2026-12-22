@@ -13,6 +13,7 @@ import { ToolManagementSkeleton } from "@/components/skeletons/tool-management-s
 import { Button } from "@/components/ui/button";
 import { MakeRequestFn } from "@/hooks/useConnection";
 import { useTranslations } from "@/hooks/useTranslations";
+import { errorMessage } from "@/lib/error-message";
 import { trpc } from "@/lib/trpc";
 
 import { EnhancedNamespaceToolsTable } from "./enhanced-namespace-tools-table";
@@ -109,12 +110,12 @@ export function NamespaceToolManagement({
       },
     });
 
-  // Fetch tools from MetaMCP
+  // Fetch tools from MetaMCP; a failure is shown, and answered with false
   const fetchMetaMCPTools = useCallback(
-    async (autoSave: boolean = false) => {
+    async (autoSave: boolean = false): Promise<boolean> => {
       if (!makeRequest) {
         console.warn("MetaMCP connection not available");
-        return;
+        return false;
       }
 
       try {
@@ -162,12 +163,17 @@ export function NamespaceToolManagement({
         } else {
           setMcpTools([]);
         }
+        return true;
       } catch (error) {
         console.error("Error fetching tools from MetaMCP:", error);
         setMcpTools([]);
+        toast.error(t("namespaces:toolManagement.fetchToolsError"), {
+          description: errorMessage(error),
+        });
+        return false;
       }
     },
-    [makeRequest, refreshToolsMutation, namespaceUuid, canEdit],
+    [makeRequest, refreshToolsMutation, namespaceUuid, canEdit, t],
   );
 
   // Safely auto-fetch MetaMCP tools when connection becomes available
@@ -195,17 +201,11 @@ export function NamespaceToolManagement({
     setLoading(true);
     try {
       // Just fetch and display the tools (no mutation call to avoid duplicate toast)
-      await fetchMetaMCPTools(false);
-
-      // Show simple success message for manual refresh
-      toast.success(t("namespaces:toolManagement.toolsRefreshed"), {
-        description: t("namespaces:toolManagement.toolsRefreshedDescription"),
-      });
-    } catch (error) {
-      console.error("Error fetching tools from MetaMCP:", error);
-      toast.error(t("namespaces:toolManagement.fetchToolsError"), {
-        description: error instanceof Error ? error.message : "Unknown error",
-      });
+      if (await fetchMetaMCPTools(false)) {
+        toast.success(t("namespaces:toolManagement.toolsRefreshed"), {
+          description: t("namespaces:toolManagement.toolsRefreshedDescription"),
+        });
+      }
     } finally {
       setLoading(false);
     }

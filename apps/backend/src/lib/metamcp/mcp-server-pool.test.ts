@@ -1,3 +1,4 @@
+import { ErrorCode, McpError } from "@modelcontextprotocol/sdk/types.js";
 import { ServerParameters } from "@repo/zod-types";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -211,6 +212,19 @@ describe("McpServerPool on demand (default)", () => {
     expect(pool.getPoolStatus()).toMatchObject({ idle: 0, active: 0 });
   });
 
+  it("keeps a parked connection whose server does not implement ping", async () => {
+    const pool = makePool();
+    await pool.getSession("a", "s1", params("s1"));
+    await pool.cleanupSession("a");
+    connected[0].ping.mockRejectedValue(
+      new McpError(ErrorCode.MethodNotFound, "Method not found"),
+    );
+    await vi.advanceTimersByTimeAsync(TTL - 1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(connected[0].ping).toHaveBeenCalled();
+    expect(connected[0].closed).toBe(false);
+  });
+
   it("does not open connections when a server is created or changed", async () => {
     const pool = makePool();
     await pool.ensureIdleSessionForNewServer("a", params("a"));
@@ -238,6 +252,28 @@ describe("McpServerPool on demand (default)", () => {
 });
 
 describe("McpServerPool per-server cap", () => {
+  it("never hands a connection opened with a client's headers to another client", async () => {
+    const pool = makePool({ maxConnectionsPerServer: 1 });
+    const server = params("s1", {
+      type: "STREAMABLE_HTTP",
+      forward_headers: { Authorization: "Authorization" },
+    });
+
+    const a = await pool.getSession("client-a", "s1", server);
+    const b = await pool.getSession("client-b", "s1", server);
+    expect(b).not.toBe(a);
+    expect((a as FakeClient).closed).toBe(true);
+
+    // The holder is busy: a second connection rather than a shared one
+    const gate = deferred();
+    const busy = pool.trackRequest("client-b", () => gate.promise);
+    const c = await pool.getSession("client-c", "s1", server);
+    expect(c).not.toBe(b);
+    expect((b as FakeClient).closed).toBe(false);
+    gate.resolve();
+    await busy;
+  });
+
   it("takes over the connection of the least recently active session instead of sharing it", async () => {
     const pool = makePool({ maxConnectionsPerServer: 2 });
     const first = await pool.getSession("s1", "a", params("a"));
@@ -280,6 +316,133 @@ describe("McpServerPool per-server cap", () => {
 
     busy.resolve();
     await Promise.all(requests);
+  });
+});
+
+describe("McpServerPool bursts", () => {
+  it("keeps to the caps when many clients connect at once", async () => {
+    const pool = makePool({ maxConnectionsPerServer: 3 });
+    const clients = await Promise.all(
+      Array.from({ length: 20 }, (_, i) =>
+        pool.getSession(`client-${i}`, "s1", params("s1")),
+      ),
+    );
+    expect(clients.every(Boolean)).toBe(true);
+    expect(connected).toHaveLength(3);
+  });
+
+  it("opens one connection for the concurrent requests of a session", async () => {
+    const pool = makePool();
+    const [a, b] = await Promise.all([
+      pool.getSession("a", "s1", params("s1")),
+      pool.getSession("a", "s1", params("s1")),
+    ]);
+    expect(a).toBe(b);
+    expect(connected).toHaveLength(1);
+  });
+
+  it("closes a parked connection to make room under the total cap", async () => {
+    const pool = makePool({ maxTotalConnections: 2 });
+    await pool.getSession("a", "s1", params("s1"));
+    await pool.cleanupSession("a");
+    await pool.getSession("b", "s2", params("s2"));
+    expect(await pool.getSession("c", "s3", params("s3"))).toBeDefined();
+    expect(connected[0].closed).toBe(true);
+    // Everything left is in use
+    expect(await pool.getSession("d", "s4", params("s4"))).toBeUndefined();
+  });
+
+  it("does not keep a connection for a session that ended meanwhile", async () => {
+    const pool = makePool();
+    const opening = pool.getSession("a", "s1", params("s1"));
+    await pool.cleanupSession("a");
+    expect(await opening).toBeUndefined();
+    expect(pool.getActiveSessionIds()).toEqual([]);
+    expect(pool.getPoolStatus().idle).toBe(1);
+  });
+});
+
+describe("McpServerPool when a server changes", () => {
+  it("lets running requests finish, then closes the old connection", async () => {
+    const pool = makePool();
+    const old = (await pool.getSession("a", "s1", params("s1"))) as FakeClient;
+    const gate = deferred();
+    const running = pool.trackRequest("a", () => gate.promise);
+
+    const changed = params("s1", { args: ["pkg@2.0.0"] });
+    await pool.invalidateIdleSession("s1", changed);
+    expect(old.closed).toBe(false);
+
+    // The next request of the same session already gets the new one
+    const fresh = await pool.getSession("a", "s1", changed);
+    expect(fresh).not.toBe(old);
+    expect(old.closed).toBe(false);
+
+    gate.resolve();
+    await running;
+    await flush();
+    expect(old.closed).toBe(true);
+    expect((fresh as FakeClient).closed).toBe(false);
+  });
+
+  it("closes the connections of sessions that are not busy at once", async () => {
+    const pool = makePool();
+    await pool.getSession("a", "s1", params("s1"));
+    await pool.getSession("b", "s1", params("s1"));
+    await pool.getSession("b", "s2", params("s2"));
+    await pool.invalidateIdleSession("s1", params("s1"));
+    await flush();
+    expect(connected.map((client) => client.closed)).toEqual([
+      true,
+      true,
+      false,
+    ]);
+  });
+
+  it("never parks a connection of a previous configuration", async () => {
+    const pool = makePool();
+    const withHeaders = params("s1", {
+      type: "STREAMABLE_HTTP",
+      forward_headers: { "x-token": "X-Token" },
+    });
+    await pool.getSession("a", "s1", withHeaders);
+    const gate = deferred();
+    const running = pool.trackRequest("a", () => gate.promise);
+    // forward_headers removed: the connection still carries A's token
+    const plain = params("s1", { type: "STREAMABLE_HTTP" });
+    await pool.invalidateIdleSession("s1", plain);
+    await pool.cleanupSession("a");
+    gate.resolve();
+    await running;
+    expect(connected[0].closed).toBe(true);
+    expect(await pool.getSession("b", "s1", plain)).toBe(connected[1]);
+  });
+});
+
+describe("McpServerPool crashes", () => {
+  it("only drops the connection whose process crashed", async () => {
+    const pool = makePool();
+    const a = (await pool.getSession("a", "s1", params("s1"))) as FakeClient;
+    const b = (await pool.getSession("b", "s1", params("s1"))) as FakeClient;
+    await pool.handleServerCrash("s1", 1, null, a);
+    expect(a.closed).toBe(true);
+    expect(b.closed).toBe(false);
+    expect(pool.getActiveConnection("a", "s1")).toBeUndefined();
+    expect(pool.getActiveConnection("b", "s1")).toBe(b);
+  });
+
+  it("leaves the busy sessions of a server alone when one lost its own", async () => {
+    const pool = makePool();
+    const http = params("s1", { type: "STREAMABLE_HTTP" });
+    const [a, b, c] = (await Promise.all(
+      ["a", "b", "c"].map((id) => pool.getSession(id, "s1", http)),
+    )) as FakeClient[];
+    const gate = deferred();
+    const busy = pool.trackRequest("b", () => gate.promise);
+    await pool.invalidateServerConnection("a", "s1");
+    expect([a.closed, b.closed, c.closed]).toEqual([true, false, true]);
+    gate.resolve();
+    await busy;
   });
 });
 

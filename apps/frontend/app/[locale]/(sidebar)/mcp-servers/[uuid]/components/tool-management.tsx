@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { MakeRequestFn } from "@/hooks/useConnection";
 import { useTranslations } from "@/hooks/useTranslations";
+import { errorMessage } from "@/lib/error-message";
 import { trpc } from "@/lib/trpc";
 
 import { UnifiedToolsTable } from "./tools-data-table";
@@ -134,7 +135,7 @@ export function ToolManagement({
     } catch (error) {
       console.error("Error fetching MCP tools:", error);
       toast.error(t("mcp-servers:tools.failedToFetchTools"), {
-        description: error instanceof Error ? error.message : String(error),
+        description: errorMessage(error),
       });
       setMcpTools([]);
     } finally {
@@ -160,8 +161,8 @@ export function ToolManagement({
   return (
     <div className="space-y-4">
       {/* Header with counts and actions */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Wrench className="h-5 w-5 text-muted-foreground" />
           <span className="text-sm font-medium">
             {t("mcp-servers:tools.overview")}:

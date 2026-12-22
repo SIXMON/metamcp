@@ -41,6 +41,7 @@ import { SESSION_KEYS } from "@/lib/constants";
 
 import { ConnectionStatus, INSPECTOR_HEADERS } from "../lib/constants";
 import { getAppUrl } from "../lib/env";
+import { errorMessage } from "../lib/error-message";
 import {
   Notification,
   StdErrNotificationSchema,
@@ -90,6 +91,24 @@ interface UseConnectionOptions {
   allowOAuthFlow?: boolean;
 }
 
+/** Ends the session on the proxy and closes the client, whatever fails. */
+async function closeConnection(
+  client: Client | null,
+  transport: Transport | null,
+): Promise<void> {
+  try {
+    if (transport instanceof StreamableHTTPClientTransport) {
+      await transport.terminateSession();
+    }
+  } catch (error) {
+    console.error("Error ending the session:", error);
+  } finally {
+    await client?.close().catch((error) => {
+      console.error("Error closing the connection:", error);
+    });
+  }
+}
+
 export function useConnection({
   mcpServerUuid,
   transportType,
@@ -124,6 +143,9 @@ export function useConnection({
     { request: string; response?: string }[]
   >([]);
   const [completionsSupported, setCompletionsSupported] = useState(true);
+  // Incremented by every connect() and disconnect(): a connection that opens
+  // after the user moved on is closed instead of replacing the current one.
+  const attempt = useRef(0);
 
   // Fetch timeout configurations from the database
   const { data: mcpTimeout } = trpc.frontend.config.getMcpTimeout.useQuery(
@@ -197,17 +219,16 @@ export function useConnection({
 
           pushHistory(request, response);
         } catch (error) {
-          const errorMessage =
-            error instanceof Error ? error.message : String(error);
-          pushHistory(request, { error: errorMessage });
+          pushHistory(request, {
+            error: error instanceof Error ? error.message : String(error),
+          });
           throw error;
         }
 
         return response;
       } catch (e: unknown) {
         if (!options?.suppressToast) {
-          const errorString = (e as Error).message ?? String(e);
-          toast.error(errorString);
+          toast.error(errorMessage(e));
         }
         throw e;
       }
@@ -251,7 +272,7 @@ export function useConnection({
         }
 
         // Unexpected errors - show toast and rethrow
-        toast.error(e instanceof Error ? e.message : String(e));
+        toast.error(errorMessage(e));
         throw e;
       }
     },
@@ -274,7 +295,7 @@ export function useConnection({
           // Log MCP protocol errors
           pushHistory(notification, { error: e.message });
         }
-        toast.error(e instanceof Error ? e.message : String(e));
+        toast.error(errorMessage(e));
         throw e;
       }
     },
@@ -375,6 +396,9 @@ export function useConnection({
         }
       }
 
+      const currentAttempt = ++attempt.current;
+      const isStale = () => attempt.current !== currentAttempt;
+
       const client = new Client(
         {
           name: "metamcp-proxy",
@@ -393,7 +417,7 @@ export function useConnection({
       try {
         await checkProxyHealth();
       } catch {
-        setConnectionStatus("error-connecting-to-proxy");
+        if (!isStale()) setConnectionStatus("error-connecting-to-proxy");
         return;
       }
 
@@ -624,6 +648,10 @@ export function useConnection({
             await mcpClient.close().catch(() => undefined);
           }
           await client.connect(transport as Transport);
+          if (isStale()) {
+            await closeConnection(client, transport);
+            return;
+          }
 
           setClientTransport(transport);
 
@@ -637,6 +665,7 @@ export function useConnection({
             instructions: client.getInstructions(),
           });
         } catch (error) {
+          if (isStale()) return;
           // The proxy address may contain an ad-hoc URL or command: log the
           // route only.
           console.error(
@@ -690,24 +719,15 @@ export function useConnection({
         setConnectionStatus("connected");
       } catch (e) {
         console.error(e);
-        setConnectionStatus("error");
+        if (!isStale()) setConnectionStatus("error");
       }
     },
   );
 
   const disconnect = useMemoizedFn(async () => {
+    attempt.current++;
     try {
-      if (
-        transportType === McpServerTypeEnum.enum.STREAMABLE_HTTP &&
-        clientTransport
-      ) {
-        await (
-          clientTransport as StreamableHTTPClientTransport
-        ).terminateSession();
-      }
-      if (mcpClient) {
-        await mcpClient.close();
-      }
+      await closeConnection(mcpClient, clientTransport);
       if (enabled) {
         // Only clear auth provider if hook is enabled (to avoid clearing when just disabled)
         authProvider.clear();
@@ -731,35 +751,29 @@ export function useConnection({
     }
   }, [enabled, connectionStatus, disconnect]);
 
-  // Cleanup handlers for component unmount and browser navigation
+  // Attempt to close the connection before the page goes away
   useEffect(() => {
-    const handleBeforeUnload = () => {
-      // Attempt to close connection gracefully before page unload
+    const handlePageHide = () => {
       if (connectionStatus === "connected") {
         disconnect();
       }
     };
-
-    const handleUnload = () => {
-      // Final cleanup on actual page unload (refresh, close, navigate away)
-      if (connectionStatus === "connected") {
-        disconnect();
-      }
-    };
-
-    // Add event listeners for browser navigation
-    window.addEventListener("beforeunload", handleBeforeUnload);
-    window.addEventListener("unload", handleUnload);
-
-    // Cleanup on component unmount
-    return () => {
-      window.removeEventListener("beforeunload", handleBeforeUnload);
-      window.removeEventListener("unload", handleUnload);
-      if (connectionStatus === "connected") {
-        disconnect();
-      }
-    };
+    window.addEventListener("pagehide", handlePageHide);
+    return () => window.removeEventListener("pagehide", handlePageHide);
   }, [connectionStatus, disconnect]);
+
+  // Close it on unmount, whether it is open or still opening
+  const isMounted = useRef(false);
+  useEffect(() => {
+    isMounted.current = true;
+    return () => {
+      isMounted.current = false;
+      // In development, Strict Mode mounts the component again right away
+      setTimeout(() => {
+        if (!isMounted.current) disconnect();
+      });
+    };
+  }, [disconnect]);
 
   return {
     connectionStatus,

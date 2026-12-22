@@ -16,6 +16,8 @@
   "clear": "清除",
   "refresh": "刷新",
   "copy": "复制",
+  "copied": "已复制到剪贴板",
+  "copyFailed": "无法复制：浏览器拒绝访问剪贴板",
   "export": "导出",
   "import": "导入",
   "download": "下载",

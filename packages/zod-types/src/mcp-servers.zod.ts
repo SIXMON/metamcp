@@ -484,6 +484,7 @@ export const BulkImportMcpServerSchema = z
     args: z.array(z.string()).optional(),
     env: z.record(z.string(), z.string()).optional(),
     url: z.string().optional(),
+    bearerToken: z.string().optional(),
     headers: z.record(z.string(), z.string()).optional(),
     forward_headers: ForwardHeadersRecordSchema,
     description: z.string().optional(),
@@ -507,33 +508,35 @@ export const BulkImportMcpServerSchema = z
       })
       .pipe(McpServerTypeEnum.optional()),
   })
-  .refine(
-    (data) => {
-      const serverType = data.type || McpServerTypeEnum.enum.STDIO;
-
-      // For STDIO type, URL can be empty
-      if (serverType === McpServerTypeEnum.enum.STDIO) {
-        return true;
+  // Most MCP clients write remote servers as { "url": "…" }, without a type
+  .transform((server) => ({
+    ...server,
+    type:
+      server.type ??
+      (server.url && !server.command
+        ? McpServerTypeEnum.enum.STREAMABLE_HTTP
+        : McpServerTypeEnum.enum.STDIO),
+  }))
+  .superRefine((server, ctx) => {
+    if (server.type === McpServerTypeEnum.enum.STDIO) {
+      if (!server.command?.trim()) {
+        ctx.addIssue({
+          code: "custom",
+          message: "Command is required for stdio servers",
+          path: ["command"],
+        });
       }
-
-      // For other types, URL should be provided and valid
-      if (!data.url || data.url.trim() === "") {
-        return false;
-      }
-
-      try {
-        new URL(data.url);
-        return true;
-      } catch {
-        return false;
-      }
-    },
-    {
-      message:
-        "URL is required and must be valid for sse and streamable_http server types",
-      path: ["url"],
-    },
-  );
+      return;
+    }
+    if (!server.url || !URL.canParse(server.url)) {
+      ctx.addIssue({
+        code: "custom",
+        message:
+          "URL is required and must be valid for sse and streamable_http server types",
+        path: ["url"],
+      });
+    }
+  });
 
 export const BulkImportMcpServersRequestSchema = z.object({
   mcpServers: z.record(z.string(), BulkImportMcpServerSchema),

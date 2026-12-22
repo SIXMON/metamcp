@@ -5,10 +5,16 @@ import type {
   Tool,
 } from "@modelcontextprotocol/sdk/types.js";
 import {
+  type Advisory,
   McpServerErrorStatusEnum,
   McpServerStatusEnum,
   McpServerTypeEnum,
+  type PackageRegistry,
+  type ToolDiff,
+  type UpdatePolicy,
   UpstreamTokenResponse,
+  type VersionChange,
+  type VersionEventKind,
 } from "@repo/zod-types";
 import { sql } from "drizzle-orm";
 import {
@@ -165,6 +171,10 @@ export const oauthSessionsTable = pgTable(
     // on success (one-shot). NEVER returned to the frontend — the
     // serializer strips it.
     expected_state: text("expected_state"),
+    // Where the tokens came from. The refresh token and the client secret
+    // are only ever sent there: the server could otherwise announce another
+    // token endpoint later on, and collect them.
+    token_endpoint: text("token_endpoint"),
     created_at: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -873,3 +883,66 @@ export const mcpServerSnapshotsTable = pgTable("mcp_server_snapshots", {
     .notNull()
     .defaultNow(),
 });
+
+/** What MetaMCP knows of the package each MCP server runs, and its policy. */
+export const mcpServerUpdatesTable = pgTable("mcp_server_updates", {
+  mcp_server_uuid: uuid("mcp_server_uuid")
+    .primaryKey()
+    .references(() => mcpServersTable.uuid, { onDelete: "cascade" }),
+  policy: text("policy").$type<UpdatePolicy>().notNull().default("notify"),
+  auto_level: text("auto_level")
+    .$type<VersionChange>()
+    .notNull()
+    .default("minor"),
+  skipped_version: text("skipped_version"),
+  held_version: text("held_version"),
+  // The package these facts are about: they are ignored once the server runs
+  // another one
+  registry: text("registry").$type<PackageRegistry>(),
+  package_name: text("package_name"),
+  // Found on disk for servers that pin no version
+  installed_version: text("installed_version"),
+  latest_version: text("latest_version"),
+  latest_published_at: timestamp("latest_published_at", {
+    withTimezone: true,
+  }),
+  // The version `deprecated` and `advisories` are about
+  assessed_version: text("assessed_version"),
+  deprecated: text("deprecated"),
+  advisories: jsonb("advisories")
+    .$type<Advisory[]>()
+    .notNull()
+    .default(sql`'[]'::jsonb`),
+  repository_url: text("repository_url"),
+  // When a check started (one MetaMCP instance claims each) and succeeded
+  attempted_at: timestamp("attempted_at", { withTimezone: true }),
+  checked_at: timestamp("checked_at", { withTimezone: true }),
+  check_error: text("check_error"),
+});
+
+/** The versions each MCP server went through. */
+export const mcpServerVersionEventsTable = pgTable(
+  "mcp_server_version_events",
+  {
+    uuid: uuid("uuid").primaryKey().defaultRandom(),
+    mcp_server_uuid: uuid("mcp_server_uuid")
+      .notNull()
+      .references(() => mcpServersTable.uuid, { onDelete: "cascade" }),
+    created_at: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    kind: text("kind").$type<VersionEventKind>().notNull(),
+    automatic: boolean("automatic").notNull().default(false),
+    actor_name: text("actor_name"),
+    from_version: text("from_version"),
+    to_version: text("to_version"),
+    tool_diff: jsonb("tool_diff").$type<ToolDiff>(),
+    message: text("message"),
+  },
+  (table) => [
+    index("mcp_server_version_events_server_idx").on(
+      table.mcp_server_uuid,
+      table.created_at,
+    ),
+  ],
+);

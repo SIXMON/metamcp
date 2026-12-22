@@ -71,9 +71,14 @@ export function EditMcpServer({
       if (data.success && data.data) {
         // Invalidate both the list and individual server queries
         utils.frontend.mcpServers.list.invalidate();
+        utils.frontend.mcpUpdates.invalidate();
         if (server) {
           utils.frontend.mcpServers.get.invalidate({ uuid: server.uuid });
+          // The form shows the OAuth client again when it opens next
+          utils.frontend.oauth.get.invalidate({ mcp_server_uuid: server.uuid });
         }
+        // Namespaces show the servers they are made of
+        utils.frontend.namespaces.get.invalidate();
 
         toast.success(t("mcp-servers:serverUpdated"), {
           description: t("mcp-servers:serverUpdateSuccess", {

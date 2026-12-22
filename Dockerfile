@@ -5,7 +5,11 @@ FROM ghcr.io/astral-sh/uv:debian AS base
 RUN apt-get update && apt-get install -y \
     curl \
     gnupg \
-    && curl -fsSL https://deb.nodesource.com/setup_24.x | bash - \
+    # Not piped into bash: a failed download would go unnoticed and the older
+    # Node.js of Debian would be installed instead
+    && curl -fsSL https://deb.nodesource.com/setup_24.x -o /tmp/nodesource.sh \
+    && bash /tmp/nodesource.sh \
+    && rm /tmp/nodesource.sh \
     && apt-get install -y nodejs \
     && npm install -g pnpm@10.29.3 \
     && apt-get clean \
@@ -48,9 +52,6 @@ COPY . .
 # Build all packages and apps
 RUN pnpm build
 
-# (The Next.js proxy timeout is set by experimental.proxyTimeout in
-# next.config.js; patching node_modules is not needed.)
-
 # Production runner stage
 FROM base AS runner
 WORKDIR /app
@@ -74,6 +75,9 @@ RUN adduser --system --uid 1001 --home /home/nextjs nextjs && \
 # Copy built applications
 COPY --from=builder --chown=nextjs:nodejs /app/apps/frontend/.next ./apps/frontend/.next
 COPY --from=builder --chown=nextjs:nodejs /app/apps/frontend/package.json ./apps/frontend/
+# Read by `next start` (proxyTimeout): without it, requests proxied to the
+# backend are cut after 30 seconds
+COPY --from=builder --chown=nextjs:nodejs /app/apps/frontend/next.config.js ./apps/frontend/
 COPY --from=builder --chown=nextjs:nodejs /app/apps/frontend/forwarded-for.cjs ./apps/frontend/
 COPY --from=builder --chown=nextjs:nodejs /app/apps/backend/dist ./apps/backend/dist
 COPY --from=builder --chown=nextjs:nodejs /app/apps/backend/package.json ./apps/backend/

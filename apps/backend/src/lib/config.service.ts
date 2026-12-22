@@ -1,6 +1,13 @@
-import { ConfigKey, ConfigKeyEnum } from "@repo/zod-types";
+import {
+  ConfigKey,
+  ConfigKeyEnum,
+  DEFAULT_UPDATE_SETTINGS,
+  type UpdateSettings,
+  UpdateSettingsSchema,
+} from "@repo/zod-types";
 
 import { configRepo } from "../db/repositories/config.repo";
+import { nonNegativeIntFromEnv } from "./session-lifetime-manager";
 
 export const configService = {
   async isSignupDisabled(): Promise<boolean> {
@@ -52,7 +59,8 @@ export const configService = {
     const config = await configRepo.getConfig(
       ConfigKeyEnum.enum.MCP_RESET_TIMEOUT_ON_PROGRESS,
     );
-    return config?.value === "true" || true;
+    // On unless an administrator turned it off
+    return config ? config.value === "true" : true;
   },
 
   async setMcpResetTimeoutOnProgress(enabled: boolean): Promise<void> {
@@ -105,6 +113,37 @@ export const configService = {
       ConfigKeyEnum.enum.MCP_MAX_ATTEMPTS,
       maxAttempts.toString(),
       "Maximum number of crash attempts before marking MCP server as ERROR",
+    );
+  },
+
+  /** How MCP server updates are looked for and installed. */
+  async getMcpUpdateSettings(): Promise<UpdateSettings> {
+    const defaults = {
+      ...DEFAULT_UPDATE_SETTINGS,
+      checkIntervalHours: nonNegativeIntFromEnv(
+        process.env.MCP_UPDATE_CHECK_INTERVAL_HOURS,
+        DEFAULT_UPDATE_SETTINGS.checkIntervalHours,
+      ),
+    };
+    const config = await configRepo.getConfig(
+      ConfigKeyEnum.enum.MCP_UPDATE_SETTINGS,
+    );
+    if (!config?.value) return defaults;
+    try {
+      const stored = UpdateSettingsSchema.partial().parse(
+        JSON.parse(config.value),
+      );
+      return { ...defaults, ...stored };
+    } catch {
+      return defaults;
+    }
+  },
+
+  async setMcpUpdateSettings(settings: UpdateSettings): Promise<void> {
+    await configRepo.setConfig(
+      ConfigKeyEnum.enum.MCP_UPDATE_SETTINGS,
+      JSON.stringify(settings),
+      "How MCP server updates are looked for and installed",
     );
   },
 
@@ -171,7 +210,8 @@ export const configService = {
 
     if (isOidcEnabled) {
       providers.push({
-        id: "oidc",
+        // The id the provider is registered with in auth.ts
+        id: process.env.OIDC_PROVIDER_ID || "oidc",
         name: "OIDC",
         enabled: true,
       });

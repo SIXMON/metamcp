@@ -33,14 +33,8 @@ publicEndpointsRouter.use(
   }),
 );
 
-// JSON parsing middleware specifically for OpenAPI routes that need it
-publicEndpointsRouter.use((req, res, next) => {
-  // Only apply JSON parsing for OpenAPI tool execution endpoints
-  if (req.path.includes("/api/tools/") && req.method === "POST") {
-    return express.json({ limit: "50mb" })(req, res, next);
-  }
-  next();
-});
+// No body parser here: a body is only read once the caller is authenticated
+// (each route mounts its own), so nobody else can make the process buffer it.
 
 // Use StreamableHTTP router for /mcp routes
 publicEndpointsRouter.use(streamableHttpRouter);

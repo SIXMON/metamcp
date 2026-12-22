@@ -88,6 +88,7 @@ function CreateServerDialog({
         form.reset(defaultValues);
         // Invalidate and refetch the server list
         utils.frontend.mcpServers.list.invalidate();
+        utils.frontend.mcpUpdates.invalidate();
       } else {
         // Handle business logic errors returned by the backend
         const errorMessage =

@@ -4,7 +4,7 @@ import { McpServer, McpServerTypeEnum } from "@repo/zod-types";
 import { useMemoizedFn } from "ahooks";
 import { ChevronDown, Edit, Eye, SearchCode, Server } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
-import React, { Suspense, useMemo, useState } from "react";
+import React, { Suspense, useMemo, useRef, useState } from "react";
 
 import { EditMcpServer } from "@/components/edit-mcp-server";
 import { InspectorSkeleton } from "@/components/skeletons/inspector-skeleton";
@@ -111,31 +111,20 @@ function McpInspectorContent() {
     enabled: Boolean(selectedServer && !serversLoading && selectedServerUuid),
   });
 
-  // Handle server connection logic and notifications
+  // Connect once the server is known, and again when it was edited
+  const connectedTo = useRef<McpServer | undefined>(undefined);
   React.useEffect(() => {
-    // Clear notifications when switching servers
-    clearNotifications();
-
-    // Auto-connect when hook is enabled and not already connected
-    if (connection && selectedServer && !serversLoading && selectedServerUuid) {
-      if (connection.connectionStatus === "connected") {
-        // If we're connected but to a different server, disconnect first
-        connection.disconnect().then(() => {
-          connection.connect();
-        });
-      } else if (connection.connectionStatus === "disconnected") {
-        // Auto-connect when server is selected and not already connected
-        connection.connect();
-      }
+    if (!selectedServer || connectedTo.current === selectedServer) {
+      return;
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    selectedServerUuid,
-    selectedServer,
-    servers,
-    serversLoading,
-    clearNotifications,
-  ]);
+    const isFirst = connectedTo.current === undefined;
+    connectedTo.current = selectedServer;
+    if (isFirst) {
+      connection.connect();
+    } else {
+      connection.disconnect().then(() => connection.connect());
+    }
+  }, [selectedServer, connection]);
 
   const handleConnectionToggle = useMemoizedFn(() => {
     if (connection.connectionStatus === "connected") {
@@ -356,10 +345,19 @@ function McpInspectorContent() {
   );
 }
 
+/**
+ * One instance per inspected server: its connection, notifications and
+ * dialogs end with it when another server is selected.
+ */
+function McpInspectorOfServer() {
+  const searchParams = useSearchParams();
+  return <McpInspectorContent key={searchParams.get("server") ?? ""} />;
+}
+
 export default function McpInspectorPage() {
   return (
     <Suspense fallback={<InspectorSkeleton />}>
-      <McpInspectorContent />
+      <McpInspectorOfServer />
     </Suspense>
   );
 }

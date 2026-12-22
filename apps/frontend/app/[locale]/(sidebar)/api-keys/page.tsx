@@ -63,6 +63,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { useAccess } from "@/hooks/useAccess";
+import { useCopy } from "@/hooks/useCopy";
 import { useTranslations } from "@/hooks/useTranslations";
 import { dateLocale } from "@/lib/date-locale";
 import { type ApiKeyRow, trpc } from "@/lib/trpc";
@@ -81,6 +82,7 @@ export default function ApiKeysPage() {
   } | null>(null);
   const [apiKeyToEdit, setApiKeyToEdit] = useState<ApiKeyRow | null>(null);
   const { t, locale } = useTranslations();
+  const copy = useCopy();
   const { isAdmin, can } = useAccess();
 
   const { data: apiKeys, refetch } = trpc.frontend.apiKeys.list.useQuery();
@@ -136,8 +138,7 @@ export default function ApiKeysPage() {
   };
 
   const copyToClipboard = (text: string) => {
-    navigator.clipboard.writeText(text);
-    toast.success(t("api-keys:copyToClipboard"));
+    void copy(text, t("api-keys:copyToClipboard"));
   };
 
   const handleDeleteClick = (apiKey: { uuid: string; name: string }) => {

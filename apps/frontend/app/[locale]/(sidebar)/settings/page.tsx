@@ -7,6 +7,7 @@ import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 
 import { EncryptionCard } from "@/components/admin/encryption-card";
+import { UpdateSettingsCard } from "@/components/admin/update-settings-card";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -351,12 +352,13 @@ export default function SettingsPage() {
     setIsSessionLifetimeEnabled(checked);
     if (!checked) {
       // When disabled, set to null for infinite sessions
-      form.setValue("sessionLifetime", null);
+      form.setValue("sessionLifetime", null, { shouldDirty: true });
     } else {
       // When enabled, set to default 240 minutes (4 hours) if not already set
       const currentValue = form.getValues("sessionLifetime");
       if (currentValue === null || currentValue === undefined) {
-        form.setValue("sessionLifetime", 240); // 4 hours in minutes
+        // 4 hours in minutes
+        form.setValue("sessionLifetime", 240, { shouldDirty: true });
       }
     }
   };
@@ -683,6 +685,8 @@ export default function SettingsPage() {
           </CardContent>
         </Card>
       </form>
+
+      <UpdateSettingsCard />
 
       <EncryptionCard />
     </div>

@@ -41,6 +41,8 @@ The [inspector](/en/concepts/inspector) keeps at most 20 sessions per user. The 
 
 MetaMCP connects to the URLs configured in MCP servers and upstream OAuth settings. Private networks stay reachable (internal MCP servers are a normal use), but **link-local and cloud metadata addresses** (`169.254.0.0/16` such as `169.254.169.254`, `fe80::/10`, `fd00:ec2::254`, `100.100.100.200`) are refused, so that an editor cannot read the credentials of the machine through MetaMCP. `ALLOW_LINK_LOCAL_EGRESS=true` lifts the restriction.
 
+MetaMCP also asks the npm and PyPI registries, once a day, about the packages the MCP servers run, and `api.osv.dev` about their vulnerabilities: see [versions and updates](/en/concepts/mcp-updates#outgoing-connections) to use mirrors or turn it off.
+
 This is a safeguard, not an egress firewall: restrict outbound traffic at the network level for a strict policy. STDIO servers run commands and are therefore reserved to people with the *STDIO servers* permission.
 
 ## API keys in URLs
@@ -49,11 +51,12 @@ An endpoint can accept its API key in the URL (`?api_key=...`, off by default), 
 
 ## Rate limits
 
-Every route accepts at most `HTTP_RATE_LIMIT_PER_MINUTE` requests per minute from one client address (default `3000`, `0` = no limit), far above normal use; the OAuth endpoints (authorization, token, registration, revocation) accept 20 per minute. The client address follows `TRUST_PROXY`: behind a proxy that is not trusted, every client shares the proxy's address and its limit. Endpoints can also set their own limits.
+Every route accepts at most `HTTP_RATE_LIMIT_PER_MINUTE` requests per minute from one client address (default `3000`, `0` = no limit), far above normal use; the OAuth endpoints (authorization, token, registration, revocation) accept 20 per minute. The client address follows `TRUST_PROXY`: behind a proxy that is not trusted, every client shares the proxy's address and its limit. Endpoints can also set their own limits, for all their clients and for each one: a client over the limit receives a `429` with `Retry-After`.
 
 ## Credentials sent to MCP servers
 
 - On endpoints that require authentication, the caller's MetaMCP credentials (`Authorization`, `X-API-Key`) are never passed on through *forwarded headers*: an upstream server could otherwise act as the caller.
+- The OAuth tokens of a server are only refreshed at the token endpoint that issued them. Pointing a server at another origin forgets its tokens: sign in to it again.
 - A stored server's own credentials are only used when it is reached by its identifier, after an access check. Connecting the inspector to a URL never borrows the credentials of another server with the same URL.
 
 ## OAuth server

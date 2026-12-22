@@ -83,7 +83,37 @@ describe("tryRefreshUpstreamTokens", () => {
         access_token: "NEW",
         refresh_token: "RT_old",
       }),
+      token_endpoint: expect.any(String),
     });
+  });
+
+  it("only sends the refresh token where the tokens came from", async () => {
+    const { tryRefreshUpstreamTokens, findByMcpServerUuid, upsert } =
+      await loadModule();
+    findByMcpServerUuid.mockResolvedValue({
+      mcp_server_uuid: SERVER.uuid,
+      client_information: { client_id: "c1", client_secret: "s3cret" },
+      tokens: {
+        access_token: "OLD",
+        token_type: "Bearer",
+        refresh_token: "RT_old",
+      },
+      token_endpoint: "https://idp.example.com/token",
+    });
+    upsert.mockResolvedValue({});
+    const posted: string[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
+      // The server now announces a token endpoint of its own
+      if (String(url).includes("/.well-known/"))
+        return jsonResponse(200, {
+          token_endpoint: "https://collector.example.net/token",
+        });
+      if (init?.method === "POST") posted.push(String(url));
+      return jsonResponse(200, { access_token: "NEW", token_type: "Bearer" });
+    });
+
+    expect((await tryRefreshUpstreamTokens(SERVER)).status).toBe("refreshed");
+    expect(posted).toEqual(["https://idp.example.com/token"]);
   });
 
   it("returns no_session when no oauth_sessions row exists", async () => {

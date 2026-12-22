@@ -27,6 +27,8 @@ import {
 import type { ZodTypeAny } from "zod";
 import { z } from "zod";
 
+import logger from "@/utils/logger";
+
 import { apiKeysImplementations } from "../../trpc/api-keys.impl";
 import { configImplementations } from "../../trpc/config.impl";
 import { endpointsImplementations } from "../../trpc/endpoints.impl";
@@ -36,6 +38,7 @@ import { namespacesImplementations } from "../../trpc/namespaces.impl";
 import { oauthImplementations } from "../../trpc/oauth.impl";
 import { toolsImplementations } from "../../trpc/tools.impl";
 import { accessService } from "../access/access.service";
+import { isDatabaseError, publicErrorMessage } from "../errors";
 import { createToolName } from "../metamcp/tool-name-parser";
 import { zodToMcpInputSchema } from "./zod-to-mcp-schema";
 
@@ -651,8 +654,10 @@ export async function executeAdminTool(
       ],
     };
   } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Unknown error occurred";
+    const message = publicErrorMessage(error, "The operation failed");
+    if (isDatabaseError(error)) {
+      logger.error(`Admin tool ${exposedToolName} failed:`, error);
+    }
 
     return {
       content: [

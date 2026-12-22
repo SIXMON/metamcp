@@ -38,11 +38,11 @@ import {
 } from "../lib/access/resource-guards";
 import { activityLog } from "../lib/activity/activity-log.service";
 import { publicErrorMessage } from "../lib/errors";
+import { mcpUpdates } from "../lib/mcp-updates/update.service";
 import { mcpServerPool } from "../lib/metamcp/mcp-server-pool";
 import { clearOverrideCache } from "../lib/metamcp/metamcp-middleware/tool-overrides.functional";
 import { metaMcpServerPool } from "../lib/metamcp/metamcp-server-pool";
-import { serverErrorTracker } from "../lib/metamcp/server-error-tracker";
-import { serverSnapshots } from "../lib/metamcp/server-snapshots";
+import { applyServerConfiguration } from "../lib/metamcp/server-changed";
 import { convertDbServerToParams } from "../lib/metamcp/utils";
 import { persistPreRegisteredOAuthClient } from "./pre-registered-oauth";
 
@@ -77,6 +77,16 @@ export async function serializeServersForPrincipal(
       access.level === "use" ? redactServerSecrets(serialized) : serialized,
     ];
   });
+}
+
+/** The origin of a server's address, undefined for a STDIO server. */
+function originOf(url: string | null | undefined): string | undefined {
+  if (!url) return undefined;
+  try {
+    return new URL(url).origin;
+  } catch {
+    return url;
+  }
 }
 
 function sortedEntries(record: Record<string, string> | undefined | null) {
@@ -243,6 +253,7 @@ export const mcpServersImplementations = {
             );
           });
       }
+      mcpUpdates.checkInBackground(createdServer);
 
       await activityLog.record({
         actor: principal,
@@ -359,20 +370,19 @@ export const mcpServersImplementations = {
             );
           }
 
-          if ((serverConfig.type || "STDIO") === "STDIO" && !canCreateStdio) {
+          if (serverConfig.type === "STDIO" && !canCreateStdio) {
             throw new Error(STDIO_CAPABILITY_MESSAGE);
           }
 
-          // Provide default type if not specified
           const serverWithDefaults = {
             name: serverName,
-            type: serverConfig.type || ("STDIO" as const),
+            type: serverConfig.type,
             description: serverConfig.description || null,
             command: serverConfig.command || null,
             args: serverConfig.args || [],
             env: serverConfig.env || {},
             url: serverConfig.url || null,
-            bearerToken: undefined,
+            bearerToken: serverConfig.bearerToken || undefined,
             headers: serverConfig.headers || {},
             forward_headers: serverConfig.forward_headers || {},
             user_id: userId, // Default bulk imported servers to current user
@@ -445,10 +455,10 @@ export const mcpServersImplementations = {
       return {
         success: false as const,
         imported: 0,
-        message:
-          error instanceof Error
-            ? error.message
-            : "Internal server error during bulk import",
+        message: publicErrorMessage(
+          error,
+          "Internal server error during bulk import",
+        ),
       };
     }
   },
@@ -649,6 +659,12 @@ export const mcpServersImplementations = {
         };
       }
 
+      // OAuth tokens belong to the server they were issued for: they are never
+      // sent to another address.
+      if (originOf(server.url) !== originOf(updatedServer.url)) {
+        await oauthSessionsRepository.deleteByMcpServerUuid(updatedServer.uuid);
+      }
+
       if (oauthClientInfo) {
         try {
           await persistPreRegisteredOAuthClient(
@@ -671,86 +687,12 @@ export const mcpServersImplementations = {
         }
       }
 
-      // Reset error status for stdio servers when they are updated
-      if (updatedServer.type === McpServerTypeEnum.enum.STDIO) {
-        try {
-          await serverErrorTracker.resetServerErrorState(updatedServer.uuid);
-          logger.info(
-            `Reset error status for updated stdio server: ${updatedServer.name} (${updatedServer.uuid})`,
-          );
-        } catch (error) {
-          logger.error(
-            `Error resetting error status for updated stdio server ${updatedServer.name} (${updatedServer.uuid}):`,
-            error,
-          );
-        }
-      }
-
-      // What it listed may change with its configuration
-      await serverSnapshots.forget(updatedServer.uuid);
-
-      // Invalidate idle session for the updated server to refresh with new parameters (async)
-      const serverParams = await convertDbServerToParams(updatedServer);
-      if (serverParams) {
-        mcpServerPool
-          .invalidateIdleSession(updatedServer.uuid, serverParams)
-          .then(() => {
-            logger.info(
-              `Invalidated and refreshed idle session for updated server: ${updatedServer.name} (${updatedServer.uuid})`,
-            );
-          })
-          .catch((error) => {
-            logger.error(
-              `Error invalidating idle session for updated server ${updatedServer.name} (${updatedServer.uuid}):`,
-              error,
-            );
-          });
-      }
-
-      // Find affected namespaces and invalidate their idle MetaMCP servers (async)
-      const affectedNamespaceUuids =
-        await namespaceMappingsRepository.findNamespacesByServerUuid(
-          updatedServer.uuid,
-        );
-
-      if (affectedNamespaceUuids.length > 0) {
-        metaMcpServerPool
-          .invalidateIdleServers(affectedNamespaceUuids)
-          .then(() => {
-            logger.info(
-              `Invalidated idle MetaMCP servers for ${affectedNamespaceUuids.length} namespaces after updating server: ${updatedServer.name} (${updatedServer.uuid})`,
-            );
-          })
-          .catch((error) => {
-            logger.error(
-              `Error invalidating idle MetaMCP servers after updating server ${updatedServer.uuid}:`,
-              error,
-            );
-          });
-
-        // Also invalidate OpenAPI sessions for affected namespaces
-        metaMcpServerPool
-          .invalidateOpenApiSessions(affectedNamespaceUuids)
-          .then(() => {
-            logger.info(
-              `Invalidated OpenAPI sessions for ${affectedNamespaceUuids.length} namespaces after updating server: ${updatedServer.name} (${updatedServer.uuid})`,
-            );
-          })
-          .catch((error) => {
-            logger.error(
-              `Error invalidating OpenAPI sessions after updating server ${updatedServer.uuid}:`,
-              error,
-            );
-          });
-
-        // Clear tool overrides cache for affected namespaces since server update may affect tool availability
-        affectedNamespaceUuids.forEach((namespaceUuid) => {
-          clearOverrideCache(namespaceUuid);
-        });
-        logger.info(
-          `Cleared tool overrides cache for ${affectedNamespaceUuids.length} namespaces after updating server: ${updatedServer.name} (${updatedServer.uuid})`,
-        );
-      }
+      await applyServerConfiguration(updatedServer, {
+        resetErrors:
+          updatedServer.type === McpServerTypeEnum.enum.STDIO ||
+          server.type === McpServerTypeEnum.enum.STDIO,
+      });
+      mcpUpdates.checkInBackground(updatedServer);
 
       if (server) {
         const changedFields = changedServerFields(server, updatedServer);

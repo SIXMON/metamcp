@@ -1,13 +1,19 @@
 import { createAppRouter } from "@repo/trpc";
-import { createTRPCProxyClient, httpBatchLink } from "@trpc/client";
+import {
+  createTRPCProxyClient,
+  httpBatchLink,
+  type TRPCClientErrorLike,
+} from "@trpc/client";
 import { type CreateTRPCReact, createTRPCReact } from "@trpc/react-query";
-import type { inferRouterOutputs } from "@trpc/server";
+import type { inferRouterInputs, inferRouterOutputs } from "@trpc/server";
 
 // Create a type that matches the backend router
 type AppRouter = ReturnType<typeof createAppRouter>;
 
 // Procedure outputs as received by the browser (dates arrive as strings).
 export type RouterOutputs = inferRouterOutputs<AppRouter>;
+export type RouterInputs = inferRouterInputs<AppRouter>;
+export type RouterError = TRPCClientErrorLike<AppRouter>;
 /** An API key as listed (dates arrive as strings). */
 export type ApiKeyRow =
   RouterOutputs["frontend"]["apiKeys"]["list"]["apiKeys"][number];

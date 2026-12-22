@@ -62,6 +62,11 @@ if (process.env.OIDC_CLIENT_ID && process.env.OIDC_CLIENT_SECRET) {
             claimName,
           ),
           email: typeof profile.email === "string" ? profile.email : null,
+          // Many providers leave the claim out; "false" (some send it as
+          // text) means the user typed any address they wanted
+          emailUnverified: ["false", false].includes(
+            profile.email_verified as string | boolean,
+          ),
         };
       }
       return {};
@@ -249,7 +254,7 @@ export const auth = betterAuth({
           const email = String(user.email ?? "").toLowerCase();
           const isFirstUser = (await usersRepository.count()) === 0;
           const emailIsTrusted =
-            isOidcLogin ||
+            (isOidcLogin && !store?.oidc?.emailUnverified) ||
             Boolean(store?.bypassSignupRestrictions) ||
             user.emailVerified === true;
           const role =
@@ -348,7 +353,8 @@ export const auth = betterAuth({
             if (
               user &&
               user.role !== "admin" &&
-              (user.emailVerified || store?.oidc) &&
+              (user.emailVerified ||
+                (store?.oidc && !store.oidc.emailUnverified)) &&
               accessSettings.getAdminEmails().includes(user.email.toLowerCase())
             ) {
               await usersRepository.setRole(user.id, "admin");

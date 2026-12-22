@@ -2,6 +2,7 @@
 
 import type { Capability } from "@repo/zod-types";
 import {
+  CircleArrowUp,
   FileTerminal,
   Fingerprint,
   History,
@@ -38,6 +39,7 @@ import {
   SidebarHeader,
   SidebarInset,
   SidebarMenu,
+  SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarProvider,
@@ -45,9 +47,11 @@ import {
 } from "@/components/ui/sidebar";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { useAccess } from "@/hooks/useAccess";
+import { useServerVersions } from "@/hooks/useServerVersions";
 import { useTranslations } from "@/hooks/useTranslations";
 import { authClient } from "@/lib/auth-client";
 import { getLocalizedPath, getPathnameWithoutLocale } from "@/lib/i18n";
+import { hasUpdate, needsAttention } from "@/lib/server-versions";
 
 type MenuItem = {
   title: string;
@@ -55,6 +59,8 @@ type MenuItem = {
   icon: LucideIcon;
   /** Hidden unless the user holds this capability (admins hold them all). */
   capability?: Capability;
+  /** How many things wait there, for the user to see. */
+  count?: number;
 };
 
 function isActivePath(current: string, path: string): boolean {
@@ -77,6 +83,9 @@ function NavItems({ items }: { items: MenuItem[] }) {
               <span>{item.title}</span>
             </Link>
           </SidebarMenuButton>
+          {Boolean(item.count) && (
+            <SidebarMenuBadge>{item.count}</SidebarMenuBadge>
+          )}
         </SidebarMenuItem>
       ))}
     </>
@@ -177,7 +186,15 @@ export default function SidebarLayout({
   children: React.ReactNode;
 }) {
   const { t } = useTranslations();
-  const { isAdmin, can } = useAccess();
+  const { me, isAdmin, can } = useAccess();
+  const { data: versions } = useServerVersions();
+  // `me` is only known once hydrated, like the count must be
+  const updates = me
+    ? versions?.filter(
+        (server) =>
+          server.canUpdate && (hasUpdate(server) || needsAttention(server)),
+      ).length
+    : undefined;
 
   const applicationItems: MenuItem[] = [
     {
@@ -187,6 +204,12 @@ export default function SidebarLayout({
       capability: "mcp_servers.create" as const,
     },
     { title: t("navigation:mcpServers"), path: "/mcp-servers", icon: Server },
+    {
+      title: t("navigation:updates"),
+      path: "/updates",
+      icon: CircleArrowUp,
+      count: updates,
+    },
     {
       title: t("navigation:metamcpNamespaces"),
       path: "/namespaces",

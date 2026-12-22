@@ -190,3 +190,14 @@ What changes in 3.1.0:
 To roll back, set `METAMCP_IMAGE` back to `ghcr.io/sixmon/metamcp:3.0.0` and run `docker compose up -d`: migration 0025 does not change the schema, so 3.0.0 runs on the upgraded database.
 
 With Kubernetes, set `METAMCP_IMAGE=ghcr.io/sixmon/metamcp:3.1.0` and deploy again as described in `deploy/kubernetes/README.md`.
+
+### After 3.1.0
+
+Migrations 0026 and 0027 run at startup. They only add a column and two tables: 3.1.0 still runs on the upgraded database.
+
+- MetaMCP looks for new versions of the packages your MCP servers run: once a day, it connects to `registry.npmjs.org`, `pypi.org` and `api.osv.dev`. Nothing is installed unless you ask for it. To use mirrors or turn it off, see [versions and updates](/en/concepts/mcp-updates#outgoing-connections).
+- **The rate limits of endpoints now apply.** They were saved but never enforced: before upgrading, check the values of the endpoints that have one.
+- A tool turned off in a namespace can no longer be called, not even under the name an override gives it.
+- MCP sessions belong to the API key that opened them: a client that changes keys opens a new session.
+- Changing the URL of an MCP server to another origin forgets its OAuth tokens: sign in to it again.
+- MCP clients registered as public must send their `client_id` when they refresh a token, as OAuth requires.

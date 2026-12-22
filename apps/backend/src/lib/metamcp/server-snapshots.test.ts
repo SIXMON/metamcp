@@ -43,6 +43,7 @@ function fakeStore() {
   const rows = new Map<string, McpServerSnapshotRow>();
   const store: SnapshotStore & { rows: typeof rows } = {
     rows,
+    findByServerUuid: vi.fn(async (uuid: string) => rows.get(uuid)),
     findListedSince: vi.fn(async (uuids: string[], since: Date) =>
       uuids
         .map((uuid) => rows.get(uuid))

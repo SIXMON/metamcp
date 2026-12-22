@@ -360,6 +360,10 @@ export const connectMetaMcpClient = async (
     }
   };
 
+  // One refresh per connection: a server that also refuses the new token
+  // would otherwise be asked again and again, without any delay.
+  let tokenRefreshed = false;
+
   while (retry) {
     try {
       const connected = await attemptConnect();
@@ -421,9 +425,11 @@ export const connectMetaMcpClient = async (
       //    we fall through.
       if (
         isHttpServer &&
+        !tokenRefreshed &&
         serverParams.oauth_tokens?.refresh_token &&
         isUpstreamUnauthorizedError(error)
       ) {
+        tokenRefreshed = true;
         try {
           const refresh = await tryRefreshUpstreamTokens(serverParams);
           if (refresh.status === "refreshed" && refresh.tokens) {

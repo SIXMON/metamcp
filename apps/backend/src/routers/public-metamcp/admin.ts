@@ -8,10 +8,14 @@ import { lookupEndpoint } from "@/middleware/lookup-endpoint-middleware";
 import { rateLimitMiddleware } from "@/middleware/rate-limit.middleware";
 import logger from "@/utils/logger";
 
-import { namespacesRepository } from "../../db/repositories";
+import {
+  mcpServersRepository,
+  namespacesRepository,
+} from "../../db/repositories";
 import { publicErrorMessage } from "../../lib/errors";
+import { mcpServerPool } from "../../lib/metamcp/mcp-server-pool";
 import { serverErrorTracker } from "../../lib/metamcp/server-error-tracker";
-import { initializeIdleServers } from "../../lib/startup";
+import { convertDbServerToParams } from "../../lib/metamcp/utils";
 
 const adminRouter = express.Router();
 
@@ -33,6 +37,35 @@ function rejectEndpointScopedKeys(
     return;
   }
   next();
+}
+
+/** An endpoint open to anyone must not let anyone administer its servers. */
+function rejectOpenEndpoints(
+  req: express.Request,
+  res: express.Response,
+  next: express.NextFunction,
+): void {
+  const { endpoint } = req as ApiKeyAuthenticatedRequest;
+  if (!endpoint.enable_api_key_auth && !endpoint.enable_oauth) {
+    res.status(403).json({
+      error: "forbidden",
+      message:
+        "This endpoint has no authentication: its servers can only be administered from the web app.",
+    });
+    return;
+  }
+  next();
+}
+
+/** Drops the parked connection of these servers (and warms a new one). */
+async function restartIdleSessions(serverUuids: string[]): Promise<void> {
+  for (const serverUuid of serverUuids) {
+    const server = await mcpServersRepository.findByUuid(serverUuid);
+    const params = server ? await convertDbServerToParams(server) : null;
+    if (params) {
+      await mcpServerPool.invalidateIdleSession(serverUuid, params);
+    }
+  }
 }
 
 /**
@@ -59,6 +92,7 @@ async function getEndpointServers(req: express.Request) {
 adminRouter.post(
   "/:endpoint_name/admin/reset-errors",
   lookupEndpoint,
+  rejectOpenEndpoints,
   authenticateApiKey,
   rejectEndpointScopedKeys,
   rateLimitMiddleware,
@@ -68,6 +102,7 @@ adminRouter.post(
     try {
       const { serverUuid } = req.body || {};
       const resetResults: string[] = [];
+      const resetUuids: string[] = [];
       const servers = await getEndpointServers(req);
 
       if (serverUuid) {
@@ -84,6 +119,7 @@ adminRouter.post(
         }
         await serverErrorTracker.resetServerErrorState(server.uuid);
         resetResults.push(server.uuid);
+        resetUuids.push(server.uuid);
         logger.info(`Admin API: Reset error state for server ${server.uuid}`);
       } else {
         // Reset every server of the namespace that is in ERROR state
@@ -92,6 +128,7 @@ adminRouter.post(
         for (const server of errorServers) {
           await serverErrorTracker.resetServerErrorState(server.uuid);
           resetResults.push(server.name || server.uuid);
+          resetUuids.push(server.uuid);
         }
 
         logger.info(
@@ -99,10 +136,11 @@ adminRouter.post(
         );
       }
 
-      // Trigger idle server re-initialization to respawn connections
-      // Run async — don't block the response
-      initializeIdleServers().catch((err) => {
-        logger.error("Admin API: Error re-initializing idle servers:", err);
+      // Only the servers that were reset: the others, of other namespaces
+      // and users, keep their connections and crash counters. Run async —
+      // don't block the response
+      restartIdleSessions(resetUuids).catch((err) => {
+        logger.error("Admin API: Error restarting idle sessions:", err);
       });
 
       res.json({
@@ -133,6 +171,7 @@ adminRouter.post(
 adminRouter.get(
   "/:endpoint_name/admin/error-status",
   lookupEndpoint,
+  rejectOpenEndpoints,
   authenticateApiKey,
   rejectEndpointScopedKeys,
   rateLimitMiddleware,
