@@ -253,7 +253,7 @@ metamcpRouter.post("/:uuid/mcp", async (req, res) => {
         sessionId,
       ) as StreamableHTTPServerTransport;
       if (!transport) {
-        res.status(404).end("Transport not found for sessionId " + sessionId);
+        res.status(404).end("Session not found");
       } else {
         await (transport as StreamableHTTPServerTransport).handleRequest(
           req,
@@ -271,7 +271,7 @@ metamcpRouter.delete("/:uuid/mcp", async (req, res) => {
   const namespaceUuid = req.params.uuid;
   const sessionId = req.headers["mcp-session-id"] as string | undefined;
   logger.info(
-    `Received DELETE message for MetaMCP namespace ${namespaceUuid} sessionId ${sessionId}`,
+    `Closing the inspector session ${sessionId} on namespace ${namespaceUuid}`,
   );
 
   if (sessionId) {

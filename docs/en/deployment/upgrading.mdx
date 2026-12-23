@@ -61,7 +61,7 @@ grep '^BETTER_AUTH_SECRET=' .env
 
 **Also add:**
 
-- `METAMCP_IMAGE=ghcr.io/sixmon/metamcp:<version>` to pin the version, for example `3.1.0`;
+- `METAMCP_IMAGE=ghcr.io/sixmon/metamcp:<version>` to pin the version, for example `3.2.0`;
 - optionally `ADMIN_EMAILS=admin@example.com`, an administrator that stays one whatever happens;
 - optionally `LOG_LEVEL=info` for the first start, to see the encryption in the logs.
 
@@ -70,7 +70,7 @@ grep '^BETTER_AUTH_SECRET=' .env
 Replace the file with the one of the version you install, then carry over your own changes.
 
 ```bash
-VERSION=3.1.0
+VERSION=3.2.0
 ```
 
 ```bash
@@ -154,20 +154,20 @@ The migrations cannot be undone: going back to 2.4 restores the backup of step 1
 With the manifests of `deploy/kubernetes`, the steps are the same: back up the database, add the encryption key, then change the image.
 
 - The key goes in `METAMCP_SECRETS_ENCRYPTION_KEY`, and reaches the `metamcp-secret` Secret.
-- The image goes in `METAMCP_IMAGE`, for example `ghcr.io/sixmon/metamcp:3.1.0`.
+- The image goes in `METAMCP_IMAGE`, for example `ghcr.io/sixmon/metamcp:3.2.0`.
 - The commands are in `deploy/kubernetes/README.md`.
 
 ## From an earlier version of this fork
 
-From 3.0.0, the configuration stays the same: only the image changes.
+From 3.0.0 or 3.1.0, the configuration stays the same: only the image changes. Read what changes in each version below first.
 
 1. Back up the database:
 
    ```bash
-   docker exec metamcp-pg pg_dump -U metamcp_user -d metamcp_db -Fc > metamcp-3.0.0.dump
+   docker exec metamcp-pg pg_dump -U metamcp_user -d metamcp_db -Fc > metamcp-before-3.2.0.dump
    ```
 
-2. In `.env`, set `METAMCP_IMAGE=ghcr.io/sixmon/metamcp:3.1.0`.
+2. In `.env`, set `METAMCP_IMAGE=ghcr.io/sixmon/metamcp:3.2.0`.
 3. Pull the image and restart:
 
    ```bash
@@ -178,22 +178,22 @@ From 3.0.0, the configuration stays the same: only the image changes.
    docker compose up -d
    ```
 
-Migration 0025 runs at startup: it only updates the description of the *Administrators* group.
+With Kubernetes, set `METAMCP_IMAGE=ghcr.io/sixmon/metamcp:3.2.0` and deploy again as described in `deploy/kubernetes/README.md`.
 
-What changes in 3.1.0:
+### 3.1.0
+
+Migration 0025 runs at startup: it only updates the description of the *Administrators* group.
 
 - Administrators lose access to the personal resources of other users. Namespaces and organisation keys that relied on them stop exposing those resources, without an error: ask the owners to share what must stay in use. See the [upgrade notes of access control](/en/concepts/access-control#upgrading-from-an-earlier-version).
 - Nobody lists or changes the API keys of other users any more, administrators included.
 - Every route is rate limited per client address (`HTTP_RATE_LIMIT_PER_MINUTE`, 3000 per minute by default). Behind a reverse proxy, check [`TRUST_PROXY`](/en/deployment/security#reverse-proxy-and-client-addresses): otherwise every client shares the limit of the proxy.
 - With `BOOTSTRAP_RECREATE_USER=true`, the first start applies the environment password of bootstrap users again.
 
-To roll back, set `METAMCP_IMAGE` back to `ghcr.io/sixmon/metamcp:3.0.0` and run `docker compose up -d`: migration 0025 does not change the schema, so 3.0.0 runs on the upgraded database.
+To roll back from 3.1.0, set `METAMCP_IMAGE` back to `ghcr.io/sixmon/metamcp:3.0.0` and run `docker compose up -d`: migration 0025 does not change the schema, so 3.0.0 runs on the upgraded database.
 
-With Kubernetes, set `METAMCP_IMAGE=ghcr.io/sixmon/metamcp:3.1.0` and deploy again as described in `deploy/kubernetes/README.md`.
+### 3.2.0
 
-### After 3.1.0
-
-Migrations 0026 and 0027 run at startup. They only add a column and two tables: 3.1.0 still runs on the upgraded database.
+Migrations 0026 to 0028 run at startup. They only add columns and tables: to roll back, set the image back to 3.1.0, which still runs on the upgraded database. There, servers that follow a template keep their configuration.
 
 - MetaMCP looks for new versions of the packages your MCP servers run: once a day, it connects to `registry.npmjs.org`, `pypi.org` and `api.osv.dev`. Nothing is installed unless you ask for it. To use mirrors or turn it off, see [versions and updates](/en/concepts/mcp-updates#outgoing-connections).
 - **The rate limits of endpoints now apply.** They were saved but never enforced: before upgrading, check the values of the endpoints that have one.
@@ -201,6 +201,13 @@ Migrations 0026 and 0027 run at startup. They only add a column and two tables: 
 - MCP sessions belong to the API key that opened them: a client that changes keys opens a new session.
 - Changing the URL of an MCP server to another origin forgets its OAuth tokens: sign in to it again.
 - MCP clients registered as public must send their `client_id` when they refresh a token, as OAuth requires.
+- The sign-in page links to "Forgot password?". Set [`SMTP_URL`](/en/concepts/access-control#forgotten-passwords) to let people choose a new password by mail; otherwise, the page tells them to ask an administrator.
+- [Server templates](/en/concepts/server-templates) let several servers share one configuration and one version.
+- A [Usage](/en/concepts/usage) page shows the slow, failing and unused tools, and `METRICS_TOKEN` opens [metrics for Prometheus](/en/deployment/monitoring).
+- STDIO servers run [isolated](/en/deployment/security#stdio-servers) from MetaMCP and from each other. Set `MCP_PROCESS_ISOLATION=false` if one of them must look into other processes or use `sudo`. In the image, `/app` can no longer be written by MetaMCP nor by the servers: mount a volume elsewhere for files they must keep.
+- Endpoints and MCP servers also speak the [2026-07-28 version of the MCP protocol](/en/concepts/endpoints#protocol-versions), at the same addresses. Clients of earlier versions are not affected. If your reverse proxy filters request headers, let `Mcp-Method`, `Mcp-Name` and `Mcp-Param-*` through.
+- MCP clients can sign in without registering, by the address of a [document that describes them](/en/deployment/security#oauth-server), which MetaMCP downloads. **If MetaMCP cannot reach the internet, set `OAUTH_CLIENT_ID_DOCUMENTS=false`**: otherwise, clients that prefer this method cannot sign in.
+- **Audit logs older than a year are deleted**, at the first start and then once a day. They were kept forever: to keep them all, set `AUDIT_LOG_RETENTION_DAYS=0` before upgrading.
 
 **Single sign-on** (better-auth 1.7). There is nothing to change at your identity provider: the callback address stays `${APP_URL}/api/auth/oauth2/callback/<provider id>`. Accounts and open sessions are kept too. MetaMCP is stricter with the ID token, though, and checks its signature, issuer, audience and nonce. Standard providers pass these checks. Sign-ins fail with `unable_to_get_user_info` when:
 

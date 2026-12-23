@@ -17,6 +17,7 @@ import { mcpUpdatesImplementations } from "../trpc/mcp-updates.impl";
 import { namespacesImplementations } from "../trpc/namespaces.impl";
 import { oauthImplementations } from "../trpc/oauth.impl";
 import { oauthConsentImplementations } from "../trpc/oauth-consent.impl";
+import { serverTemplatesImplementations } from "../trpc/server-templates.impl";
 import { sharesImplementations } from "../trpc/shares.impl";
 import { toolsImplementations } from "../trpc/tools.impl";
 
@@ -25,6 +26,7 @@ const appRouter = createAppRouter({
   frontend: {
     mcpServers: mcpServersImplementations,
     mcpUpdates: mcpUpdatesImplementations,
+    serverTemplates: serverTemplatesImplementations,
     namespaces: namespacesImplementations,
     endpoints: endpointsImplementations,
     oauth: oauthImplementations,

@@ -1,0 +1,25 @@
+---
+title: "Usage"
+description: "Which tools are called, how long they take, which ones fail and which ones nobody uses"
+---
+
+The **Usage** page sums up the calls recorded in the [audit logs](/en/concepts/audit-logs), over 24 hours, 7, 30 or 90 days, for every namespace or a single one. Administrators see the calls of everybody; other users see the calls made with their own API keys and sign-ins.
+
+## What it shows
+
+- **Calls** and **error rate**, compared with the same length of time just before when it is fully recorded.
+- **Median** and **95th percentile** of the durations: half of the calls are faster than the first, 1 in 20 is slower than the second.
+- **Calls per day** (per hour over 24 hours), succeeded and failed.
+- **Tools called**: sort them by errors to find the ones that fail, by 95th percentile to find the slow ones. A tool keeps its history when its server is renamed.
+
+## Tools nobody called
+
+The definition of every tool a namespace offers is sent to the model, called or not. Two hundred unused tools can take tens of thousands of tokens of each conversation, and make the right one harder to choose.
+
+The last section lists, for each namespace with an endpoint, the active tools without any call in the period and the estimated size of their definitions (four characters per token). Turn off the ones you do not need on the page of the namespace: MCP clients no longer receive them.
+
+<Note>
+The statistics go as far back as the audit logs: see [`AUDIT_LOG_RETENTION_DAYS`](/en/concepts/audit-logs#retention).
+</Note>
+
+To follow the same figures over time in Grafana and to be alerted, see [Monitoring](/en/deployment/monitoring).

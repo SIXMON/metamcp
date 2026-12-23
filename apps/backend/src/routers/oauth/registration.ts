@@ -4,6 +4,12 @@ import logger from "@/utils/logger";
 
 import { oauthRepository } from "../../db/repositories";
 import {
+  contactsOrNull,
+  isClientName,
+  textOrNull,
+  webAddressOrNull,
+} from "../../lib/oauth/client-metadata";
+import {
   generateSecureClientId,
   generateSecureClientSecret,
   getBaseUrl,
@@ -12,20 +18,6 @@ import {
 } from "./utils";
 
 const registrationRouter = express.Router();
-
-// Anyone can register a client: what it says about itself is only kept when
-// it is short text, and its links when they are web addresses.
-const textOrNull = (value: unknown): string | null =>
-  typeof value === "string" && value.length > 0 && value.length <= 500
-    ? value
-    : null;
-
-const webAddressOrNull = (value: unknown): string | null => {
-  const address = textOrNull(value);
-  return address && /^https?:\/\//i.test(address) && URL.canParse(address)
-    ? address
-    : null;
-};
 
 /**
  * OAuth 2.0 Dynamic Client Registration Endpoint
@@ -78,13 +70,7 @@ registrationRouter.post("/oauth/register", rateLimitToken, async (req, res) => {
       });
     }
 
-    // Shown on the consent page: keep it short and printable
-    if (
-      client_name !== undefined &&
-      (typeof client_name !== "string" ||
-        client_name.length > 100 ||
-        [...client_name].some((char) => char < " " || char === "\u007f"))
-    ) {
+    if (client_name !== undefined && !isClientName(client_name)) {
       return res.status(400).json({
         error: "invalid_client_metadata",
         error_description:
@@ -173,9 +159,7 @@ registrationRouter.post("/oauth/register", rateLimitToken, async (req, res) => {
       scope: textOrNull(scope) ?? "admin",
       client_uri: webAddressOrNull(client_uri),
       logo_uri: webAddressOrNull(logo_uri),
-      contacts: Array.isArray(contacts)
-        ? contacts.filter((contact) => textOrNull(contact)).slice(0, 10)
-        : null,
+      contacts: contactsOrNull(contacts),
       tos_uri: webAddressOrNull(tos_uri),
       policy_uri: webAddressOrNull(policy_uri),
       software_id: textOrNull(software_id),

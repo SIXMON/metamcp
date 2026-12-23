@@ -2,7 +2,7 @@
 FROM ghcr.io/astral-sh/uv:debian AS base
 
 # Install Node.js, pnpm, and common development tools
-RUN apt-get update && apt-get install -y \
+RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
     gnupg \
     git \
@@ -10,20 +10,23 @@ RUN apt-get update && apt-get install -y \
     nano \
     postgresql-client \
     ca-certificates \
-    && curl -fsSL https://deb.nodesource.com/setup_24.x | bash - \
-    && apt-get install -y nodejs \
+    # Not piped into bash: a failed download would go unnoticed
+    && curl -fsSL https://deb.nodesource.com/setup_24.x -o /tmp/nodesource.sh \
+    && bash /tmp/nodesource.sh \
+    && rm /tmp/nodesource.sh \
+    && apt-get install -y --no-install-recommends nodejs \
     && npm install -g pnpm@10.29.3 \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 
 # Install Docker CLI for container management (useful for devcontainer)
-RUN apt-get update && apt-get install -y \
-    docker.io \
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    docker-cli \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 
 # Install Tini for proper signal handling and zombie process cleanup
-RUN apt-get update && apt-get install -y tini \
+RUN apt-get update && apt-get install -y --no-install-recommends tini \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 
@@ -60,7 +63,7 @@ EXPOSE 12008 12009
 
 # Health check for development
 HEALTHCHECK --interval=30s --timeout=30s --start-period=5s --retries=3 \
-    CMD curl -f http://localhost:12008/health || exit 1
+    CMD ["curl", "-f", "http://localhost:12008/health"]
 
 # Copy entrypoint script for manual use or docker-compose override
 COPY docker-entrypoint-dev.sh ./

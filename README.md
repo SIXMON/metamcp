@@ -150,7 +150,7 @@ DATABASE_URL=${DB_CONNECTION_STRING}
 ### 🌐 **MetaMCP Endpoint**
 - Create endpoints and assign namespace to endpoints
 - Multiple MCP servers in the namespace will be aggregated and emitted as a MetaMCP endpoint
-- Choose between API-Key Auth (in header or query param) or standard OAuth in MCP Spec 2025-06-18
+- Choose between API-Key Auth (in header or query param) or standard MCP OAuth
 - Host through **SSE** or **Streamable HTTP** transports in MCP and **OpenAPI** endpoints for clients like [Open WebUI](https://github.com/open-webui/open-webui)
 
 ### ⚙️ **Middleware**
@@ -230,7 +230,8 @@ pnpm dev
 ## 🔌 MCP Protocol Compatibility
 
 - ✅ **Tools, Resources, and Prompts** supported
-- ✅ **OAuth-enabled MCP servers** tested for 03-26 version
+- ✅ **Both generations of the protocol**, 2026-07-28 (stateless) and 2025-11-25 or earlier (sessions), for clients and for MCP servers, in any combination
+- ✅ **OAuth** on both sides, with dynamic client registration, client ID metadata documents and issuer checks
 
 If you have questions, feel free to leave **GitHub issues** or **PRs**.
 
@@ -345,7 +346,7 @@ MetaMCP’s backend writes logs to files and optionally mirrors selected levels 
 - 🛡️ **Better Auth** for frontend & backend (TRPC procedures)
 - 🍪 **Session cookies** enforce secure internal MCP proxy connections
 - 🔑 **API key authentication** for external access via `Authorization: Bearer <api-key>` header
-- 🪪 **MCP OAuth**: Exposed endpoints have options to use standard OAuth in MCP Spec 2025-06-18, easy to connect.
+- 🪪 **MCP OAuth**: Exposed endpoints have options to use standard MCP OAuth, easy to connect.
 - 🏢 **Multi-tenancy**: Designed for organizations to deploy on their own machines, with roles, groups and per-resource sharing (see below).
 - ⚙️ **Separate Registration Controls**: Administrators can independently control UI registration and SSO/OAuth registration through the settings page, allowing for flexible enterprise deployment scenarios.
 

@@ -28,6 +28,7 @@ import { EditMcpServer } from "@/components/edit-mcp-server";
 import { VersionCard } from "@/components/mcp-updates/version-card";
 import { ServerDetailsSkeleton } from "@/components/skeletons/server-details-skeleton";
 import { ToolManagementSkeleton } from "@/components/skeletons/tool-management-skeleton";
+import { FollowedTemplate } from "@/components/templates/followed-template";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -518,6 +519,8 @@ export default function McpServerDetailPage({
             )}
           </div>
         </div>
+
+        <FollowedTemplate server={server} />
 
         <VersionCard uuid={server.uuid} />
 

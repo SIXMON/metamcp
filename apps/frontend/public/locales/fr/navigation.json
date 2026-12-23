@@ -17,5 +17,6 @@
   "roles": "Rôles et permissions",
   "sso": "Authentification unique",
   "activity": "Journal d'activité",
-  "updates": "Mises à jour"
+  "updates": "Mises à jour",
+  "usage": "Statistiques d'usage"
 }

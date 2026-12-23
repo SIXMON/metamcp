@@ -1,0 +1,118 @@
+{
+  "title": "Server templates",
+  "description": "One configuration for several servers. Each server only keeps its own values, and they are updated together.",
+  "new": "New template",
+  "fromServers": "From existing servers",
+  "loadError": "The templates could not be loaded",
+  "retry": "Try again",
+  "empty": {
+    "title": "No template yet",
+    "description": "Several servers that run the same thing with other addresses or tokens can share one template."
+  },
+  "suggestion": {
+    "title": {
+      "one": "{{count}} server runs {{name}}",
+      "other": "{{count}} servers run {{name}}, each with its own configuration"
+    },
+    "action": "Make a template"
+  },
+  "card": {
+    "more": "Actions for {{name}}",
+    "edit": "Edit the template",
+    "attach": "Add existing servers",
+    "delete": "Delete the template",
+    "asks": "Asks for",
+    "noServers": "No server follows it yet",
+    "hidden": {
+      "one": "and {{count}} server you cannot see",
+      "other": "and {{count}} servers you cannot see"
+    },
+    "waiting": "{{name}} keeps its previous configuration until it has {{values}}"
+  },
+  "editor": {
+    "createTitle": "New template",
+    "editTitle": "Edit {{name}}",
+    "help": "Write {{example}} where each server has its own value. Everything else is the same for all of them.",
+    "failed": "The template could not be saved",
+    "argsHelp": "Separated by spaces. Quote an argument that contains spaces.",
+    "linesHelp": "One per line, as NAME=value.",
+    "valuesTitle": "Values asked to each server",
+    "valuesEmpty": "None yet. Write {{example}} in a field above and it shows here.",
+    "newValue": {
+      "one": "The server that follows this template does not have it: it keeps its previous configuration until you fill it in.",
+      "other": "The {{count}} servers that follow this template do not have it: they keep their previous configuration until you fill it in."
+    },
+    "secret": "Secret",
+    "optional": "Optional",
+    "valueDescription": "What to enter (optional)",
+    "organisation": "For the whole organisation",
+    "organisationHelp": "Everyone can add servers from it. Only administrators can change it.",
+    "organisationStdioHelp": "Everyone can add servers from it, even without the right to run commands. Only administrators can change it. People who add a server see what you write above.",
+    "willFollow": "Servers that will follow it",
+    "unchanged": "Configuration unchanged",
+    "changes": "Changes: {{fields}}",
+    "appliesTo": {
+      "one": "Applies to {{count}} server",
+      "other": "Applies to {{count}} servers"
+    },
+    "save": "Save changes",
+    "create": "Create the template",
+    "saving": "Saving…"
+  },
+  "values": {
+    "title": "Values of this server",
+    "optional": "Optional",
+    "show": "Show the value"
+  },
+  "add": {
+    "title": "Add a server: {{name}}",
+    "description": "Its configuration comes from the template.",
+    "nameHelp": "Letters, digits, hyphens and single underscores. Its tools start with this name."
+  },
+  "pick": {
+    "title": "Choose servers",
+    "description": "The differences between them become values that each server keeps.",
+    "attachDescription": "They take the configuration of the template and keep their own values.",
+    "none": "No server can be added here. It must be yours to edit, of the same type and command, and not follow a template yet.",
+    "selected": {
+      "one": "{{count}} selected",
+      "other": "{{count}} selected"
+    },
+    "continue": "Continue",
+    "attach": "Add to the template"
+  },
+  "delete": {
+    "title": "Delete {{name}}?",
+    "description": "The servers that follow it keep their current configuration. They are then changed and updated one by one.",
+    "confirm": "Delete the template",
+    "done": "Template deleted"
+  },
+  "result": {
+    "saved": "Template saved",
+    "created": "Template created",
+    "servers": {
+      "one": "{{count}} server changed",
+      "other": "{{count}} servers changed"
+    },
+    "leftOut": "Not changed: {{servers}}"
+  },
+  "server": {
+    "badge": "Template: {{name}}",
+    "incomplete": "Values missing",
+    "follows": "Follows the template {{name}}",
+    "followsHelp": "Its command, address and version come from the template. Only its values are its own.",
+    "see": "See the templates",
+    "detach": "Detach",
+    "detachTitle": "Detach {{name}} from its template?",
+    "detachDescription": "It keeps its current configuration. Later changes to the template no longer reach it.",
+    "detached": "Server detached from its template",
+    "detachFailed": "The server could not be detached",
+    "missing": "It keeps its previous configuration until it has {{names}}.",
+    "create": "Create a template",
+    "editHelp": "The rest comes from the template {{name}}.",
+    "updatesToo": {
+      "one": "Its version comes from the template {{name}}: {{count}} other server changes with it.",
+      "other": "Its version comes from the template {{name}}: {{count}} other servers change with it."
+    }
+  }
+}

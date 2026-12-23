@@ -49,11 +49,13 @@
             "pages": [
               "en/concepts/mcp-servers",
               "en/concepts/mcp-updates",
+              "en/concepts/server-templates",
               "en/concepts/namespaces",
               "en/concepts/endpoints",
               "en/concepts/middleware",
               "en/concepts/inspector",
               "en/concepts/audit-logs",
+              "en/concepts/usage",
               "en/concepts/access-control",
               "en/concepts/activity-log"
             ]
@@ -65,7 +67,8 @@
               "en/deployment/secrets-encryption",
               "en/deployment/upgrading",
               "en/deployment/security",
-              "en/deployment/performance"
+              "en/deployment/performance",
+              "en/deployment/monitoring"
             ]
           },
           {

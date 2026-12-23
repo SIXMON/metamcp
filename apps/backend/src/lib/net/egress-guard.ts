@@ -73,6 +73,48 @@ export function isBlockedAddress(address: string): boolean {
   return blocked.check(address.split("%")[0], "ipv6");
 }
 
+// Everything that is not a public address (IANA special-purpose registries)
+const specialPurpose = new BlockList();
+for (const [network, prefix] of [
+  ["0.0.0.0", 8],
+  ["10.0.0.0", 8],
+  ["100.64.0.0", 10],
+  ["127.0.0.0", 8],
+  ["169.254.0.0", 16],
+  ["172.16.0.0", 12],
+  ["192.0.0.0", 24],
+  ["192.0.2.0", 24],
+  ["192.88.99.0", 24],
+  ["192.168.0.0", 16],
+  ["198.18.0.0", 15],
+  ["198.51.100.0", 24],
+  ["203.0.113.0", 24],
+  ["224.0.0.0", 3], // multicast and reserved
+] as const) {
+  specialPurpose.addSubnet(network, prefix, "ipv4");
+}
+specialPurpose.addSubnet("2001::", 23, "ipv6"); // Teredo, ORCHID...
+specialPurpose.addSubnet("2001:db8::", 32, "ipv6"); // documentation
+specialPurpose.addSubnet("3fff::", 20, "ipv6"); // documentation
+const globalUnicast = new BlockList();
+globalUnicast.addSubnet("2000::", 3, "ipv6");
+
+/**
+ * Whether an address is on the public internet. Stricter than the guard
+ * above, for the requests anyone can have MetaMCP make (see public-json.ts).
+ */
+export function isPublicAddress(address: string): boolean {
+  const family = isIP(address);
+  if (family === 4) return !specialPurpose.check(address, "ipv4");
+  if (family !== 6) return false;
+  const ipv4 = embeddedIpv4(ipv6Groups(address));
+  if (ipv4) return !specialPurpose.check(ipv4, "ipv4");
+  const plain = address.split("%")[0];
+  return (
+    globalUnicast.check(plain, "ipv6") && !specialPurpose.check(plain, "ipv6")
+  );
+}
+
 export async function assertEgressAllowed(target: string | URL): Promise<void> {
   if (process.env.ALLOW_LINK_LOCAL_EGRESS === "true") return;
   const url = typeof target === "string" ? new URL(target) : target;

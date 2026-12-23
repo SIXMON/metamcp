@@ -25,6 +25,9 @@ publicEndpointsRouter.use(
       "mcp-session-id",
       "mcp-protocol-version",
       "last-event-id",
+      // Protocol 2026-07-28
+      "mcp-method",
+      "mcp-name",
       "Authorization",
       "X-API-Key",
     ],

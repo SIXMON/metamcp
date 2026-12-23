@@ -16,5 +16,6 @@ export async function resolveToolIdentity(
   return {
     mcpServerUuid: server?.uuid,
     mcpServerName: server?.name ?? parsed.serverName,
+    toolName: mappings.tool(mappings.originalName(toolName))?.toolName,
   };
 }

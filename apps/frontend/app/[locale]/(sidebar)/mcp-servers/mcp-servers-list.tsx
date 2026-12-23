@@ -16,6 +16,7 @@ import {
   Edit,
   Eye,
   FileText,
+  LayoutTemplate,
   Lock,
   MoreHorizontal,
   Search,
@@ -69,6 +70,7 @@ import { useCopy } from "@/hooks/useCopy";
 import { useServerVersions } from "@/hooks/useServerVersions";
 import { useTranslations } from "@/hooks/useTranslations";
 import { serverToConfig } from "@/lib/server-export";
+import { canBecomeTemplate } from "@/lib/server-templates";
 import { hasUpdate, isWorking, needsAttention } from "@/lib/server-versions";
 import { trpc } from "@/lib/trpc";
 
@@ -208,6 +210,27 @@ export function McpServersList({ onRefresh }: McpServersListProps) {
             >
               {server.name}
             </div>
+            {server.template && (
+              <div className="flex flex-wrap gap-1">
+                <Badge
+                  variant="outline"
+                  className="max-w-full shrink font-normal text-muted-foreground"
+                >
+                  <LayoutTemplate aria-hidden />
+                  <span className="truncate">{server.template.name}</span>
+                  <span className="sr-only">
+                    {t("templates:server.badge", {
+                      name: server.template.name,
+                    })}
+                  </span>
+                </Badge>
+                {server.template.missing.length > 0 && (
+                  <Badge variant="warning">
+                    {t("templates:server.incomplete")}
+                  </Badge>
+                )}
+              </div>
+            )}
           </div>
         );
       },
@@ -467,6 +490,16 @@ export function McpServersList({ onRefresh }: McpServersListProps) {
                 <DropdownMenuItem onClick={handleEditClick}>
                   <Edit className="mr-2 h-4 w-4" />
                   {t("mcp-servers:editServer")}
+                </DropdownMenuItem>
+              )}
+              {can("mcp_servers.create") && canBecomeTemplate(server) && (
+                <DropdownMenuItem
+                  onClick={() =>
+                    router.push(`/mcp-servers/templates?from=${server.uuid}`)
+                  }
+                >
+                  <LayoutTemplate className="mr-2 h-4 w-4" />
+                  {t("templates:server.create")}
                 </DropdownMenuItem>
               )}
               {hasAccessLevel(server.access, "manage") && (

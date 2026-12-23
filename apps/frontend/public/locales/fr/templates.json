@@ -1,0 +1,118 @@
+{
+  "title": "Modèles de serveur",
+  "description": "Une configuration pour plusieurs serveurs. Chacun garde seulement ses propres valeurs, et la mise à jour se fait pour tous.",
+  "new": "Nouveau modèle",
+  "fromServers": "À partir de serveurs",
+  "loadError": "Les modèles n'ont pas pu être chargés",
+  "retry": "Réessayer",
+  "empty": {
+    "title": "Aucun modèle",
+    "description": "Plusieurs serveurs qui lancent la même chose avec d'autres adresses ou d'autres jetons peuvent partager un modèle."
+  },
+  "suggestion": {
+    "title": {
+      "one": "{{count}} serveur lance {{name}}",
+      "other": "{{count}} serveurs lancent {{name}}, chacun avec sa configuration"
+    },
+    "action": "Créer un modèle"
+  },
+  "card": {
+    "more": "Actions pour {{name}}",
+    "edit": "Modifier le modèle",
+    "attach": "Ajouter des serveurs existants",
+    "delete": "Supprimer le modèle",
+    "asks": "Demande",
+    "noServers": "Aucun serveur ne le suit",
+    "hidden": {
+      "one": "et {{count}} serveur que vous ne voyez pas",
+      "other": "et {{count}} serveurs que vous ne voyez pas"
+    },
+    "waiting": "{{name}} garde sa configuration précédente tant qu'il lui manque {{values}}"
+  },
+  "editor": {
+    "createTitle": "Nouveau modèle",
+    "editTitle": "Modifier {{name}}",
+    "help": "Écrivez {{example}} là où chaque serveur a sa propre valeur. Tout le reste est commun à tous.",
+    "failed": "Le modèle n'a pas pu être enregistré",
+    "argsHelp": "Séparés par des espaces. Mettez entre guillemets un argument qui en contient.",
+    "linesHelp": "Une ligne par valeur, sous la forme NOM=valeur.",
+    "valuesTitle": "Valeurs demandées à chaque serveur",
+    "valuesEmpty": "Aucune pour l'instant. Écrivez {{example}} dans un champ ci-dessus et elle apparaît ici.",
+    "newValue": {
+      "one": "Le serveur qui suit ce modèle ne l'a pas : il garde sa configuration précédente jusqu'à ce que vous la remplissiez.",
+      "other": "Les {{count}} serveurs qui suivent ce modèle ne l'ont pas : ils gardent leur configuration précédente jusqu'à ce que vous la remplissiez."
+    },
+    "secret": "Secrète",
+    "optional": "Facultative",
+    "valueDescription": "Ce qu'il faut saisir (facultatif)",
+    "organisation": "Pour toute l'organisation",
+    "organisationHelp": "Tout le monde peut en créer des serveurs. Seuls les administrateurs peuvent le modifier.",
+    "organisationStdioHelp": "Tout le monde peut en créer des serveurs, même sans le droit de lancer des commandes. Seuls les administrateurs peuvent le modifier. Les personnes qui ajoutent un serveur voient ce que vous écrivez ci-dessus.",
+    "willFollow": "Serveurs qui le suivront",
+    "unchanged": "Configuration inchangée",
+    "changes": "Change : {{fields}}",
+    "appliesTo": {
+      "one": "S'applique à {{count}} serveur",
+      "other": "S'applique à {{count}} serveurs"
+    },
+    "save": "Enregistrer",
+    "create": "Créer le modèle",
+    "saving": "Enregistrement…"
+  },
+  "values": {
+    "title": "Valeurs de ce serveur",
+    "optional": "Facultative",
+    "show": "Afficher la valeur"
+  },
+  "add": {
+    "title": "Ajouter un serveur : {{name}}",
+    "description": "Sa configuration vient du modèle.",
+    "nameHelp": "Lettres, chiffres, traits d'union et tirets bas simples. Ses outils commencent par ce nom."
+  },
+  "pick": {
+    "title": "Choisir des serveurs",
+    "description": "Ce qui diffère entre eux devient des valeurs que chaque serveur garde.",
+    "attachDescription": "Ils prennent la configuration du modèle et gardent leurs propres valeurs.",
+    "none": "Aucun serveur à ajouter ici. Il faut pouvoir le modifier, qu'il ait le même type et la même commande, et qu'il ne suive pas déjà un modèle.",
+    "selected": {
+      "one": "{{count}} sélectionné",
+      "other": "{{count}} sélectionnés"
+    },
+    "continue": "Continuer",
+    "attach": "Ajouter au modèle"
+  },
+  "delete": {
+    "title": "Supprimer {{name}} ?",
+    "description": "Les serveurs qui le suivent gardent leur configuration actuelle. Ils se modifient et se mettent ensuite à jour un par un.",
+    "confirm": "Supprimer le modèle",
+    "done": "Modèle supprimé"
+  },
+  "result": {
+    "saved": "Modèle enregistré",
+    "created": "Modèle créé",
+    "servers": {
+      "one": "{{count}} serveur modifié",
+      "other": "{{count}} serveurs modifiés"
+    },
+    "leftOut": "Non modifiés : {{servers}}"
+  },
+  "server": {
+    "badge": "Modèle : {{name}}",
+    "incomplete": "Valeurs manquantes",
+    "follows": "Suit le modèle {{name}}",
+    "followsHelp": "Sa commande, son adresse et sa version viennent du modèle. Seules ses valeurs lui sont propres.",
+    "see": "Voir les modèles",
+    "detach": "Détacher",
+    "detachTitle": "Détacher {{name}} de son modèle ?",
+    "detachDescription": "Il garde sa configuration actuelle. Les prochaines modifications du modèle ne le concerneront plus.",
+    "detached": "Serveur détaché de son modèle",
+    "detachFailed": "Le serveur n'a pas pu être détaché",
+    "missing": "Il garde sa configuration précédente tant qu'il lui manque {{names}}.",
+    "create": "Créer un modèle",
+    "editHelp": "Le reste vient du modèle {{name}}.",
+    "updatesToo": {
+      "one": "Sa version vient du modèle {{name}} : {{count}} autre serveur change avec lui.",
+      "other": "Sa version vient du modèle {{name}} : {{count}} autres serveurs changent avec lui."
+    }
+  }
+}

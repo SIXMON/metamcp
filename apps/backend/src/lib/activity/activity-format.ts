@@ -69,11 +69,3 @@ export function csvCell(value: unknown): string {
   if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
   return `"${text.replace(/"/g, '""')}"`;
 }
-
-export function activityRetentionDays(): number | null {
-  const raw = process.env.ACTIVITY_LOG_RETENTION_DAYS;
-  if (raw === undefined || raw.trim() === "") return 365;
-  const days = Number(raw);
-  // 0 (or a negative value) keeps entries forever.
-  return Number.isFinite(days) && days > 0 ? Math.floor(days) : null;
-}

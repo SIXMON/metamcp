@@ -1,5 +1,7 @@
 import {
   type AccessPrincipal,
+  GetToolUsageRequestSchema,
+  GetToolUsageResponseSchema,
   ListMcpRequestAuditLogsRequestSchema,
   ListMcpRequestAuditLogsResponseSchema,
 } from "@repo/zod-types";
@@ -12,6 +14,10 @@ export const createMcpRequestAuditLogsRouter = (implementations: {
     input: z.infer<typeof ListMcpRequestAuditLogsRequestSchema>,
     principal: AccessPrincipal,
   ) => Promise<z.infer<typeof ListMcpRequestAuditLogsResponseSchema>>;
+  usage: (
+    input: z.infer<typeof GetToolUsageRequestSchema>,
+    principal: AccessPrincipal,
+  ) => Promise<z.infer<typeof GetToolUsageResponseSchema>>;
 }) => {
   return router({
     list: protectedProcedure
@@ -19,6 +25,13 @@ export const createMcpRequestAuditLogsRouter = (implementations: {
       .output(ListMcpRequestAuditLogsResponseSchema)
       .query(async ({ input, ctx }) => {
         return implementations.list(input, ctx.principal);
+      }),
+
+    usage: protectedProcedure
+      .input(GetToolUsageRequestSchema)
+      .output(GetToolUsageResponseSchema)
+      .query(async ({ input, ctx }) => {
+        return implementations.usage(input, ctx.principal);
       }),
   });
 };

@@ -5,7 +5,6 @@ import {
   SseError,
 } from "@modelcontextprotocol/sdk/client/sse.js";
 import { getDefaultEnvironment } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { SSEServerTransport } from "@modelcontextprotocol/sdk/server/sse.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
@@ -36,6 +35,10 @@ import {
   createMetaMcpClient,
   transformDockerUrl,
 } from "../../lib/metamcp/client";
+import {
+  EitherProtocolTransport,
+  processOf,
+} from "../../lib/metamcp/either-protocol-transport";
 import { mcpServerPool } from "../../lib/metamcp/mcp-server-pool";
 import {
   convertDbServerToParams,
@@ -109,9 +112,10 @@ const watchForCrash = ({
   serverUuid,
   cooldownKey,
 }: InspectedServer) => {
-  if (!(transport instanceof ProcessManagedStdioTransport)) return;
+  const serverProcess = processOf(transport);
+  if (!serverProcess) return;
   const startedAt = Date.now();
-  transport.onprocesscrash = (exitCode, signal) => {
+  serverProcess.onprocesscrash = (exitCode, signal) => {
     logger.warn(
       `Inspector: the process of ${serverUuid ? `server ${serverUuid}` : "an ad-hoc command"} crashed (code: ${exitCode}, signal: ${signal})`,
     );
@@ -247,7 +251,7 @@ const requireInspectedServerAccess: express.RequestHandler = async (
     } else {
       allowed = !adHocDenial(
         principal,
-        inspected.transport instanceof ProcessManagedStdioTransport,
+        processOf(inspected.transport) !== undefined,
       );
     }
     if (allowed) {
@@ -424,12 +428,14 @@ const createTransport = async (
 
     logger.info(`STDIO transport: command=${cmd} (${args.length} argument(s))`);
 
-    const transport = new ProcessManagedStdioTransport({
-      command: cmd,
-      args,
-      env,
-      stderr: "pipe",
-    });
+    const transport = EitherProtocolTransport.stdio(
+      new ProcessManagedStdioTransport({
+        command: cmd,
+        args,
+        env,
+        stderr: "pipe",
+      }),
+    );
 
     try {
       await transport.start();
@@ -472,7 +478,7 @@ const createTransport = async (
     // Ad-hoc connection: only the caller's own headers (see the SSE branch)
     const headers = getHttpHeaders(req, transportType);
 
-    const transport = new StreamableHTTPClientTransport(new URL(url), {
+    const transport = EitherProtocolTransport.http(new URL(url), {
       fetch: guardedFetch,
       requestInit: {
         headers,
@@ -587,7 +593,7 @@ serverRouter.post("/mcp", async (req, res) => {
         sessionId,
       ) as StreamableHTTPServerTransport;
       if (!transport) {
-        res.status(404).end("Transport not found for sessionId " + sessionId);
+        res.status(404).end("Session not found");
       } else {
         await (transport as StreamableHTTPServerTransport).handleRequest(
           req,
@@ -603,17 +609,14 @@ serverRouter.post("/mcp", async (req, res) => {
 
 serverRouter.delete("/mcp", async (req, res) => {
   const sessionId = req.headers["mcp-session-id"] as string | undefined;
-  const mcpServerName = (req.query.mcpServerName as string) || "Unknown Server";
-  logger.info(
-    `Received DELETE message for sessionId ${sessionId}, MCP server: ${mcpServerName}`,
-  );
+  logger.info(`Closing the inspector session ${sessionId}`);
 
   if (sessionId) {
     try {
       const serverTransport = inspectedServers.get(sessionId)
-        ?.transport as StreamableHTTPClientTransport;
+        ?.transport as EitherProtocolTransport;
       if (!serverTransport) {
-        res.status(404).end("Transport not found for sessionId " + sessionId);
+        res.status(404).end("Session not found");
         return;
       }
 
@@ -698,10 +701,10 @@ serverRouter.get("/stdio", async (req, res) => {
 
     await webAppTransport.start();
 
-    const stdinTransport = serverTransport as ProcessManagedStdioTransport;
+    const stderr = processOf(serverTransport)?.stderr;
 
-    if (stdinTransport.stderr) {
-      stdinTransport.stderr.on("data", (chunk: Buffer) => {
+    if (stderr) {
+      stderr.on("data", (chunk: Buffer) => {
         const errorContent = chunk.toString();
         if (errorContent.includes("MODULE_NOT_FOUND")) {
           webAppTransport

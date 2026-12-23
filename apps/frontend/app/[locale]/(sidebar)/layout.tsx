@@ -2,6 +2,7 @@
 
 import type { Capability } from "@repo/zod-types";
 import {
+  ChartColumn,
   CircleArrowUp,
   FileTerminal,
   Fingerprint,
@@ -52,6 +53,7 @@ import { useTranslations } from "@/hooks/useTranslations";
 import { authClient } from "@/lib/auth-client";
 import { getLocalizedPath, getPathnameWithoutLocale } from "@/lib/i18n";
 import { hasUpdate, needsAttention } from "@/lib/server-versions";
+import { trpc } from "@/lib/trpc";
 
 type MenuItem = {
   title: string;
@@ -115,6 +117,9 @@ function LiveLogsMenuItem() {
 function UserInfoFooter() {
   const { t } = useTranslations();
   const { me } = useAccess();
+  const version = trpc.frontend.config.getVersion.useQuery(undefined, {
+    staleTime: Infinity,
+  });
 
   const handleSignOut = async () => {
     await authClient.signOut();
@@ -129,7 +134,9 @@ function UserInfoFooter() {
             <LanguageSwitcher />
             <ThemeToggle />
           </div>
-          <p className="text-xs text-muted-foreground">v2.5-ai-dev</p>
+          {version.data && (
+            <p className="text-xs text-muted-foreground">v{version.data}</p>
+          )}
         </div>
         <Separator />
         {me && (
@@ -227,6 +234,7 @@ export default function SidebarLayout({
       capability: "inspector.use" as const,
     },
     { title: t("navigation:apiKeys"), path: "/api-keys", icon: Key },
+    { title: t("navigation:usage"), path: "/usage", icon: ChartColumn },
     { title: t("navigation:auditLogs"), path: "/audit-logs", icon: History },
   ].filter((item) => !item.capability || can(item.capability));
 

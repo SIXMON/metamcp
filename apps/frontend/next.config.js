@@ -30,6 +30,11 @@ const nextConfig = {
         source: "/health",
         destination: `${backendUrl}/health`,
       },
+      // Metrics for Prometheus: refused without METRICS_TOKEN
+      {
+        source: "/metrics",
+        destination: `${backendUrl}/metrics`,
+      },
       // OAuth endpoints - proxy all oauth paths
       {
         source: "/oauth/:path*",

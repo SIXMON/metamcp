@@ -30,21 +30,14 @@ Filter audit logs by:
 - **API Key**: View requests from specific API keys
 - **Namespace**: Filter by namespace context
 - **Status**: Show only successful or failed requests
-- **Time Range**: Query logs within specific time periods
 
-### Grouping and Analysis
+### Statistics
 
-Audit logs are automatically grouped by:
-- API key for usage tracking
-- Endpoint for traffic analysis
-- MCP server for performance monitoring
-- Result status for error rate analysis
+The [Usage](/en/concepts/usage) page sums up these entries: the slow tools, the failing ones and those nobody calls. To follow them in Grafana, see [Monitoring](/en/deployment/monitoring).
 
-### Real-time Monitoring
+### Retention
 
-- Live updates as new requests are processed
-- Instant visibility into request patterns
-- Quick identification of errors and anomalies
+Entries are kept `AUDIT_LOG_RETENTION_DAYS` days (default `365`; `0` keeps them forever). Older ones are deleted when MetaMCP starts, then once a day.
 
 ## Use Cases
 
@@ -54,7 +47,7 @@ Track which API keys are accessing which MCP servers and tools. Identify unautho
 
 ### Performance Monitoring
 
-Monitor request durations to identify slow MCP servers or tools. Analyze traffic patterns to optimize resource allocation.
+Read the duration of each request here, and compare the tools on the [Usage](/en/concepts/usage) page.
 
 ### Debugging
 
@@ -62,7 +55,7 @@ Quickly identify failed requests with full error details. Trace request flows ac
 
 ### Usage Analytics
 
-Understand which tools and servers are most frequently used. Track API key usage for billing or quota management.
+Filter by API key to see what it is used for. The [Usage](/en/concepts/usage) page shows the most called tools and servers.
 
 ## Next Steps
 

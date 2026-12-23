@@ -1,0 +1,74 @@
+{
+  "title": "Usage",
+  "description": "Which tools are called, how long they take and which ones fail.",
+  "descriptionOwn": "The calls made with your own API keys and sign-ins.",
+  "period": "Period",
+  "namespace": "Namespace",
+  "allNamespaces": "All namespaces",
+  "periods": {
+    "24h": "24 hours",
+    "7d": "7 days",
+    "30d": "30 days",
+    "90d": "90 days"
+  },
+  "previous": {
+    "24h": "vs the 24 hours before",
+    "7d": "vs the 7 days before",
+    "30d": "vs the 30 days before",
+    "90d": "vs the 90 days before"
+  },
+  "summary": {
+    "title": "Summary",
+    "calls": "Calls",
+    "errorRate": "Error rate",
+    "median": "Median duration",
+    "p95": "95th percentile",
+    "medianHint": "Half of the calls are faster",
+    "p95Hint": "1 call in 20 is slower",
+    "points": "{{points}} pts"
+  },
+  "recordedSince": "The calls recorded start on {{date}}.",
+  "chart": {
+    "perHour": "Calls per hour",
+    "perDay": "Calls per day",
+    "succeeded": "Succeeded",
+    "failed": "Failed",
+    "keyboard": "Chart of the calls. Use the left and right arrows to read each value.",
+    "asTable": "Show the values",
+    "time": "Time"
+  },
+  "tools": {
+    "title": "Tools called",
+    "unknownServer": "Unknown server",
+    "sortable": "Sortable",
+    "ascending": "Sorted by {{column}}, ascending",
+    "descending": "Sorted by {{column}}, descending",
+    "showAll": "Show all {{total}} tools",
+    "showLess": "Show less",
+    "columns": {
+      "tool": "Tool",
+      "calls": "Calls",
+      "errors": "Errors",
+      "median": "Median",
+      "p95": "95th percentile",
+      "lastCalled": "Last call"
+    }
+  },
+  "unused": {
+    "title": "Tools nobody called",
+    "titleOwn": "Tools you did not call",
+    "description": "The definition of every tool a namespace offers is sent to the model, called or not. Turning off the ones you do not need saves tokens and helps the model choose.",
+    "count": {
+      "one": "{{count}} of {{total}} tools",
+      "other": "{{count}} of {{total}} tools"
+    },
+    "tokens": "≈ {{tokens}} tokens",
+    "manage": "Choose the tools of this namespace"
+  },
+  "empty": {
+    "title": "No call in this period",
+    "description": "Calls appear here as soon as an MCP client uses a tool through one of the endpoints."
+  },
+  "loadError": "The statistics could not be loaded",
+  "retry": "Try again"
+}

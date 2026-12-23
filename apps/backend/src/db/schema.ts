@@ -10,6 +10,7 @@ import {
   McpServerStatusEnum,
   McpServerTypeEnum,
   type PackageRegistry,
+  type TemplateVariable,
   type ToolDiff,
   type UpdatePolicy,
   UpstreamTokenResponse,
@@ -82,6 +83,54 @@ export const activityOutcomeEnum = pgEnum("activity_outcome", [
 // only the MCP traffic of a list of endpoints ("endpoints").
 export const apiKeyScopeEnum = pgEnum("api_key_scope", ["user", "endpoints"]);
 
+/** What several MCP servers have in common, with {{NAME}} for the rest. */
+export const mcpServerTemplatesTable = pgTable(
+  "mcp_server_templates",
+  {
+    uuid: uuid("uuid").primaryKey().defaultRandom(),
+    name: text("name").notNull(),
+    description: text("description"),
+    type: mcpServerTypeEnum("type").notNull(),
+    command: text("command"),
+    // Encrypted like the configuration of a server: nothing prevents a
+    // credential from being written here
+    args: encryptedText("args", "mcp_server_templates.args")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    env: encryptedStringMap("env", "mcp_server_templates.env")
+      .notNull()
+      .default(sql`'{}'::jsonb`),
+    url: encryptedText("url", "mcp_server_templates.url"),
+    bearerToken: encryptedText(
+      "bearer_token",
+      "mcp_server_templates.bearer_token",
+    ),
+    headers: encryptedStringMap("headers", "mcp_server_templates.headers")
+      .notNull()
+      .default(sql`'{}'::jsonb`),
+    forward_headers: jsonb("forward_headers")
+      .$type<{ [key: string]: string }>()
+      .notNull()
+      .default(sql`'{}'::jsonb`),
+    variables: jsonb("variables")
+      .$type<TemplateVariable[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    // null: the organisation's, for everyone who may add servers
+    user_id: text("user_id").references(() => usersTable.id, {
+      onDelete: "cascade",
+    }),
+    created_at: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updated_at: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [index("mcp_server_templates_user_id_idx").on(table.user_id)],
+);
+
 export const mcpServersTable = pgTable(
   "mcp_servers",
   {
@@ -120,10 +169,23 @@ export const mcpServersTable = pgTable(
     user_id: text("user_id").references(() => usersTable.id, {
       onDelete: "cascade",
     }),
+    // The configuration above is then the one of the template with these
+    // values: it is written again when either changes.
+    template_uuid: uuid("template_uuid").references(
+      () => mcpServerTemplatesTable.uuid,
+      { onDelete: "set null" },
+    ),
+    template_values: encryptedStringMap(
+      "template_values",
+      "mcp_servers.template_values",
+    )
+      .notNull()
+      .default(sql`'{}'::jsonb`),
   },
   (table) => [
     index("mcp_servers_type_idx").on(table.type),
     index("mcp_servers_user_id_idx").on(table.user_id),
+    index("mcp_servers_template_uuid_idx").on(table.template_uuid),
     index("mcp_servers_error_status_idx").on(table.error_status),
     // Allow same name for different users, but unique within user scope (including public)
     unique("mcp_servers_name_user_unique_idx").on(table.name, table.user_id),

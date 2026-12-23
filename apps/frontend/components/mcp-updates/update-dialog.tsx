@@ -38,6 +38,7 @@ import type { ServerVersionDetails } from "@/lib/server-versions";
 import { type RouterOutputs, trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
 
+import { SharedVersion } from "./shared-version";
 import { isBreaking, ToolDiffBox } from "./tool-diff";
 
 type Release = RouterOutputs["frontend"]["mcpUpdates"]["releases"][number];
@@ -192,6 +193,8 @@ function UpdateForm({
             </p>
           )}
         </div>
+
+        <SharedVersion server={server} />
 
         <div aria-live="polite">
           <JobReport server={server} version={version} job={job} />

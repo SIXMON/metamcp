@@ -1,0 +1,97 @@
+{
+  "title": "服务器模板",
+  "description": "多个服务器共用一份配置。每个服务器只保留自己的值，并一起更新。",
+  "new": "新建模板",
+  "fromServers": "从现有服务器创建",
+  "loadError": "无法加载模板",
+  "retry": "重试",
+  "empty": {
+    "title": "还没有模板",
+    "description": "运行相同内容、但地址或令牌不同的多个服务器可以共用一个模板。"
+  },
+  "suggestion": {
+    "title": "{{count}} 个服务器运行 {{name}}，各自单独配置",
+    "action": "创建模板"
+  },
+  "card": {
+    "more": "{{name}} 的操作",
+    "edit": "编辑模板",
+    "attach": "添加现有服务器",
+    "delete": "删除模板",
+    "asks": "需要填写",
+    "noServers": "还没有服务器使用它",
+    "hidden": "以及 {{count}} 个您看不到的服务器",
+    "waiting": "{{name}} 缺少 {{values}}，在填写之前保持原有配置"
+  },
+  "editor": {
+    "createTitle": "新建模板",
+    "editTitle": "编辑 {{name}}",
+    "help": "在每个服务器取值不同的地方写 {{example}}，其余内容由所有服务器共用。",
+    "failed": "无法保存模板",
+    "argsHelp": "以空格分隔。包含空格的参数请加引号。",
+    "linesHelp": "每行一个，格式为 NAME=value。",
+    "valuesTitle": "每个服务器需要填写的值",
+    "valuesEmpty": "暂无。在上方字段中写入 {{example}}，它就会显示在这里。",
+    "newValue": "使用此模板的 {{count}} 个服务器还没有这个值：在您填写之前，它们保持原有配置。",
+    "secret": "机密",
+    "optional": "可选",
+    "valueDescription": "填写说明（可选）",
+    "organisation": "供整个组织使用",
+    "organisationHelp": "所有人都可以用它添加服务器，只有管理员可以修改。",
+    "organisationStdioHelp": "所有人都可以用它添加服务器，即使没有运行命令的权限。只有管理员可以修改。添加服务器的人会看到您在上方填写的内容。",
+    "willFollow": "将使用它的服务器",
+    "unchanged": "配置不变",
+    "changes": "更改：{{fields}}",
+    "appliesTo": "应用于 {{count}} 个服务器",
+    "save": "保存更改",
+    "create": "创建模板",
+    "saving": "正在保存…"
+  },
+  "values": {
+    "title": "此服务器的值",
+    "optional": "可选",
+    "show": "显示值"
+  },
+  "add": {
+    "title": "添加服务器：{{name}}",
+    "description": "其配置来自模板。",
+    "nameHelp": "字母、数字、连字符和单个下划线。它的工具名以此名称开头。"
+  },
+  "pick": {
+    "title": "选择服务器",
+    "description": "它们之间的差异会成为各服务器自己保留的值。",
+    "attachDescription": "它们将采用模板的配置，并保留各自的值。",
+    "none": "没有可添加的服务器。您必须能编辑它，类型和命令相同，并且尚未使用模板。",
+    "selected": "已选择 {{count}} 个",
+    "continue": "继续",
+    "attach": "添加到模板"
+  },
+  "delete": {
+    "title": "删除 {{name}}？",
+    "description": "使用它的服务器保持当前配置，之后需要逐个修改和更新。",
+    "confirm": "删除模板",
+    "done": "模板已删除"
+  },
+  "result": {
+    "saved": "模板已保存",
+    "created": "模板已创建",
+    "servers": "已更改 {{count}} 个服务器",
+    "leftOut": "未更改：{{servers}}"
+  },
+  "server": {
+    "badge": "模板：{{name}}",
+    "incomplete": "缺少值",
+    "follows": "使用模板 {{name}}",
+    "followsHelp": "其命令、地址和版本来自模板，只有它的值是自己的。",
+    "see": "查看模板",
+    "detach": "分离",
+    "detachTitle": "将 {{name}} 与其模板分离？",
+    "detachDescription": "它保持当前配置，之后对模板的更改不再影响它。",
+    "detached": "服务器已与模板分离",
+    "detachFailed": "无法分离服务器",
+    "missing": "缺少 {{names}}，在填写之前保持原有配置。",
+    "create": "创建模板",
+    "editHelp": "其余内容来自模板 {{name}}。",
+    "updatesToo": "其版本来自模板 {{name}}：另外 {{count}} 个服务器会一起更改。"
+  }
+}

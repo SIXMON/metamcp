@@ -42,35 +42,27 @@ jobs:
         # Releases come from the default branch (main upstream, ai-dev here)
         DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
       run: |
+        # The images to publish: main, test, docker-per-mcp
+        publish() {
+          printf '%s\n' "on-main=$1" "on-test=$2" "on-docker-per-mcp=$3" >> "$GITHUB_OUTPUT"
+        }
         # Check if the tag name contains -test suffix
         if [[ "$REF_NAME" == *"-test" ]]; then
-          echo "on-main=false" >> "$GITHUB_OUTPUT"
-          echo "on-test=true" >> "$GITHUB_OUTPUT"
-          echo "on-docker-per-mcp=false" >> "$GITHUB_OUTPUT"
+          publish false true false
         # Check if the tag name contains -docker-per-mcp suffix
         elif [[ "$REF_NAME" == *"-docker-per-mcp" ]]; then
-          echo "on-main=false" >> "$GITHUB_OUTPUT"
-          echo "on-test=false" >> "$GITHUB_OUTPUT"
-          echo "on-docker-per-mcp=true" >> "$GITHUB_OUTPUT"
+          publish false false true
         # Check if the current tag is reachable from the default branch
         elif git merge-base --is-ancestor "$COMMIT_SHA" "origin/$DEFAULT_BRANCH"; then
-          echo "on-main=true" >> "$GITHUB_OUTPUT"
-          echo "on-test=false" >> "$GITHUB_OUTPUT"
-          echo "on-docker-per-mcp=false" >> "$GITHUB_OUTPUT"
+          publish true false false
         # Check if the current tag is reachable from test branch
         elif git merge-base --is-ancestor "$COMMIT_SHA" origin/test; then
-          echo "on-main=false" >> "$GITHUB_OUTPUT"
-          echo "on-test=true" >> "$GITHUB_OUTPUT"
-          echo "on-docker-per-mcp=false" >> "$GITHUB_OUTPUT"
+          publish false true false
         # Check if the current tag is reachable from docker-per-mcp branch
         elif git merge-base --is-ancestor "$COMMIT_SHA" origin/docker-per-mcp; then
-          echo "on-main=false" >> "$GITHUB_OUTPUT"
-          echo "on-test=false" >> "$GITHUB_OUTPUT"
-          echo "on-docker-per-mcp=true" >> "$GITHUB_OUTPUT"
+          publish false false true
         else
-          echo "on-main=false" >> "$GITHUB_OUTPUT"
-          echo "on-test=false" >> "$GITHUB_OUTPUT"
-          echo "on-docker-per-mcp=false" >> "$GITHUB_OUTPUT"
+          publish false false false
         fi
 
     - name: Image name
@@ -137,6 +129,7 @@ jobs:
         push: true
         tags: ${{ steps.meta-main.outputs.tags }}
         labels: ${{ steps.meta-main.outputs.labels }}
+        build-args: METAMCP_VERSION=${{ steps.meta-main.outputs.version }}
         cache-from: type=gha
         cache-to: type=gha,mode=max
 
@@ -150,6 +143,7 @@ jobs:
         push: true
         tags: ${{ steps.meta-test.outputs.tags }}
         labels: ${{ steps.meta-test.outputs.labels }}
+        build-args: METAMCP_VERSION=${{ steps.meta-test.outputs.version }}
         cache-from: type=gha
         cache-to: type=gha,mode=max
 

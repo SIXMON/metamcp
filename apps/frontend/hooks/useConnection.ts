@@ -325,6 +325,10 @@ export function useConnection({
       (error instanceof SseError && error.code === 401) ||
       (error instanceof Error && error.message.includes("401")) ||
       (error instanceof Error && error.message.includes("Unauthorized")) ||
+      // The proxy passes on the status of the server's answer, whose text
+      // may say something else
+      (error instanceof McpError &&
+        (error.data as { code?: unknown } | undefined)?.code === 401) ||
       // Handle fetch errors that might come from streamable HTTP
       (error instanceof TypeError && error.message.includes("401")) ||
       // Handle response errors

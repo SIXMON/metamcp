@@ -1,18 +1,25 @@
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { UriTemplate } from "@modelcontextprotocol/sdk/shared/uriTemplate.js";
 import {
+  CallToolRequest,
   CallToolRequestSchema,
+  GetPromptRequest,
   GetPromptRequestSchema,
   GetPromptResultSchema,
+  ListPromptsRequest,
   ListPromptsRequestSchema,
   ListPromptsResultSchema,
+  ListResourcesRequest,
   ListResourcesRequestSchema,
   ListResourcesResultSchema,
+  ListResourceTemplatesRequest,
   ListResourceTemplatesRequestSchema,
   ListResourceTemplatesResultSchema,
+  ListToolsRequest,
   ListToolsRequestSchema,
   ProgressToken,
   Prompt,
+  ReadResourceRequest,
   ReadResourceRequestSchema,
   ReadResourceResultSchema,
   RequestMeta,
@@ -35,6 +42,7 @@ import {
   getAdminToolsForMcp,
   isExposedAdminToolName,
 } from "../admin-mcp/tools-registry";
+import { VERSION } from "../version";
 import { ConnectedClient } from "./client";
 import { getMcpServers } from "./fetch-metamcp";
 import { extractForwardedHeaders, mergeHeaders } from "./header-forwarding";
@@ -157,7 +165,16 @@ interface RequestExtra {
   sendNotification: (notification: ServerNotification) => Promise<void>;
 }
 
-export const createServer = async (
+/** Name a namespace introduces itself with. */
+export const unifiedServerName = (namespaceUuid: string): string =>
+  `metamcp-unified-${namespaceUuid}`;
+
+/**
+ * What a namespace answers to MCP requests, whatever the version of the
+ * protocol they come in: `createServer` serves them in a session, and
+ * stateless-http.ts one by one.
+ */
+export const createRequestHandlers = (
   namespaceUuid: string,
   sessionId: string,
   includeInactiveServers: boolean = false,
@@ -173,24 +190,7 @@ export const createServer = async (
   let templateServers: Array<{ template: UriTemplate; serverUuid: string }> =
     [];
 
-  const ownServerName = `metamcp-unified-${namespaceUuid}`;
-
-  const namespace = await namespacesRepository.findByUuid(namespaceUuid);
-
-  const server = new Server(
-    {
-      name: ownServerName,
-      version: "1.0.0",
-    },
-    {
-      capabilities: {
-        prompts: {},
-        resources: {},
-        tools: {},
-      },
-      instructions: namespace?.description ?? undefined,
-    },
-  );
+  const ownServerName = unifiedServerName(namespaceUuid);
 
   // Create the handler context.
   // NOTE: clientRequestHeaders are captured once at session initialisation
@@ -669,10 +669,8 @@ export const createServer = async (
     }),
   )(originalCallToolHandler);
 
-  // Set up the handlers with middleware
-  server.setRequestHandler(
-    ListToolsRequestSchema,
-    tracked(async (request, context) => {
+  const listToolsHandler = tracked(
+    async (request: ListToolsRequest, context) => {
       const result = await listToolsWithMiddleware(request, context);
       const adminContext = getAdminToolsContext(sessionId);
 
@@ -685,7 +683,7 @@ export const createServer = async (
       }
 
       return result;
-    }),
+    },
   );
 
   // Admin tool calls are audited like any other tool call.
@@ -706,16 +704,13 @@ export const createServer = async (
     );
   });
 
-  server.setRequestHandler(
-    CallToolRequestSchema,
-    tracked(async (request, context) => {
-      if (isExposedAdminToolName(request.params.name)) {
-        return await callAdminToolWithAudit(request, context);
-      }
+  const callToolHandler = tracked(async (request: CallToolRequest, context) => {
+    if (isExposedAdminToolName(request.params.name)) {
+      return await callAdminToolWithAudit(request, context);
+    }
 
-      return await callToolWithMiddleware(request, context);
-    }),
-  );
+    return await callToolWithMiddleware(request, context);
+  });
 
   const listPrompts = async (meta?: RequestMeta): Promise<Prompt[]> => {
     const lists = await listFromServers("prompts/list", "prompts", (active) =>
@@ -813,18 +808,14 @@ export const createServer = async (
     })?.serverUuid;
 
   // List Prompts Handler
-  server.setRequestHandler(
-    ListPromptsRequestSchema,
-    tracked(async (request) => ({
-      // Complete list: no further page
-      prompts: await listPrompts(upstreamMeta(request.params?._meta)),
-    })),
-  );
+  const listPromptsHandler = tracked(async (request: ListPromptsRequest) => ({
+    // Complete list: no further page
+    prompts: await listPrompts(upstreamMeta(request.params?._meta)),
+  }));
 
   // Get Prompt Handler
-  server.setRequestHandler(
-    GetPromptRequestSchema,
-    tracked(async (request, context) => {
+  const getPromptHandler = tracked(
+    async (request: GetPromptRequest, context) => {
       const { name } = request.params;
       const parsed = parseToolName(name);
       if (!parsed) {
@@ -854,22 +845,20 @@ export const createServer = async (
           options,
         ),
       );
-    }),
+    },
   );
 
   // List Resources Handler
-  server.setRequestHandler(
-    ListResourcesRequestSchema,
-    tracked(async (request) => ({
+  const listResourcesHandler = tracked(
+    async (request: ListResourcesRequest) => ({
       // Complete list: no further page
       resources: await listResources(upstreamMeta(request.params?._meta)),
-    })),
+    }),
   );
 
   // Read Resource Handler
-  server.setRequestHandler(
-    ReadResourceRequestSchema,
-    tracked(async (request, context) => {
+  const readResourceHandler = tracked(
+    async (request: ReadResourceRequest, context) => {
       const { uri } = request.params;
       const serverOf = () => resourceServers.get(uri) ?? serverOfTemplate(uri);
       // A client may read a resource it knows without listing them first
@@ -893,24 +882,82 @@ export const createServer = async (
           options,
         ),
       );
-    }),
+    },
   );
 
   // List Resource Templates Handler
-  server.setRequestHandler(
-    ListResourceTemplatesRequestSchema,
-    tracked(async (request) => ({
+  const listResourceTemplatesHandler = tracked(
+    async (request: ListResourceTemplatesRequest) => ({
       // Complete list: no further page
       resourceTemplates: await listResourceTemplates(
         upstreamMeta(request.params?._meta),
       ),
-    })),
+    }),
   );
 
   const cleanup = async () => {
     // Cleanup is now handled by the pool
     await mcpServerPool.cleanupSession(sessionId);
   };
+
+  return {
+    handlers: {
+      "tools/list": listToolsHandler,
+      "tools/call": callToolHandler,
+      "prompts/list": listPromptsHandler,
+      "prompts/get": getPromptHandler,
+      "resources/list": listResourcesHandler,
+      "resources/templates/list": listResourceTemplatesHandler,
+      "resources/read": readResourceHandler,
+    },
+    cleanup,
+  };
+};
+
+export type MetaMcpRequestHandlers = ReturnType<
+  typeof createRequestHandlers
+>["handlers"];
+
+/** The MCP server of one client session (protocol 2025-11-25 and before). */
+export const createServer = async (
+  namespaceUuid: string,
+  sessionId: string,
+  includeInactiveServers: boolean = false,
+  clientRequestHeaders?: Record<string, string>,
+  requestContext?: Pick<MetaMCPHandlerContext, "endpointName" | "auth">,
+) => {
+  const namespace = await namespacesRepository.findByUuid(namespaceUuid);
+  const { handlers, cleanup } = createRequestHandlers(
+    namespaceUuid,
+    sessionId,
+    includeInactiveServers,
+    clientRequestHeaders,
+    requestContext,
+  );
+
+  const server = new Server(
+    { name: unifiedServerName(namespaceUuid), version: VERSION },
+    {
+      capabilities: { prompts: {}, resources: {}, tools: {} },
+      instructions: namespace?.description ?? undefined,
+    },
+  );
+  server.setRequestHandler(ListToolsRequestSchema, handlers["tools/list"]);
+  server.setRequestHandler(CallToolRequestSchema, handlers["tools/call"]);
+  server.setRequestHandler(ListPromptsRequestSchema, handlers["prompts/list"]);
+  server.setRequestHandler(GetPromptRequestSchema, handlers["prompts/get"]);
+  server.setRequestHandler(
+    ListResourcesRequestSchema,
+    handlers["resources/list"],
+  );
+  server.setRequestHandler(
+    ListResourceTemplatesRequestSchema,
+    handlers["resources/templates/list"],
+  );
+  server.setRequestHandler(
+    ReadResourceRequestSchema,
+    handlers["resources/read"],
+  );
 
   return { server, cleanup, internalSessionId: sessionId };
 };

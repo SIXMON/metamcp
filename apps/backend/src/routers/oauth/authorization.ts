@@ -170,6 +170,8 @@ authorizationRouter.get("/oauth/callback", rateLimitAuth, async (req, res) => {
         if (state) {
           redirectUrl.searchParams.set("state", state as string);
         }
+        // Announced in the metadata: clients refuse an answer without it
+        redirectUrl.searchParams.set("iss", baseUrl);
         return res.redirect(redirectUrl.toString());
       } else {
         return res.status(400).json({

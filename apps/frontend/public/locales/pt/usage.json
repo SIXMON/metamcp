@@ -1,0 +1,74 @@
+{
+  "title": "Uso",
+  "description": "Quais ferramentas são chamadas, quanto tempo levam e quais falham.",
+  "descriptionOwn": "As chamadas feitas com suas próprias chaves de API e logins.",
+  "period": "Período",
+  "namespace": "Namespace",
+  "allNamespaces": "Todos os namespaces",
+  "periods": {
+    "24h": "24 horas",
+    "7d": "7 dias",
+    "30d": "30 dias",
+    "90d": "90 dias"
+  },
+  "previous": {
+    "24h": "em relação às 24 horas anteriores",
+    "7d": "em relação aos 7 dias anteriores",
+    "30d": "em relação aos 30 dias anteriores",
+    "90d": "em relação aos 90 dias anteriores"
+  },
+  "summary": {
+    "title": "Resumo",
+    "calls": "Chamadas",
+    "errorRate": "Taxa de erro",
+    "median": "Duração mediana",
+    "p95": "Percentil 95",
+    "medianHint": "Metade das chamadas é mais rápida",
+    "p95Hint": "1 em cada 20 chamadas é mais lenta",
+    "points": "{{points}} pts"
+  },
+  "recordedSince": "As chamadas registradas começam em {{date}}.",
+  "chart": {
+    "perHour": "Chamadas por hora",
+    "perDay": "Chamadas por dia",
+    "succeeded": "Bem-sucedidas",
+    "failed": "Com falha",
+    "keyboard": "Gráfico das chamadas. Use as setas esquerda e direita para ler cada valor.",
+    "asTable": "Mostrar os valores",
+    "time": "Momento"
+  },
+  "tools": {
+    "title": "Ferramentas chamadas",
+    "unknownServer": "Servidor desconhecido",
+    "sortable": "Ordenável",
+    "ascending": "Ordenado por {{column}}, crescente",
+    "descending": "Ordenado por {{column}}, decrescente",
+    "showAll": "Mostrar as {{total}} ferramentas",
+    "showLess": "Mostrar menos",
+    "columns": {
+      "tool": "Ferramenta",
+      "calls": "Chamadas",
+      "errors": "Erros",
+      "median": "Mediana",
+      "p95": "Percentil 95",
+      "lastCalled": "Última chamada"
+    }
+  },
+  "unused": {
+    "title": "Ferramentas que ninguém chamou",
+    "titleOwn": "Ferramentas que você não chamou",
+    "description": "A definição de cada ferramenta oferecida por um namespace é enviada ao modelo, chamada ou não. Desativar as que não são necessárias economiza tokens e ajuda o modelo a escolher.",
+    "count": {
+      "one": "{{count}} de {{total}} ferramentas",
+      "other": "{{count}} de {{total}} ferramentas"
+    },
+    "tokens": "≈ {{tokens}} tokens",
+    "manage": "Escolher as ferramentas deste namespace"
+  },
+  "empty": {
+    "title": "Nenhuma chamada neste período",
+    "description": "As chamadas aparecem aqui assim que um cliente MCP usa uma ferramenta por um dos endpoints."
+  },
+  "loadError": "Não foi possível carregar as estatísticas",
+  "retry": "Tentar novamente"
+}

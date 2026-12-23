@@ -11,5 +11,6 @@
   "application": "애플리케이션",
   "logout": "로그아웃",
   "profile": "프로필",
-  "updates": "업데이트"
+  "updates": "업데이트",
+  "usage": "사용 통계"
 }

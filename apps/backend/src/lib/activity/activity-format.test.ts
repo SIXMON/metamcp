@@ -1,11 +1,6 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
-import {
-  activityRetentionDays,
-  csvCell,
-  diffFields,
-  redactDetails,
-} from "./activity-format";
+import { csvCell, diffFields, redactDetails } from "./activity-format";
 
 describe("redactDetails", () => {
   it("replaces values stored under sensitive keys", () => {
@@ -66,22 +61,5 @@ describe("csvCell", () => {
     expect(csvCell(new Date("2026-09-28T12:00:00Z"))).toBe(
       '"2026-09-28T12:00:00.000Z"',
     );
-  });
-});
-
-describe("activityRetentionDays", () => {
-  const original = process.env.ACTIVITY_LOG_RETENTION_DAYS;
-  afterEach(() => {
-    if (original === undefined) delete process.env.ACTIVITY_LOG_RETENTION_DAYS;
-    else process.env.ACTIVITY_LOG_RETENTION_DAYS = original;
-  });
-
-  it("defaults to one year and 0 keeps entries forever", () => {
-    delete process.env.ACTIVITY_LOG_RETENTION_DAYS;
-    expect(activityRetentionDays()).toBe(365);
-    process.env.ACTIVITY_LOG_RETENTION_DAYS = "90";
-    expect(activityRetentionDays()).toBe(90);
-    process.env.ACTIVITY_LOG_RETENTION_DAYS = "0";
-    expect(activityRetentionDays()).toBeNull();
   });
 });

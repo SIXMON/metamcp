@@ -206,6 +206,8 @@ export const ExchangeOAuthTokenRequestSchema = z.object({
   // upstream redirect. Validated against an expected value when MetaMCP
   // gains per-flow state tracking (separate work).
   state: z.string().optional(),
+  // Which authorization server answered (RFC 9207), when it says so.
+  iss: z.string().max(2048).optional(),
 });
 
 // Upstream OAuth error envelope (RFC 6749 §5.2). Surfaced to the frontend

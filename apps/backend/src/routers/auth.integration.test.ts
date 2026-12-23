@@ -22,6 +22,7 @@ import {
   type FakeIdentity,
   FakeOidcProvider,
 } from "../test/fake-oidc-provider";
+import { FakeSmtpServer } from "../test/fake-smtp-server";
 
 const APP_URL = "http://localhost:12008";
 const hasDatabase = Boolean(process.env.DATABASE_URL);
@@ -40,6 +41,8 @@ describe.skipIf(!hasDatabase)("Signing in (integration)", async () => {
   process.env.OIDC_CLIENT_ID = provider.clientId;
   process.env.OIDC_CLIENT_SECRET = provider.clientSecret;
   process.env.OIDC_DISCOVERY_URL = provider.discoveryUrl;
+  const smtp = new FakeSmtpServer();
+  process.env.SMTP_URL = await smtp.start();
 
   const { db, pool } = await import("../db/index");
   const schema = await import("../db/schema");
@@ -150,6 +153,7 @@ describe.skipIf(!hasDatabase)("Signing in (integration)", async () => {
 
   beforeEach(async () => {
     provider.reset();
+    smtp.mails.length = 0;
     await db.execute(
       sql`TRUNCATE TABLE group_members, sessions, accounts, verifications, users, config RESTART IDENTITY CASCADE`,
     );
@@ -168,6 +172,7 @@ describe.skipIf(!hasDatabase)("Signing in (integration)", async () => {
   afterAll(async () => {
     await new Promise((resolve) => server?.close(resolve));
     await provider.stop();
+    await smtp.stop();
     await pool.end();
   });
 
@@ -378,6 +383,12 @@ describe.skipIf(!hasDatabase)("Signing in (integration)", async () => {
         name: "Bob",
       });
 
+    const signsIn = async (email: string, password: string) => {
+      const browser = newBrowser();
+      await browser.request("/api/auth/sign-in/email", { email, password });
+      return (await browser.sessionUser())?.email === email;
+    };
+
     it("signs up, then in", async () => {
       expect((await signUp()).status).toBe(200);
       const browser = newBrowser();
@@ -414,12 +425,6 @@ describe.skipIf(!hasDatabase)("Signing in (integration)", async () => {
     });
 
     describe("given by someone else", () => {
-      const signsIn = async (email: string, password: string) => {
-        const browser = newBrowser();
-        await browser.request("/api/auth/sign-in/email", { email, password });
-        return (await browser.sessionUser())?.email === email;
-      };
-
       const rootPrincipal = async () => {
         const principal = await accessService.getPrincipal("root");
         if (!principal) throw new Error("no administrator");
@@ -471,6 +476,91 @@ describe.skipIf(!hasDatabase)("Signing in (integration)", async () => {
         expect(await signsIn(credentials.email, credentials.password)).toBe(
           true,
         );
+      });
+    });
+
+    describe("forgotten", () => {
+      const forgot = async (email: string) => {
+        const response = await newBrowser().request(
+          "/api/auth/request-password-reset",
+          { email, redirectTo: "/fr/reset-password" },
+        );
+        return { status: response.status, body: await response.json() };
+      };
+      const reset = async (token: string, newPassword: string) =>
+        (
+          await newBrowser().request("/api/auth/reset-password", {
+            token,
+            newPassword,
+          })
+        ).status;
+      const nextMail = () =>
+        vi.waitFor(() => {
+          const [mail] = smtp.mails;
+          if (!mail) throw new Error("no mail yet");
+          return mail;
+        });
+
+      it("is replaced with a link that works once, and signs out everywhere", async () => {
+        const browser = newBrowser();
+        await browser.request("/api/auth/sign-up/email", {
+          ...credentials,
+          name: "Bob",
+        });
+        expect(await browser.sessionUser()).not.toBeNull();
+
+        expect((await forgot(credentials.email)).status).toBe(200);
+        const mail = await nextMail();
+        expect(mail.to).toBe(credentials.email);
+        expect(mail.body).toContain("Choisissez un nouveau mot de passe");
+        const [, token = ""] =
+          mail.body.match(
+            /http:\/\/localhost:12008\/fr\/reset-password#token=(\S+)/,
+          ) ?? [];
+
+        expect(await reset(token, "short")).toBe(400);
+        expect(await reset(token, "another-test-password")).toBe(200);
+        expect(await reset(token, "third-test-password")).toBe(400);
+        expect(await browser.sessionUser()).toBeNull();
+        expect(await signsIn(credentials.email, credentials.password)).toBe(
+          false,
+        );
+        expect(await signsIn(credentials.email, "another-test-password")).toBe(
+          true,
+        );
+      });
+
+      it("does not tell whether an account exists", async () => {
+        await signUp();
+        expect(await forgot(credentials.email)).toEqual(
+          await forgot("nobody@example.com"),
+        );
+        // Sent in the background: only one of them
+        await nextMail();
+      });
+
+      it("does not give a password to someone who only has SSO", async () => {
+        await existingUser({
+          id: "alice",
+          email: ALICE.email,
+          accounts: [{ providerId: "oidc", accountId: ALICE.sub }],
+        });
+        await forgot(ALICE.email);
+        const { body } = await nextMail();
+        expect(body).toContain("/fr/login");
+        expect(body).not.toContain("token");
+      });
+
+      it("is not replaced for a disabled account", async () => {
+        await existingUser({
+          id: "alice",
+          email: ALICE.email,
+          disabled: true,
+          accounts: [{ providerId: "credential", accountId: "alice" }],
+        });
+        await forgot(ALICE.email);
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        expect(smtp.mails).toEqual([]);
       });
     });
 

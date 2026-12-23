@@ -36,6 +36,30 @@ function clearOAuthSessionKeys(serverUrl: string | null): void {
   sessionStorage.removeItem(SESSION_KEYS.MCP_SERVER_UUID);
 }
 
+// Whether the answer names another authorization server (RFC 9207) than the
+// one this flow was started with, when both are known. The backend makes the
+// same check before it uses a code; this one is for the error messages.
+function comesFromElsewhere(
+  iss: string | undefined,
+  serverUrl: string | null,
+): boolean {
+  const stored = serverUrl
+    ? sessionStorage.getItem(
+        getServerSpecificKey(SESSION_KEYS.CLIENT_INFORMATION, serverUrl),
+      )
+    : null;
+  if (!iss || !stored) return false;
+  try {
+    const { issuer } = JSON.parse(stored) as { issuer?: unknown };
+    return (
+      typeof issuer === "string" &&
+      issuer.replace(/\/$/, "") !== iss.replace(/\/$/, "")
+    );
+  } catch {
+    return false;
+  }
+}
+
 const OAuthCallback = () => {
   const { t } = useTranslations();
   const hasProcessedRef = useRef(false);
@@ -52,6 +76,7 @@ const OAuthCallback = () => {
       const params = new URLSearchParams(window.location.search);
       const code = params.get("code");
       const state = params.get("state") ?? undefined;
+      const iss = params.get("iss") ?? undefined;
       // Both come from the URL: an error code must look like one, and the
       // description is shortened, so a crafted link cannot put arbitrary
       // text on this page.
@@ -72,11 +97,12 @@ const OAuthCallback = () => {
       // Upstream sent back an OAuth error response (user denied, invalid
       // scope, ...). Surface it instead of pretending the flow succeeded.
       if (upstreamError) {
+        const trusted = !comesFromElsewhere(iss, serverUrl);
         clearOAuthSessionKeys(serverUrl);
         setStatus({
           kind: "error",
-          error: upstreamError,
-          description: upstreamErrorDescription,
+          error: trusted ? upstreamError : "invalid_issuer",
+          description: trusted ? upstreamErrorDescription : undefined,
         });
         return;
       }
@@ -109,6 +135,7 @@ const OAuthCallback = () => {
             mcp_server_uuid: mcpServerUuid,
             code,
             state,
+            iss,
           });
 
         if (!result.success) {

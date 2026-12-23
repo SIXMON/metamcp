@@ -2,13 +2,11 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
-import { DomainWarningBanner } from "@/components/domain-warning-banner";
-import { LanguageSwitcher } from "@/components/language-switcher";
+import { AuthPage } from "@/components/auth-page";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { useTranslations } from "@/hooks/useTranslations";
 import { authClient } from "@/lib/auth-client";
 import { vanillaTrpcClient } from "@/lib/trpc";
@@ -202,7 +200,10 @@ function LoginForm() {
             </label>
             <Input
               id="email"
+              name="email"
               type="email"
+              autoComplete="username"
+              spellCheck={false}
               placeholder={t("auth:emailPlaceholder")}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -217,13 +218,23 @@ function LoginForm() {
             </label>
             <Input
               id="password"
+              name="password"
               type="password"
+              autoComplete="current-password"
               placeholder={t("auth:passwordPlaceholder")}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
               disabled={isLoading}
             />
+            <p className="text-right text-sm">
+              <Link
+                href="/forgot-password"
+                className="text-muted-foreground underline-offset-4 hover:underline"
+              >
+                {t("auth:forgotPassword")}
+              </Link>
+            </p>
           </div>
 
           <Button type="submit" className="w-full" disabled={isLoading}>
@@ -278,17 +289,8 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <div className="relative min-h-screen flex items-center justify-center px-4">
-      <div className="absolute top-4 right-4 flex items-center gap-2">
-        <ThemeToggle />
-        <LanguageSwitcher />
-      </div>
-      <div className="w-full max-w-sm mx-auto flex flex-col justify-center space-y-6">
-        <DomainWarningBanner />
-        <Suspense fallback={<div>Loading...</div>}>
-          <LoginForm />
-        </Suspense>
-      </div>
-    </div>
+    <AuthPage>
+      <LoginForm />
+    </AuthPage>
   );
 }

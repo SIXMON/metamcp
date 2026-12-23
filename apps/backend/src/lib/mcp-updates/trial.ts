@@ -2,8 +2,8 @@ import type { Implementation, Tool } from "@modelcontextprotocol/sdk/types.js";
 import type { ServerParameters } from "@repo/zod-types";
 
 import { createMetaMcpClient } from "../metamcp/client";
+import { processOf } from "../metamcp/either-protocol-transport";
 import { listAllTools } from "../metamcp/server-snapshots";
-import { ProcessManagedStdioTransport } from "../stdio-transport/process-managed-transport";
 import { reasonOf } from "./failure-reason";
 
 /**
@@ -57,11 +57,9 @@ async function start(params: ServerParameters): Promise<Trial> {
   }
 
   let stderr = "";
-  if (transport instanceof ProcessManagedStdioTransport) {
-    transport.stderr?.on("data", (chunk: Buffer) => {
-      stderr = (stderr + chunk.toString()).slice(-STDERR_KEPT);
-    });
-  }
+  processOf(transport)?.stderr?.on("data", (chunk: Buffer) => {
+    stderr = (stderr + chunk.toString()).slice(-STDERR_KEPT);
+  });
   try {
     await client.connect(transport, { timeout: START_TIMEOUT_MS });
     const tools = client.getServerCapabilities()?.tools

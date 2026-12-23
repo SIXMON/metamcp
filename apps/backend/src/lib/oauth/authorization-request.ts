@@ -2,10 +2,17 @@ import type { OAuthClient } from "@repo/zod-types";
 
 import { oauthRepository } from "../../db/repositories";
 import {
+  allowsRedirect,
   generateSecureAuthCode,
   type OAuthParams,
   validateRedirectUri,
 } from "../../routers/oauth/utils";
+import {
+  ClientDocumentError,
+  clientDocumentsEnabled,
+  clientOfDocument,
+  isDocumentClientId,
+} from "./client-document";
 
 /**
  * Authorization requests of the MetaMCP OAuth server. A code is issued only
@@ -35,6 +42,19 @@ export type ValidatedAuthorizationRequest =
   | { ok: true; request: AuthorizationRequest; client: OAuthClient }
   | ({ ok: false } & AuthorizationRequestError);
 
+/** A registered client, or one described by the document its id points to. */
+async function findClient(clientId: string): Promise<OAuthClient | null> {
+  if (!isDocumentClientId(clientId)) return oauthRepository.getClient(clientId);
+  return clientDocumentsEnabled() ? clientOfDocument(clientId) : null;
+}
+
+/**
+ * This server's identifier, sent back with every answer (RFC 9207): a
+ * client that talks to several servers sees which one is answering. Never
+ * taken from the request, or an attacker would choose it.
+ */
+const issuer = (): string => (process.env.APP_URL ?? "").replace(/\/+$/, "");
+
 function text(value: unknown): string | undefined {
   return typeof value === "string" && value.length > 0 ? value : undefined;
 }
@@ -42,7 +62,7 @@ function text(value: unknown): string | undefined {
 /**
  * Checks an authorization request (query parameters, or a request that
  * travelled through the browser and is therefore untrusted): registered
- * client, exact registered redirect_uri, mandatory PKCE with S256 only.
+ * client, one of its redirect_uris, mandatory PKCE with S256 only.
  */
 export async function validateAuthorizationRequest(
   params: Record<string, unknown>,
@@ -91,7 +111,17 @@ export async function validateAuthorizationRequest(
     };
   }
 
-  const client = await oauthRepository.getClient(clientId);
+  let client: OAuthClient | null;
+  try {
+    client = await findClient(clientId);
+  } catch (error) {
+    if (!(error instanceof ClientDocumentError)) throw error;
+    return {
+      ok: false,
+      error: "invalid_client",
+      error_description: error.message,
+    };
+  }
   if (!client) {
     return {
       ok: false,
@@ -100,7 +130,7 @@ export async function validateAuthorizationRequest(
         "Client not registered. Please register your client first.",
     };
   }
-  if (!client.redirect_uris.includes(redirectUri)) {
+  if (!allowsRedirect(client.redirect_uris, redirectUri)) {
     return {
       ok: false,
       error: "invalid_request",
@@ -148,8 +178,14 @@ export function decodeAuthorizationRequest(
 /** Issues a single-use code for `userId` and returns the client redirect. */
 export async function approveAuthorizationRequest(
   request: AuthorizationRequest,
+  client: OAuthClient,
   userId: string,
 ): Promise<string> {
+  // Codes and tokens belong to a stored client. Kept only now: before the
+  // user agreed, anyone could have filled the table.
+  if (isDocumentClientId(client.client_id)) {
+    await oauthRepository.saveDocumentClient(client);
+  }
   const code = generateSecureAuthCode();
   await oauthRepository.setAuthCode(code, {
     client_id: request.client_id,
@@ -162,6 +198,7 @@ export async function approveAuthorizationRequest(
   });
   const redirectUrl = new URL(request.redirect_uri);
   redirectUrl.searchParams.set("code", code);
+  redirectUrl.searchParams.set("iss", issuer());
   if (request.state) {
     redirectUrl.searchParams.set("state", request.state);
   }
@@ -178,6 +215,7 @@ export function denyAuthorizationRequest(
     "error_description",
     "The user denied the authorization request",
   );
+  redirectUrl.searchParams.set("iss", issuer());
   if (request.state) {
     redirectUrl.searchParams.set("state", request.state);
   }

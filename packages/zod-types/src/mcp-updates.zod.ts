@@ -160,6 +160,8 @@ export const McpServerVersionSchema = z.object({
   job: UpdateJobSchema.nullable(),
   // Whether the caller may update this server and change its policy
   canUpdate: z.boolean(),
+  // The template that decides its version, for all the servers that follow it
+  template: z.object({ name: z.string(), serverCount: z.number() }).nullable(),
 });
 export type McpServerVersion = z.infer<typeof McpServerVersionSchema>;
 

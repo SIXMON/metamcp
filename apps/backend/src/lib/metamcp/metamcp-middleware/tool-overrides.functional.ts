@@ -1,5 +1,6 @@
 import { Tool } from "@modelcontextprotocol/sdk/types.js";
 
+import { publishListChanges } from "../list-changes";
 import { createToolName, parseToolName } from "../tool-name-parser";
 import {
   CallToolMiddleware,
@@ -86,4 +87,5 @@ export function createToolOverridesCallToolMiddleware(): CallToolMiddleware {
 /** Call after changing the servers or tools of a namespace. */
 export function clearOverrideCache(namespaceUuid?: string): void {
   clearNamespaceToolMappings(namespaceUuid);
+  publishListChanges(namespaceUuid);
 }

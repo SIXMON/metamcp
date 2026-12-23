@@ -195,9 +195,13 @@ export function versionOfFile(
   }
   const stem = filename.replace(/\.(tar\.(gz|bz2|xz)|tgz|zip)$/, "");
   // The archive starts with the name, however it is spelled
-  const pattern = normalizePypiName(packageName).split("-").join("[-_.]+");
-  const match = new RegExp(`^${pattern}-(.+)$`, "i").exec(stem);
-  return match ? match[1] : null;
+  const name = normalizePypiName(packageName);
+  for (let i = stem.indexOf("-"); i !== -1; i = stem.indexOf("-", i + 1)) {
+    if (normalizePypiName(stem.slice(0, i)) === name) {
+      return stem.slice(i + 1) || null;
+    }
+  }
+  return null;
 }
 
 async function pypiPackage(name: string): Promise<PackageInfo> {

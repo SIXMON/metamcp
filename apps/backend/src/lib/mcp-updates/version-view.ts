@@ -30,6 +30,7 @@ export function describeServerVersion(options: {
   /** Without it, nothing that comes from the arguments is told. */
   canSeeConfiguration: boolean;
   canUpdate: boolean;
+  template: McpServerVersion["template"];
 }): McpServerVersion {
   const { server, row, canSeeConfiguration } = options;
   const launch = parseServerLaunch(server);
@@ -41,6 +42,7 @@ export function describeServerVersion(options: {
     policy: row?.policy ?? "notify",
     autoLevel: row?.auto_level ?? "minor",
     canUpdate: options.canUpdate && launch.tracked,
+    template: options.template,
   } as const;
 
   if (!launch.tracked) {

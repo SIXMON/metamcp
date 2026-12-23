@@ -20,27 +20,16 @@ import {
 import { buildAdminToolsOptions } from "../../lib/admin-mcp/build-admin-tools-options";
 import { publicErrorMessage, sendError } from "../../lib/errors";
 import { extractClientHeaders } from "../../lib/metamcp/header-forwarding";
-import { MetaMCPHandlerContext } from "../../lib/metamcp/metamcp-middleware/functional-middleware";
 import { metaMcpServerPool } from "../../lib/metamcp/metamcp-server-pool";
+import { SessionLifetimeManagerImpl } from "../../lib/session-lifetime-manager";
 import {
-  nonNegativeIntFromEnv,
-  SessionLifetimeManagerImpl,
-} from "../../lib/session-lifetime-manager";
+  callerContext,
+  MAX_SESSIONS_PER_CLIENT,
+  SESSION_IDLE_TIMEOUT_MS,
+} from "./caller-context";
+import { isStatelessRequest, serveStateless } from "./stateless-http";
 
 const streamableHttpRouter = express.Router();
-
-// Streamable HTTP sessions outlive the requests that use them, and most MCP
-// clients never send DELETE when they exit: without an idle timeout and a
-// per-client cap, abandoned sessions (and their MetaMCP server instances)
-// would pile up for the life of the process.
-const SESSION_IDLE_TIMEOUT_MS = nonNegativeIntFromEnv(
-  process.env.SESSION_IDLE_TIMEOUT,
-  24 * 60 * 60 * 1000,
-);
-const MAX_SESSIONS_PER_CLIENT = nonNegativeIntFromEnv(
-  process.env.MAX_SESSIONS_PER_CLIENT,
-  100,
-);
 
 // Session lifetime manager for StreamableHTTP sessions
 const sessionManager =
@@ -69,20 +58,6 @@ async function reserveSessionSlot(
     logger.error(`Error closing session ${victim}:`, error);
   });
   return true;
-}
-
-function getRequestContext(
-  req: ApiKeyAuthenticatedRequest,
-): Pick<MetaMCPHandlerContext, "endpointName" | "auth"> {
-  return {
-    endpointName: req.endpointName,
-    auth: {
-      method: req.authMethod || "none",
-      apiKeyUuid: req.apiKeyUuid,
-      apiKeyUserId: req.apiKeyUserId,
-      oauthUserId: req.oauthUserId,
-    },
-  };
 }
 
 function normalizeStreamableHttpAcceptHeader(req: express.Request) {
@@ -155,6 +130,16 @@ streamableHttpRouter.get("/health/sessions", (req, res) => {
     totalActiveSessions: sessionIds.length + poolStatus.active,
   });
 });
+
+// Protocol 2026-07-28 and later: no session
+streamableHttpRouter.all(
+  "/:endpoint_name/mcp",
+  (req, _res, next) => next(isStatelessRequest(req) ? undefined : "route"),
+  lookupEndpoint,
+  authenticateApiKey,
+  rateLimitMiddleware,
+  serveStateless,
+);
 
 streamableHttpRouter.get(
   "/:endpoint_name/mcp",
@@ -254,7 +239,7 @@ streamableHttpRouter.post(
           false,
           clientRequestHeaders,
           adminTools,
-          getRequestContext(authReq),
+          callerContext(authReq),
         );
         if (!mcpServerInstance) {
           throw new Error("Failed to get MetaMCP server instance from pool");

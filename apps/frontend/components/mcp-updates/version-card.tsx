@@ -16,6 +16,7 @@ import { hasUpdate, isUnpinned, isWorking } from "@/lib/server-versions";
 import { cn } from "@/lib/utils";
 
 import { PolicyControl } from "./policy-control";
+import { SharedVersion } from "./shared-version";
 import { UpdateDialog, type UpdateTarget } from "./update-dialog";
 import { VersionHistory } from "./version-history";
 import {
@@ -180,6 +181,7 @@ export function VersionCard({ uuid }: { uuid: string }) {
                 : t("updates:neverChecked")}
             </Fact>
           </dl>
+          <SharedVersion server={server} />
           {isUnpinned(server) && (
             <p className="flex max-w-prose items-start gap-2 text-sm text-muted-foreground">
               <PinOff className="mt-0.5 size-4 shrink-0" aria-hidden />

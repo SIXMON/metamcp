@@ -5,6 +5,7 @@ import path from "node:path";
 
 import { PackageVersionSchema } from "@repo/zod-types";
 
+import { processIsolation } from "../stdio-transport/process-isolation";
 import type { PackageLaunch } from "./package-launch";
 
 /**
@@ -77,8 +78,14 @@ async function uvInstalledVersion(
     PRINT_VERSION,
     launch.name,
   ];
+  // Python runs hooks of the installed package: same confinement as the server
+  const confined = processIsolation.wrap(
+    { command, args },
+    { path: env.PATH, cwd: process.cwd() },
+  );
   return new Promise((resolve) => {
-    execFile(command, args, { env, timeout: 20_000 }, (error, stdout) => {
+    const options = { env, timeout: 20_000 };
+    execFile(confined.command, confined.args, options, (error, stdout) => {
       const version = stdout.trim();
       resolve(
         !error && PackageVersionSchema.safeParse(version).success

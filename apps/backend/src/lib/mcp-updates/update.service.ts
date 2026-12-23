@@ -1,12 +1,13 @@
 import { getDefaultEnvironment } from "@modelcontextprotocol/sdk/client/stdio.js";
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
-import type {
-  AccessPrincipal,
-  Advisory,
-  DatabaseMcpServer,
-  PackageRelease,
-  ToolDiff,
-  UpdateJob,
+import {
+  type AccessPrincipal,
+  type Advisory,
+  type DatabaseMcpServer,
+  type PackageRelease,
+  placeholdersIn,
+  type ToolDiff,
+  type UpdateJob,
 } from "@repo/zod-types";
 
 import logger from "@/utils/logger";
@@ -17,12 +18,18 @@ import {
   type McpServerUpdateRow,
   mcpServerUpdatesRepository,
 } from "../../db/repositories/mcp-server-updates.repo";
+import { serverTemplatesRepository } from "../../db/repositories/server-templates.repo";
 import { usersRepository } from "../../db/repositories/users.repo";
 import { activityLog } from "../activity/activity-log.service";
 import { configService } from "../config.service";
 import { applyServerConfiguration } from "../metamcp/server-changed";
 import type { SnapshotListener } from "../metamcp/server-snapshots";
 import { convertDbServerToParams, resolveEnvVariables } from "../metamcp/utils";
+import {
+  type AppliedTemplate,
+  applyTemplate,
+} from "../server-templates/template.service";
+import { renderTemplate } from "../server-templates/template-config";
 import { installedVersion } from "./installed-version";
 import { type PackageLaunch, parseServerLaunch } from "./package-launch";
 import {
@@ -51,6 +58,8 @@ export class UpdateError extends Error {
 }
 
 const SYSTEM = { kind: "system", label: "MCP server updates" } as const;
+const CHANGED_MEANWHILE =
+  "The configuration of this server changed in the meantime. Try again.";
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
 // How long the outcome of a trial or an update stays shown
@@ -414,44 +423,107 @@ class McpUpdateService {
   /** Pins `version` in the arguments of the server and puts it in service. */
   private async install(options: Install): Promise<void> {
     const { server, launch, version, toolDiff, principal } = options;
-    const from = await this.currentVersion(server, launch);
-    const updated = await mcpServersRepository.replaceArgs(
+    const concerned = server.template_uuid
+      ? await serverTemplatesRepository.findServers([server.template_uuid])
+      : [server];
+    const versions = new Map<string, string | null>();
+    for (const one of concerned) {
+      const own = parseServerLaunch(one);
+      if (own.tracked) {
+        versions.set(one.uuid, await this.currentVersion(one, own));
+      }
+    }
+    const { changed, leftOut } = server.template_uuid
+      ? await this.replaceTemplateVersion(server, launch, version)
+      : await this.replaceVersion(server, launch, version);
+
+    const actorName = await this.nameOf(principal);
+    for (const { before, after } of changed) {
+      const from = versions.get(before.uuid) ?? null;
+      await mcpServerUpdatesRepository.save(before.uuid, {
+        held_version: null,
+      });
+      await mcpServerUpdatesRepository.addEvent({
+        mcp_server_uuid: before.uuid,
+        kind: "updated",
+        automatic: !principal,
+        actor_name: actorName,
+        from_version: from,
+        to_version: version,
+        // It was tried on that one only
+        tool_diff: before.uuid === server.uuid ? toolDiff : null,
+      });
+      await activityLog.record({
+        actor: principal ?? SYSTEM,
+        action: "mcp_server.version_updated",
+        target: target(before),
+        details: {
+          package: launch.name,
+          from,
+          to: version,
+          automatic: !principal,
+        },
+      });
+      logger.info(
+        `MCP server ${before.name} (${before.uuid}): ${launch.name} ${from ?? "?"} -> ${version}`,
+      );
+      // The deprecation and vulnerabilities known were those of the old version
+      await this.check(after).catch(() => undefined);
+    }
+    // Once what the others run is recorded
+    const own = leftOut.find(({ uuid }) => uuid === server.uuid);
+    if (own) throw new UpdateError(own.reason);
+  }
+
+  private async replaceVersion(
+    server: DatabaseMcpServer,
+    launch: PackageLaunch,
+    version: string,
+  ): Promise<AppliedTemplate> {
+    const after = await mcpServersRepository.replaceArgs(
       server,
       launch.withVersion(version),
     );
-    if (!updated) {
+    if (!after) throw new UpdateError(CHANGED_MEANWHILE);
+    await applyServerConfiguration(after, { resetErrors: true });
+    return { changed: [{ before: server, after }], leftOut: [] };
+  }
+
+  /** The version is that of the template: all its servers change with it. */
+  private async replaceTemplateVersion(
+    server: DatabaseMcpServer,
+    launch: PackageLaunch,
+    version: string,
+  ): Promise<AppliedTemplate> {
+    const [template, current] = await Promise.all([
+      serverTemplatesRepository.findByUuid(server.template_uuid ?? ""),
+      mcpServersRepository.findByUuid(server.uuid),
+    ]);
+    if (!template || current?.template_uuid !== template.uuid)
+      throw new UpdateError(CHANGED_MEANWHILE);
+    const shared = parseServerLaunch(template);
+    if (
+      !shared.tracked ||
+      shared.name !== launch.name ||
+      placeholdersIn(shared.spec).length > 0
+    ) {
       throw new UpdateError(
-        "The configuration of this server changed in the meantime. Try again.",
+        "The version of this server is one of its own values: change it there.",
       );
     }
-    await applyServerConfiguration(updated, { resetErrors: true });
-
-    await mcpServerUpdatesRepository.save(server.uuid, { held_version: null });
-    await mcpServerUpdatesRepository.addEvent({
-      mcp_server_uuid: server.uuid,
-      kind: "updated",
-      automatic: !principal,
-      actor_name: await this.nameOf(principal),
-      from_version: from,
-      to_version: version,
-      tool_diff: toolDiff,
-    });
-    await activityLog.record({
-      actor: principal ?? SYSTEM,
-      action: "mcp_server.version_updated",
-      target: target(server),
-      details: {
-        package: launch.name,
-        from,
-        to: version,
-        automatic: !principal,
-      },
-    });
-    logger.info(
-      `MCP server ${server.name} (${server.uuid}): ${launch.name} ${from ?? "?"} -> ${version}`,
+    const args = shared.withVersion(version);
+    // Before anything changes for the others
+    const rendering = renderTemplate(
+      { ...template, args },
+      current.template_values,
     );
-    // The deprecation and vulnerabilities known were those of the old version
-    await this.check(updated).catch(() => undefined);
+    if (!rendering.ok) throw new UpdateError(rendering.reason);
+    const updated = await serverTemplatesRepository.replaceArgs(template, args);
+    if (!updated) throw new UpdateError(CHANGED_MEANWHILE);
+    return applyTemplate(
+      updated,
+      await serverTemplatesRepository.findServers([updated.uuid]),
+    );
   }
 
   private async recordFailure(
@@ -548,7 +620,7 @@ class McpUpdateService {
         ? { upTo: last.from_version as string, at: last.created_at }
         : null,
     });
-    if (!version || version === row.held_version) return undefined;
+    if (!version || (await this.isHeld(server, version))) return undefined;
 
     const hold = (reason: string, toolDiff: ToolDiff | null) =>
       this.holdUpdate(server, launch, { current, version, reason, toolDiff });
@@ -599,6 +671,20 @@ class McpUpdateService {
       }
     });
     return { done };
+  }
+
+  /** Whether a version waits for a review, for a server it would change. */
+  private async isHeld(
+    server: DatabaseMcpServer,
+    version: string,
+  ): Promise<boolean> {
+    const concerned = server.template_uuid
+      ? await serverTemplatesRepository.findServers([server.template_uuid])
+      : [server];
+    const rows = await mcpServerUpdatesRepository.findByServerUuids(
+      concerned.map(({ uuid }) => uuid),
+    );
+    return [...rows.values()].some((row) => row.held_version === version);
   }
 
   /**

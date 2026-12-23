@@ -14,6 +14,12 @@ import { oidcSyncService } from "./lib/access/oidc-sync.service";
 import { ssoAccountId, ssoCallbackUrl } from "./lib/access/sso-compat";
 import { activityLog } from "./lib/activity/activity-log.service";
 import { configService } from "./lib/config.service";
+import { isMailConfigured, sendMail } from "./lib/mail/mailer";
+import {
+  languageOf,
+  passwordResetMail,
+  RESET_LINK_MINUTES,
+} from "./lib/mail/password-reset";
 import logger from "./utils/logger";
 
 // Provide default values for development
@@ -109,6 +115,24 @@ const extraTrustedOrigins = process.env.EXTRA_TRUSTED_ORIGINS
 
 const trustedOrigins = [...DEFAULT_TRUSTED_ORIGINS, ...extraTrustedOrigins];
 
+async function sendPasswordReset(
+  user: { id: string; email: string },
+  url: string,
+  token: string,
+): Promise<void> {
+  if ((await usersRepository.findById(user.id))?.disabled) return;
+  const methods = await usersRepository.getAuthMethods([user.id]);
+  await sendMail(
+    passwordResetMail({
+      to: user.email,
+      appUrl: BETTER_AUTH_URL,
+      language: languageOf(new URL(url).searchParams.get("callbackURL")),
+      // A mail must not add a password to an account that only uses SSO
+      token: methods.get(user.id)?.includes("credential") ? token : undefined,
+    }),
+  );
+}
+
 export const auth = betterAuth({
   secret: BETTER_AUTH_SECRET,
   baseURL: BETTER_AUTH_URL,
@@ -131,6 +155,26 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true, // This will be dynamically controlled by middleware
     requireEmailVerification: false, // Set to true if you want email verification
+    resetPasswordTokenExpiresIn: RESET_LINK_MINUTES * 60,
+    revokeSessionsOnPasswordReset: true,
+    // Without a mail server, administrators set passwords
+    sendResetPassword: isMailConfigured()
+      ? async ({ user, url, token }) => {
+          // Not awaited: the time taken would tell whether the account exists
+          void sendPasswordReset(user, url, token).catch((error) =>
+            logger.error(`Password reset mail to user ${user.id}:`, error),
+          );
+        }
+      : undefined,
+    onPasswordReset: async ({ user }) => {
+      logger.info(`User ${user.id} chose a new password from a mail`);
+      await activityLog.record({
+        actor: { kind: "user", userId: user.id },
+        action: "user.password_reset",
+        target: { type: "user", id: user.id, label: user.email },
+        details: { via: "mail" },
+      });
+    },
   },
   account: {
     // Tokens returned by the identity provider are stored encrypted.

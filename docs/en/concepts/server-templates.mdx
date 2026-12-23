@@ -1,0 +1,59 @@
+---
+title: "Server templates"
+description: "One configuration for several MCP servers, each with its own address and credentials"
+---
+
+Three Grafana instances usually mean three MCP servers with the same command, the same version and the same options. A template holds what they share. Each server only keeps its own values, and one update moves all of them.
+
+## Write a template
+
+A template is written like a server, with `{{NAME}}` where each server has its own value:
+
+```bash
+# Command and arguments
+uvx mcp-grafana==0.8.2 --disable-oncall
+
+# Environment variables
+GRAFANA_URL={{GRAFANA_URL}}
+GRAFANA_SERVICE_ACCOUNT_TOKEN={{TOKEN}}
+```
+
+A name can stand anywhere in the arguments, the values of environment variables, the URL, the bearer token and the values of headers, alone or inside a longer text (`https://{{HOST}}/mcp`). The command itself is always the same for everyone.
+
+For each value, say what to enter, whether it is **secret** (hidden while it is typed) and whether it is **optional**: an argument, a variable or a header that only holds an optional value left empty is not sent at all.
+
+Values are encrypted like the rest of the configuration of a server.
+
+## Start from the servers you have
+
+Open **MCP Servers → Server templates → From existing servers** and choose servers that run the same thing. MetaMCP compares them: what they share goes in the template, what differs becomes a value. Before you save, it shows what would change for each server, such as a version older than the others.
+
+The page also points out servers that run the same package, each on its own.
+
+## Change a template
+
+Changes apply to every server that follows the template. If you add a required value, the servers do not have it yet: they **keep their previous configuration** and keep working until you fill it in. The page lists what is missing.
+
+A [version update](/en/concepts/mcp-updates) works the same way. It is tried with one server, then installed for all the servers of the template. They also share the update policy.
+
+A server can leave its template at any time with **Detach**. It keeps its current configuration, as do all of them when the template is deleted.
+
+## Who can do what
+
+| | Personal template | Organisation template |
+| --- | --- | --- |
+| See it | its owner | everyone, without its content |
+| Change or delete it | its owner | administrators |
+| Add a server from it | its owner | anyone who can add MCP servers |
+
+A server can only follow a template of its own owner or of the organisation. When it changes hands, it leaves a personal template and keeps its configuration.
+
+### Organisation templates for people who cannot run commands
+
+Adding STDIO servers requires a [permission](/en/concepts/access-control#permissions-of-editors-and-viewers) that amounts to shell access. An organisation template offers a middle way: administrators choose the command, everyone else only fills in values. For people without the permission, MetaMCP refuses values that contain `${...}`, which would read the environment of the host, and values that would add an option to the command.
+
+<Warning>
+Choose where you put a `{{NAME}}` with care. A value given to a variable such as `NODE_OPTIONS`, or to an argument that takes a script or a path, can still run code.
+</Warning>
+
+People who use an organisation template trust the administrators with the values they enter: whoever changes the template decides what receives them. Its content is also part of the configuration of each server, so do not write a secret in it that the owners of these servers should not read.

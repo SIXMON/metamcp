@@ -10,6 +10,7 @@ export const createAppRouter = (implementations: {
     frontend: router({
       mcpServers: frontendRouters.mcpServers,
       mcpUpdates: frontendRouters.mcpUpdates,
+      serverTemplates: frontendRouters.serverTemplates,
       namespaces: frontendRouters.namespaces,
       endpoints: frontendRouters.endpoints,
       oauth: frontendRouters.oauth,

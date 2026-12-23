@@ -1,6 +1,8 @@
 import express from "express";
 
-import { activityLog } from "./lib/activity/activity-log.service";
+import { activityLogsRepository } from "./db/repositories/activity-logs.repo";
+import { mcpRequestAuditLogsRepository } from "./db/repositories/mcp-request-audit-logs.repo";
+import { startLogRetention } from "./lib/log-retention";
 import { startUpdateScheduler } from "./lib/mcp-updates/scheduler";
 import {
   requestContextMiddleware,
@@ -9,9 +11,11 @@ import {
 import { secretsService } from "./lib/secrets/secrets.service";
 import { initializeIdleServers, initializeOnStartup } from "./lib/startup";
 import { assertSecureConfiguration } from "./lib/startup-checks";
+import { reportProcessIsolation } from "./lib/stdio-transport/process-isolation";
 import { httpRateLimit } from "./middleware/rate-limits.middleware";
 import authRouter from "./routers/auth";
 import mcpProxyRouter from "./routers/mcp-proxy";
+import metricsRouter from "./routers/metrics";
 import oauthRouter from "./routers/oauth";
 import publicEndpointsRouter from "./routers/public-metamcp";
 import trpcRouter from "./routers/trpc";
@@ -46,6 +50,9 @@ app.use((req, res, next) => {
   }
 });
 
+// Mount the metrics for Prometheus (/metrics)
+app.use(metricsRouter);
+
 // Mount OAuth metadata endpoints at root level for .well-known discovery
 app.use(oauthRouter);
 
@@ -64,6 +71,7 @@ app.use("/trpc", trpcRouter);
 async function start(): Promise<void> {
   // Placeholder secrets from the example configuration: refuse production
   assertSecureConfiguration();
+  reportProcessIsolation();
 
   // Encryption keys must be loaded before anything reads or writes secrets.
   // Without them stored credentials are unusable, so refuse to start.
@@ -81,8 +89,20 @@ async function start(): Promise<void> {
   // Startup initialization (must run after DB is reachable/migrations are applied, and before listening)
   await initializeOnStartup();
 
-  // Activity log retention (ACTIVITY_LOG_RETENTION_DAYS, default 365 days)
-  activityLog.startRetention();
+  startLogRetention([
+    {
+      label: "Activity log",
+      variable: "ACTIVITY_LOG_RETENTION_DAYS",
+      deleteOlderThan: (cutoff) =>
+        activityLogsRepository.deleteOlderThan(cutoff),
+    },
+    {
+      label: "Audit logs",
+      variable: "AUDIT_LOG_RETENTION_DAYS",
+      deleteOlderThan: (cutoff) =>
+        mcpRequestAuditLogsRepository.deleteOlderThan(cutoff),
+    },
+  ]);
 
   // Versions of MCP servers: checks and automatic updates
   startUpdateScheduler();

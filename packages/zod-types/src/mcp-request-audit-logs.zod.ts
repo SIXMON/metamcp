@@ -58,6 +58,82 @@ export const ListMcpRequestAuditLogsResponseSchema = z.object({
   }),
 });
 
+/** What each period counts, up to now: the current hour or day included. */
+export const USAGE_PERIODS = {
+  "24h": { bucket: "hour", buckets: 24 },
+  "7d": { bucket: "day", buckets: 7 },
+  "30d": { bucket: "day", buckets: 30 },
+  "90d": { bucket: "day", buckets: 90 },
+} as const;
+
+export const UsagePeriodSchema = z.enum(["24h", "7d", "30d", "90d"]);
+
+export const GetToolUsageRequestSchema = z.object({
+  period: UsagePeriodSchema,
+  namespaceUuid: z.string().uuid().optional(),
+  /** IANA name: where the days of the user start. */
+  timeZone: z.string().max(64).optional(),
+});
+
+const UsageCountsSchema = z.object({
+  calls: z.number().int().min(0),
+  errors: z.number().int().min(0),
+  /** Null without any call. */
+  medianMs: z.number().nullable(),
+  p95Ms: z.number().nullable(),
+});
+
+export const ToolUsageSchema = UsageCountsSchema.extend({
+  serverUuid: z.string().uuid().nullable(),
+  serverName: z.string().nullable(),
+  toolName: z.string(),
+  lastCalledAt: z.date(),
+});
+
+export const UnusedToolsSchema = z.object({
+  namespaceUuid: z.string().uuid(),
+  namespaceName: z.string(),
+  /** Tools the namespace offers to MCP clients. */
+  toolCount: z.number().int().min(0),
+  tools: z.array(
+    z.object({
+      serverUuid: z.string().uuid(),
+      serverName: z.string(),
+      toolName: z.string(),
+      /** Estimated size of the definition sent to the clients. */
+      tokens: z.number().int().min(0),
+    }),
+  ),
+});
+
+export const GetToolUsageResponseSchema = z.object({
+  /** Whether the calls of everybody are counted, or only the user's. */
+  everyone: z.boolean(),
+  /** The oldest call still recorded. */
+  recordedSince: z.date().nullable(),
+  summary: UsageCountsSchema,
+  /** The same length of time just before; null when not fully recorded. */
+  previous: UsageCountsSchema.nullable(),
+  series: z.array(
+    z.object({
+      start: z.date(),
+      calls: z.number().int().min(0),
+      errors: z.number().int().min(0),
+    }),
+  ),
+  /** The most called first. */
+  tools: z.array(ToolUsageSchema),
+  unused: z.array(UnusedToolsSchema),
+  /** Namespaces to filter on. */
+  namespaces: z.array(z.object({ uuid: z.string().uuid(), name: z.string() })),
+});
+
+export type UsagePeriod = z.infer<typeof UsagePeriodSchema>;
+export type GetToolUsageRequest = z.infer<typeof GetToolUsageRequestSchema>;
+export type GetToolUsageResponse = z.infer<typeof GetToolUsageResponseSchema>;
+export type ToolUsage = z.infer<typeof ToolUsageSchema>;
+export type UnusedTools = z.infer<typeof UnusedToolsSchema>;
+
 export type McpRequestAuditLogStatus = z.infer<
   typeof McpRequestAuditLogStatusSchema
 >;

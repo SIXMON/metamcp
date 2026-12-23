@@ -103,6 +103,7 @@ export function redactServerSecrets<
     url: string | null;
     bearerToken: string | null;
     headers: Record<string, string>;
+    template_values?: Record<string, string>;
   },
 >(server: T): T & { secretsRedacted: true } {
   return {
@@ -112,6 +113,7 @@ export function redactServerSecrets<
     url: redactUrl(server.url),
     bearerToken: null,
     headers: redactRecord(server.headers),
+    template_values: redactRecord(server.template_values),
     secretsRedacted: true,
   };
 }

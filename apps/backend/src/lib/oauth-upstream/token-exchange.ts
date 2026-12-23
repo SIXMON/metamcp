@@ -11,6 +11,8 @@
 // is known ahead of time (either from pre-registered client_information or
 // from discovery against the protected resource).
 
+import { discoverAuthorizationServerMetadata as discoverIssuer } from "@modelcontextprotocol/sdk/client/auth.js";
+
 import logger from "../../utils/logger";
 import { guardedFetch } from "../net/egress-guard";
 
@@ -229,6 +231,69 @@ export interface OAuthAuthorizationServerMetadata {
   scopes_supported?: string[];
   token_endpoint_auth_methods_supported?: string[];
   grant_types_supported?: string[];
+  authorization_response_iss_parameter_supported?: boolean;
+}
+
+/**
+ * The authorization server the client information was obtained for: the SDK
+ * records it when the web app starts the flow. Undefined for credentials
+ * entered by hand and for sessions of earlier versions.
+ */
+export function recordedIssuer(
+  clientInformation: Record<string, unknown> | null | undefined,
+): string | undefined {
+  const issuer = clientInformation?.issuer;
+  return typeof issuer === "string" && /^https?:\/\//i.test(issuer)
+    ? issuer
+    : undefined;
+}
+
+/**
+ * Metadata of the authorization server of a session. It is often another
+ * host than the MCP server's; without a recorded issuer, only the MCP
+ * server's own address can be tried.
+ */
+export async function discoverSessionMetadata(
+  clientInformation: Record<string, unknown> | null | undefined,
+  serverUrl: string,
+): Promise<OAuthAuthorizationServerMetadata | null> {
+  const issuer = recordedIssuer(clientInformation);
+  if (issuer) {
+    try {
+      const metadata = await discoverIssuer(issuer, { fetchFn: guardedFetch });
+      if (metadata) return metadata as OAuthAuthorizationServerMetadata;
+    } catch (error) {
+      logger.warn(`OAuth discovery failed at ${issuer}:`, error);
+    }
+  }
+  return discoverAuthorizationServerMetadata(serverUrl);
+}
+
+/**
+ * RFC 9207: the answer must come from the server the user was sent to. Else
+ * another one is trying to have us send it the code of the first (mix-up).
+ * Returns what is wrong, or undefined.
+ *
+ * The address used for the discovery is compared, not the issuer that the
+ * metadata found there declares: a hostile server would declare the other.
+ */
+export function issuerMismatch(args: {
+  iss: string | undefined;
+  clientInformation: Record<string, unknown> | null | undefined;
+  metadata: OAuthAuthorizationServerMetadata | null;
+}): string | undefined {
+  const expected = recordedIssuer(args.clientInformation);
+  if (!expected) return undefined;
+  if (args.iss === undefined) {
+    return args.metadata?.authorization_response_iss_parameter_supported
+      ? `The answer does not say which authorization server it comes from, although ${expected} announces that its answers do.`
+      : undefined;
+  }
+  // URL objects write "https://host" with a slash that issuers do not have
+  const bare = (url: string) => url.replace(/\/$/, "");
+  return bare(args.iss) === bare(expected)
+    ? undefined
+    : `The answer comes from another authorization server than ${expected}.`;
 }
 
 // Server-side discovery against `/.well-known/oauth-authorization-server`.

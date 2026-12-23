@@ -34,18 +34,19 @@ export async function forEachLimited<T>(
 }
 
 async function processServer(
-  server: DatabaseMcpServer,
+  { uuid, name }: DatabaseMcpServer,
   before: Date,
 ): Promise<void> {
   try {
-    if (!(await mcpServerUpdatesRepository.claimCheck(server.uuid, before))) {
-      return;
-    }
+    if (!(await mcpServerUpdatesRepository.claimCheck(uuid, before))) return;
+    // The update of another server of its template may have changed it
+    const server = await mcpServersRepository.findByUuid(uuid);
+    if (!server) return;
     const checked = await mcpUpdates.check(server);
     if (checked) await mcpUpdates.updateAutomatically(server, checked);
   } catch (error) {
     logger.warn(
-      `Version check of MCP server ${server.name} (${server.uuid}) failed: ${error instanceof Error ? error.message : String(error)}`,
+      `Version check of MCP server ${name} (${uuid}) failed: ${error instanceof Error ? error.message : String(error)}`,
     );
   }
 }
@@ -68,7 +69,15 @@ export async function runDueChecks(): Promise<void> {
       !(row?.attempted_at && row.attempted_at >= before)
     );
   });
-  await forEachLimited(due, (server) => processServer(server, before));
+  // The servers of a template one after the other: they are updated together
+  const groups = new Map<string, DatabaseMcpServer[]>();
+  for (const server of due) {
+    const key = server.template_uuid ?? server.uuid;
+    groups.set(key, [...(groups.get(key) ?? []), server]);
+  }
+  await forEachLimited([...groups.values()], async (servers) => {
+    for (const server of servers) await processServer(server, before);
+  });
 }
 
 let timer: NodeJS.Timeout | undefined;

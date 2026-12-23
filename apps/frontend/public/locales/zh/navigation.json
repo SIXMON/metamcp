@@ -11,5 +11,6 @@
   "application": "应用程序",
   "logout": "退出登录",
   "profile": "个人资料",
-  "updates": "更新"
+  "updates": "更新",
+  "usage": "使用统计"
 }

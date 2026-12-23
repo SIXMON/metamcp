@@ -1,6 +1,14 @@
-#!/bin/sh
+#!/bin/bash
 
 set -e
+
+# STDIO MCP servers run as the same user as MetaMCP: hide the processes that
+# hold its secrets, this one included (see docker/hide-process.c).
+HIDE_PROCESS=/usr/local/lib/metamcp/hide-process.so
+if [ -f "$HIDE_PROCESS" ] && [[ " ${LD_PRELOAD:-} " != *" $HIDE_PROCESS "* ]]; then
+    export LD_PRELOAD="$HIDE_PROCESS${LD_PRELOAD:+ $LD_PRELOAD}"
+    exec "$0" "$@"
+fi
 
 echo "Starting MetaMCP services..."
 
@@ -76,7 +84,16 @@ cd /app/apps/frontend
 # forwarded-for.cjs adds the client address to X-Forwarded-For (see the file).
 # Next.js is started by node itself: through `pnpm start` a pnpm process
 # (~100 MB) would stay alive for nothing.
-NODE_OPTIONS="--require /app/apps/frontend/forwarded-for.cjs $FRONTEND_NODE_OPTIONS ${NODE_OPTIONS:-}" PORT=12008 node node_modules/next/dist/bin/next start &
+(
+    # The web server needs none of the secrets
+    for name in $(compgen -e); do
+        case "$name" in
+            DATABASE_URL | SMTP_URL | BOOTSTRAP_* | *PASSWORD* | *SECRET* | *TOKEN* | *_KEY*) unset "$name" ;;
+        esac
+    done
+    export NODE_OPTIONS="--require /app/apps/frontend/forwarded-for.cjs $FRONTEND_NODE_OPTIONS ${NODE_OPTIONS:-}"
+    PORT=12008 exec node node_modules/next/dist/bin/next start
+) &
 FRONTEND_PID=$!
 
 # Wait a moment for frontend to start
@@ -110,10 +127,7 @@ echo "Frontend running on port 12008"
 # Stop the container as soon as one of the servers exits (a crash, or a heap
 # cap reached), so that the restart policy brings MetaMCP back instead of
 # leaving the other one running alone
-while kill -0 $BACKEND_PID 2>/dev/null && kill -0 $FRONTEND_PID 2>/dev/null; do
-    sleep 5 &
-    wait $!
-done
+wait -n $BACKEND_PID $FRONTEND_PID || true
 echo "❌ A MetaMCP server exited, stopping the container"
 cleanup
 exit 1 

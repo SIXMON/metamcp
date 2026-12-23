@@ -32,6 +32,8 @@ export type Translations = {
   admin: Record<string, TranslationValue>;
   access: Record<string, TranslationValue>;
   updates: Record<string, TranslationValue>;
+  usage: Record<string, TranslationValue>;
+  templates: Record<string, TranslationValue>;
 };
 
 // Utility functions for working with localized paths
@@ -86,6 +88,8 @@ export async function loadTranslations(
       admin: (await import("../public/locales/en/admin.json")).default,
       access: (await import("../public/locales/en/access.json")).default,
       updates: (await import("../public/locales/en/updates.json")).default,
+      usage: (await import("../public/locales/en/usage.json")).default,
+      templates: (await import("../public/locales/en/templates.json")).default,
     };
   } else if (locale === "zh") {
     // Load Chinese translations with fallback to English
@@ -104,6 +108,8 @@ export async function loadTranslations(
       auditLogsZh,
       validationZh,
       updatesZh,
+      usageZh,
+      templatesZh,
     ] = await Promise.all([
       import("../public/locales/zh/common.json").catch(() => ({ default: {} })),
       import("../public/locales/zh/auth.json").catch(() => ({ default: {} })),
@@ -139,6 +145,12 @@ export async function loadTranslations(
       import("../public/locales/zh/updates.json").catch(() => ({
         default: {},
       })),
+      import("../public/locales/zh/usage.json").catch(() => ({
+        default: {},
+      })),
+      import("../public/locales/zh/templates.json").catch(() => ({
+        default: {},
+      })),
     ]);
 
     // Get English fallback
@@ -167,6 +179,8 @@ export async function loadTranslations(
       admin: { ...englishDict.admin },
       access: { ...englishDict.access },
       updates: withFallback(englishDict.updates, updatesZh.default),
+      usage: withFallback(englishDict.usage, usageZh.default),
+      templates: withFallback(englishDict.templates, templatesZh.default),
     };
   } else if (locale === "ko") {
     // Load Korean translations with fallback to English
@@ -185,6 +199,8 @@ export async function loadTranslations(
       auditLogsKo,
       validationKo,
       updatesKo,
+      usageKo,
+      templatesKo,
     ] = await Promise.all([
       import("../public/locales/ko/common.json").catch(() => ({ default: {} })),
       import("../public/locales/ko/auth.json").catch(() => ({ default: {} })),
@@ -220,6 +236,12 @@ export async function loadTranslations(
       import("../public/locales/ko/updates.json").catch(() => ({
         default: {},
       })),
+      import("../public/locales/ko/usage.json").catch(() => ({
+        default: {},
+      })),
+      import("../public/locales/ko/templates.json").catch(() => ({
+        default: {},
+      })),
     ]);
 
     // Get English fallback
@@ -248,6 +270,8 @@ export async function loadTranslations(
       admin: { ...englishDict.admin },
       access: { ...englishDict.access },
       updates: withFallback(englishDict.updates, updatesKo.default),
+      usage: withFallback(englishDict.usage, usageKo.default),
+      templates: withFallback(englishDict.templates, templatesKo.default),
     };
   } else if (locale === "pt") {
     // Load Portuguese translations with fallback to English
@@ -265,6 +289,8 @@ export async function loadTranslations(
       logsPt,
       validationPt,
       updatesPt,
+      usagePt,
+      templatesPt,
     ] = await Promise.all([
       import("../public/locales/pt/common.json").catch(() => ({ default: {} })),
       import("../public/locales/pt/auth.json").catch(() => ({ default: {} })),
@@ -297,6 +323,12 @@ export async function loadTranslations(
       import("../public/locales/pt/updates.json").catch(() => ({
         default: {},
       })),
+      import("../public/locales/pt/usage.json").catch(() => ({
+        default: {},
+      })),
+      import("../public/locales/pt/templates.json").catch(() => ({
+        default: {},
+      })),
     ]);
 
     // Get English fallback
@@ -322,6 +354,8 @@ export async function loadTranslations(
       admin: { ...englishDict.admin },
       access: { ...englishDict.access },
       updates: withFallback(englishDict.updates, updatesPt.default),
+      usage: withFallback(englishDict.usage, usagePt.default),
+      templates: withFallback(englishDict.templates, templatesPt.default),
     };
   } else if (locale === "es") {
     // Load Spanish translations with fallback to English
@@ -339,6 +373,8 @@ export async function loadTranslations(
       logsEs,
       validationEs,
       updatesEs,
+      usageEs,
+      templatesEs,
     ] = await Promise.all([
       import("../public/locales/es/common.json").catch(() => ({ default: {} })),
       import("../public/locales/es/auth.json").catch(() => ({ default: {} })),
@@ -371,6 +407,12 @@ export async function loadTranslations(
       import("../public/locales/es/updates.json").catch(() => ({
         default: {},
       })),
+      import("../public/locales/es/usage.json").catch(() => ({
+        default: {},
+      })),
+      import("../public/locales/es/templates.json").catch(() => ({
+        default: {},
+      })),
     ]);
 
     // Get English fallback
@@ -396,6 +438,8 @@ export async function loadTranslations(
       admin: { ...englishDict.admin },
       access: { ...englishDict.access },
       updates: withFallback(englishDict.updates, updatesEs.default),
+      usage: withFallback(englishDict.usage, usageEs.default),
+      templates: withFallback(englishDict.templates, templatesEs.default),
     };
   } else if (locale === "fr") {
     // French: every namespace, deep-merged over English so that a key added
@@ -421,6 +465,8 @@ export async function loadTranslations(
       admin,
       access,
       updates,
+      usage,
+      templates,
     ] = await Promise.all([
       load(import("../public/locales/fr/common.json")),
       load(import("../public/locales/fr/auth.json")),
@@ -438,6 +484,8 @@ export async function loadTranslations(
       load(import("../public/locales/fr/admin.json")),
       load(import("../public/locales/fr/access.json")),
       load(import("../public/locales/fr/updates.json")),
+      load(import("../public/locales/fr/usage.json")),
+      load(import("../public/locales/fr/templates.json")),
     ]);
     const en = await loadTranslations("en");
 
@@ -458,6 +506,8 @@ export async function loadTranslations(
       admin: withFallback(en.admin, admin),
       access: withFallback(en.access, access),
       updates: withFallback(en.updates, updates),
+      usage: withFallback(en.usage, usage),
+      templates: withFallback(en.templates, templates),
     };
   } else {
     // Fallback to English for unsupported locales

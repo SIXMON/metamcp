@@ -42,6 +42,21 @@ Each endpoint provides multiple URL formats:
 - **OpenAPI**: `/metamcp/{name}/api`
 - **OpenAPI Schema**: `/metamcp/{name}/api/openapi.json`
 
+### Protocol versions
+
+The Streamable HTTP address serves two generations of the MCP protocol. The client chooses, and there is nothing to configure:
+
+| Protocol | How it works |
+| --- | --- |
+| **2025-11-25** and earlier | The client opens a session, which MetaMCP keeps until it is closed or [unused for a while](/en/deployment/security#mcp-sessions) |
+| **2026-07-28** | No session: every request stands on its own. Clients may keep the lists of tools, prompts and resources for a minute, and are told when they change if they subscribe |
+
+Authentication, rate limits, overrides, access rules and audit logs are the same for both. The SSE address only serves the earlier protocol, as the new one has no such transport.
+
+With the new protocol, MetaMCP cannot tell the conversations of one client apart. It keeps the connections to the MCP servers per caller (API key or user) instead of per conversation. A server that remembers things between calls, such as a browser or a shell, is therefore shared by the conversations that use the same API key: give them separate keys to keep them apart.
+
+Not passed on to clients of the new protocol: questions a server asks in the middle of a call (sampling, elicitation), as with the earlier one.
+
 ## Next Steps
 
 <CardGroup cols={2}>

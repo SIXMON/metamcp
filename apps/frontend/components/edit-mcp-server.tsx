@@ -14,6 +14,7 @@ import { toast } from "sonner";
 
 import { OwnerTransferSelect } from "@/components/access/ownership-select";
 import { AdvancedOAuthSection } from "@/components/advanced-oauth-section";
+import { ServerValuesFields } from "@/components/templates/server-values-fields";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -34,8 +35,10 @@ import { useAccess } from "@/hooks/useAccess";
 import { useTranslations } from "@/hooks/useTranslations";
 import {
   formatArgs,
+  formatForwardHeaders,
   formatKeyValueLines,
   parseArgs,
+  parseForwardHeaders,
   parseKeyValueLines,
 } from "@/lib/server-config-text";
 import { trpc } from "@/lib/trpc";
@@ -55,6 +58,9 @@ export function EditMcpServer({
   onSuccess,
 }: EditMcpServerProps) {
   const [isUpdating, setIsUpdating] = useState(false);
+  // A server that follows a template only has its values to change
+  const template = server?.template;
+  const [values, setValues] = useState<Record<string, string>>({});
   const { t } = useTranslations();
   const { me, isAdmin, can } = useAccess();
   const canEditStdio = can("mcp_servers.create_stdio");
@@ -72,6 +78,7 @@ export function EditMcpServer({
         // Invalidate both the list and individual server queries
         utils.frontend.mcpServers.list.invalidate();
         utils.frontend.mcpUpdates.invalidate();
+        utils.frontend.serverTemplates.invalidate();
         if (server) {
           utils.frontend.mcpServers.get.invalidate({ uuid: server.uuid });
           // The form shows the OAuth client again when it opens next
@@ -233,6 +240,7 @@ export function EditMcpServer({
   // information from the matching oauth_sessions row, if any).
   useEffect(() => {
     if (server && isOpen) {
+      setValues(server.template_values ?? {});
       const existingClient =
         existingOauthQuery.data && existingOauthQuery.data.success
           ? (existingOauthQuery.data.data.client_information as
@@ -256,9 +264,7 @@ export function EditMcpServer({
         url: server.url || "",
         bearerToken: server.bearerToken || "",
         headers: formatKeyValueLines(server.headers),
-        forward_headers: Object.entries(server.forward_headers || {})
-          .map(([k, v]) => (k === v ? k : `${k}=${v}`))
-          .join("\n"),
+        forward_headers: formatForwardHeaders(server.forward_headers || {}),
         env: formatKeyValueLines(server.env),
         user_id: server.user_id,
         oauth_client_id: existingClient?.client_id ?? "",
@@ -294,30 +300,6 @@ export function EditMcpServer({
       const headersObject = dirty.headers
         ? parseKeyValueLines(data.headers ?? "")
         : server.headers;
-
-      // Parse forward_headers string into record
-      // Each line is either "HeaderName" (1:1) or "ClientHeader=ServerHeader" (rename)
-      const forwardHeadersRecord: Record<string, string> = {};
-      if (data.forward_headers) {
-        const lines = data.forward_headers
-          .trim()
-          .split("\n")
-          .map((h: string) => h.trim())
-          .filter((h: string) => h.length > 0);
-        for (const line of lines) {
-          const eqIdx = line.indexOf("=");
-          if (eqIdx === -1) {
-            // Bare name: 1:1 mapping
-            forwardHeadersRecord[line] = line;
-          } else {
-            const clientName = line.slice(0, eqIdx).trim();
-            const serverName = line.slice(eqIdx + 1).trim();
-            if (clientName && serverName) {
-              forwardHeadersRecord[clientName] = serverName;
-            }
-          }
-        }
-      }
 
       // Only attach the pre-registered OAuth payload when the user actually
       // touched the Advanced OAuth section. Otherwise an unrelated edit
@@ -362,10 +344,11 @@ export function EditMcpServer({
         bearerToken: data.bearerToken,
         headers: headersObject,
         forward_headers: dirty.forward_headers
-          ? forwardHeadersRecord
+          ? parseForwardHeaders(data.forward_headers ?? "")
           : (server.forward_headers ?? {}),
         user_id: data.user_id,
         oauth_client_info: oauthClientInfo,
+        ...(template && { template_values: values }),
       };
 
       // Use tRPC mutation instead of direct fetch
@@ -385,18 +368,20 @@ export function EditMcpServer({
     editForm.reset();
   };
 
+  const isRemote = editForm.watch("type") !== McpServerTypeEnum.enum.STDIO;
+
   return (
     <Dialog open={isOpen} onOpenChange={handleClose}>
       <DialogContent className="sm:max-w-[500px] max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{t("mcp-servers:editServer")}</DialogTitle>
           <DialogDescription>
-            {t("mcp-servers:addServerDescription")}
+            {t("mcp-servers:editServerDescription")}
           </DialogDescription>
         </DialogHeader>
         <form
           onSubmit={editForm.handleSubmit(handleEditServer)}
-          className="space-y-4"
+          className="min-w-0 space-y-4"
         >
           <div className="flex flex-col gap-2">
             <label htmlFor="edit-name" className="text-sm font-medium">
@@ -439,116 +424,132 @@ export function EditMcpServer({
             </div>
           )}
 
-          <div className="flex flex-col gap-2">
-            <label className="text-sm font-medium">
-              {t("mcp-servers:type")}
-            </label>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  variant="outline"
-                  className="w-full justify-between"
-                  type="button"
-                  disabled={stdioLocked}
-                >
-                  {editForm.watch("type") === McpServerTypeEnum.enum.STDIO
-                    ? t("mcp-servers:stdio")
-                    : editForm.watch("type") === McpServerTypeEnum.enum.SSE
-                      ? t("mcp-servers:sse")
-                      : editForm.watch("type") ===
-                          McpServerTypeEnum.enum.STREAMABLE_HTTP
-                        ? "Streamable HTTP"
-                        : t("mcp-servers:selectType")}
-                  <ChevronDown className="h-4 w-4" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent className="w-[var(--radix-dropdown-menu-trigger-width)] min-w-[var(--radix-dropdown-menu-trigger-width)]">
-                <DropdownMenuItem
-                  disabled={!canEditStdio}
-                  onClick={() =>
-                    editForm.setValue("type", McpServerTypeEnum.enum.STDIO)
-                  }
-                >
-                  {t("mcp-servers:stdio")}
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={() =>
-                    editForm.setValue("type", McpServerTypeEnum.enum.SSE)
-                  }
-                >
-                  {t("mcp-servers:sse")}
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={() =>
-                    editForm.setValue(
-                      "type",
-                      McpServerTypeEnum.enum.STREAMABLE_HTTP,
-                    )
-                  }
-                >
-                  Streamable HTTP
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-
-          {editForm.watch("type") === McpServerTypeEnum.enum.STDIO && (
-            <fieldset disabled={stdioLocked} className="space-y-4">
-              {stdioLocked && (
-                <p className="rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
-                  {t("access:stdioLocked")}
-                </p>
-              )}
-              <div className="flex flex-col gap-2">
-                <label htmlFor="edit-command" className="text-sm font-medium">
-                  {t("mcp-servers:command")}
-                </label>
-                <Input
-                  id="edit-command"
-                  {...editForm.register("command")}
-                  placeholder={t("mcp-servers:commandPlaceholder")}
-                />
-                {editForm.formState.errors.command && (
-                  <p className="text-sm text-red-500">
-                    {editForm.formState.errors.command.message}
-                  </p>
-                )}
-              </div>
-
-              <div className="flex flex-col gap-2">
-                <label htmlFor="edit-args" className="text-sm font-medium">
-                  {t("mcp-servers:args")}
-                </label>
-                <Input
-                  id="edit-args"
-                  {...editForm.register("args")}
-                  placeholder={t("mcp-servers:argsPlaceholder")}
-                />
-                <p className="text-xs text-muted-foreground">
-                  Separate arguments with spaces
-                </p>
-              </div>
-
-              <div className="flex flex-col gap-2">
-                <label htmlFor="edit-env" className="text-sm font-medium">
-                  {t("mcp-servers:env")}
-                </label>
-                <Textarea
-                  id="edit-env"
-                  {...editForm.register("env")}
-                  placeholder={t("mcp-servers:envPlaceholder")}
-                  className="h-24 whitespace-pre-wrap break-all overflow-x-hidden"
-                />
-                <p className="text-xs text-muted-foreground">
-                  One environment variable per line in KEY=VALUE format
-                </p>
-              </div>
-            </fieldset>
+          {template && (
+            <>
+              <p className="text-sm text-muted-foreground">
+                {t("templates:server.editHelp", { name: template.name })}
+              </p>
+              <ServerValuesFields
+                idPrefix="edit-value"
+                variables={template.variables}
+                values={values}
+                missing={template.missing}
+                onChange={setValues}
+              />
+            </>
           )}
 
-          {(editForm.watch("type") === McpServerTypeEnum.enum.SSE ||
-            editForm.watch("type") ===
-              McpServerTypeEnum.enum.STREAMABLE_HTTP) && (
+          {!template && (
+            <div className="flex flex-col gap-2">
+              <label className="text-sm font-medium">
+                {t("mcp-servers:type")}
+              </label>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="outline"
+                    className="w-full justify-between"
+                    type="button"
+                    disabled={stdioLocked}
+                  >
+                    {editForm.watch("type") === McpServerTypeEnum.enum.STDIO
+                      ? t("mcp-servers:stdio")
+                      : editForm.watch("type") === McpServerTypeEnum.enum.SSE
+                        ? t("mcp-servers:sse")
+                        : editForm.watch("type") ===
+                            McpServerTypeEnum.enum.STREAMABLE_HTTP
+                          ? "Streamable HTTP"
+                          : t("mcp-servers:selectType")}
+                    <ChevronDown className="h-4 w-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent className="w-[var(--radix-dropdown-menu-trigger-width)] min-w-[var(--radix-dropdown-menu-trigger-width)]">
+                  <DropdownMenuItem
+                    disabled={!canEditStdio}
+                    onClick={() =>
+                      editForm.setValue("type", McpServerTypeEnum.enum.STDIO)
+                    }
+                  >
+                    {t("mcp-servers:stdio")}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() =>
+                      editForm.setValue("type", McpServerTypeEnum.enum.SSE)
+                    }
+                  >
+                    {t("mcp-servers:sse")}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() =>
+                      editForm.setValue(
+                        "type",
+                        McpServerTypeEnum.enum.STREAMABLE_HTTP,
+                      )
+                    }
+                  >
+                    Streamable HTTP
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          )}
+
+          {!template &&
+            editForm.watch("type") === McpServerTypeEnum.enum.STDIO && (
+              <fieldset disabled={stdioLocked} className="min-w-0 space-y-4">
+                {stdioLocked && (
+                  <p className="rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
+                    {t("access:stdioLocked")}
+                  </p>
+                )}
+                <div className="flex flex-col gap-2">
+                  <label htmlFor="edit-command" className="text-sm font-medium">
+                    {t("mcp-servers:command")}
+                  </label>
+                  <Input
+                    id="edit-command"
+                    {...editForm.register("command")}
+                    placeholder={t("mcp-servers:commandPlaceholder")}
+                  />
+                  {editForm.formState.errors.command && (
+                    <p className="text-sm text-red-500">
+                      {editForm.formState.errors.command.message}
+                    </p>
+                  )}
+                </div>
+
+                <div className="flex flex-col gap-2">
+                  <label htmlFor="edit-args" className="text-sm font-medium">
+                    {t("mcp-servers:args")}
+                  </label>
+                  <Input
+                    id="edit-args"
+                    {...editForm.register("args")}
+                    placeholder={t("mcp-servers:argsPlaceholder")}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Separate arguments with spaces
+                  </p>
+                </div>
+
+                <div className="flex flex-col gap-2">
+                  <label htmlFor="edit-env" className="text-sm font-medium">
+                    {t("mcp-servers:env")}
+                  </label>
+                  <Textarea
+                    id="edit-env"
+                    {...editForm.register("env")}
+                    placeholder={t("mcp-servers:envPlaceholder")}
+                    className="h-24 whitespace-pre-wrap break-all overflow-x-hidden"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    One environment variable per line in KEY=VALUE format
+                  </p>
+                </div>
+              </fieldset>
+            )}
+
+          {!template && isRemote && (
             <>
               <div className="flex flex-col gap-2">
                 <label htmlFor="edit-url" className="text-sm font-medium">
@@ -622,24 +623,26 @@ export function EditMcpServer({
                   </p>
                 )}
               </div>
-
-              <AdvancedOAuthSection
-                form={
-                  editForm as unknown as Parameters<
-                    typeof AdvancedOAuthSection
-                  >[0]["form"]
-                }
-                idPrefix="edit"
-                defaultOpen={Boolean(
-                  existingOauthQuery.data?.success &&
-                  (
-                    existingOauthQuery.data.data.client_information as {
-                      client_id?: string;
-                    } | null
-                  )?.client_id,
-                )}
-              />
             </>
+          )}
+
+          {isRemote && (
+            <AdvancedOAuthSection
+              form={
+                editForm as unknown as Parameters<
+                  typeof AdvancedOAuthSection
+                >[0]["form"]
+              }
+              idPrefix="edit"
+              defaultOpen={Boolean(
+                existingOauthQuery.data?.success &&
+                (
+                  existingOauthQuery.data.data.client_information as {
+                    client_id?: string;
+                  } | null
+                )?.client_id,
+              )}
+            />
           )}
 
           <div className="flex justify-end space-x-2">

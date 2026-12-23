@@ -53,6 +53,18 @@ export class OAuthRepository {
       });
   }
 
+  /** Stores a client described by its own document, as it is today. */
+  async saveDocumentClient(client: OAuthClient): Promise<void> {
+    const { client_id, created_at: _createdAt, ...described } = client;
+    await db
+      .insert(oauthClientsTable)
+      .values({ client_id, ...described })
+      .onConflictDoUpdate({
+        target: oauthClientsTable.client_id,
+        set: { ...described, updated_at: new Date() },
+      });
+  }
+
   // ===== Authorization Codes =====
 
   async getAuthCode(code: string): Promise<OAuthAuthorizationCode | null> {

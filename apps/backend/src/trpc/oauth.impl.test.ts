@@ -190,6 +190,95 @@ describe("oauthImplementations.exchangeToken", () => {
     fetchSpy.mockRestore();
   });
 
+  describe("with an authorization server on another host", () => {
+    const ISSUER = "https://auth.example.com/";
+
+    const exchange = async (
+      iss: string | undefined,
+      metadata: Record<string, unknown> = {},
+    ) => {
+      const { oauthImplementations, findByMcpServerUuid, findServerByUuid } =
+        await loadModule();
+      findServerByUuid.mockResolvedValue(
+        ownedServer(SERVER_UUID, "https://mcp.example.com/mcp"),
+      );
+      findByMcpServerUuid.mockResolvedValue({
+        mcp_server_uuid: SERVER_UUID,
+        code_verifier: "PKCE_VERIFIER",
+        expected_state: "state-1",
+        // As the SDK stores it when the flow starts
+        client_information: { client_id: "c", issuer: ISSUER },
+        tokens: null,
+      });
+      const tokenRequests: string[] = [];
+      const fetchSpy = vi
+        .spyOn(globalThis, "fetch")
+        .mockImplementation(async (input, init) => {
+          const url = String(input);
+          if (init?.method === "POST") {
+            tokenRequests.push(url);
+            return jsonResponse(200, {
+              access_token: "AT",
+              token_type: "Bearer",
+            });
+          }
+          return url ===
+            "https://auth.example.com/.well-known/oauth-authorization-server"
+            ? jsonResponse(200, {
+                issuer: "https://auth.example.com",
+                authorization_endpoint: "https://auth.example.com/authorize",
+                token_endpoint: "https://auth.example.com/oauth/token",
+                response_types_supported: ["code"],
+                ...metadata,
+              })
+            : new Response("not found", { status: 404 });
+        });
+      const result = await oauthImplementations.exchangeToken(
+        {
+          mcp_server_uuid: SERVER_UUID,
+          code: "CODE",
+          state: "state-1",
+          iss,
+        },
+        principalFor(USER_ID),
+      );
+      fetchSpy.mockRestore();
+      return { result, tokenRequests };
+    };
+
+    it("asks that server for the tokens", async () => {
+      const { result, tokenRequests } = await exchange(
+        "https://auth.example.com",
+      );
+      expect(result.success).toBe(true);
+      expect(tokenRequests).toEqual(["https://auth.example.com/oauth/token"]);
+    });
+
+    it("accepts servers that do not say who they are", async () => {
+      expect((await exchange(undefined)).result.success).toBe(true);
+    });
+
+    it("sends the code nowhere when another server answered", async () => {
+      for (const attempt of [
+        await exchange("https://evil.example.com"),
+        // Whatever the metadata declare
+        await exchange("https://evil.example.com", {
+          issuer: "https://evil.example.com",
+        }),
+        // It said it would tell
+        await exchange(undefined, {
+          authorization_response_iss_parameter_supported: true,
+        }),
+      ]) {
+        expect(attempt.result).toMatchObject({
+          success: false,
+          error: "invalid_issuer",
+        });
+        expect(attempt.tokenRequests).toEqual([]);
+      }
+    });
+  });
+
   it("returns the upstream OAuth error envelope on 400 instead of throwing", async () => {
     const {
       oauthImplementations,

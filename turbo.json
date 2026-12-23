@@ -70,6 +70,13 @@
     "VAULT_TOKEN_FILE",
     "ACTIVITY_LOG_RETENTION_DAYS",
     "ACTIVITY_LOG_STDOUT",
+    "AUDIT_LOG_RETENTION_DAYS",
+    "METAMCP_VERSION",
+    "METRICS_TOKEN",
+    "SMTP_FROM",
+    "SMTP_URL",
+    "MCP_PROCESS_ISOLATION",
+    "OAUTH_CLIENT_ID_DOCUMENTS",
     "TRUST_PROXY",
     "SESSION_IDLE_TIMEOUT",
     "MAX_SESSIONS_PER_CLIENT",
@@ -118,6 +125,7 @@
         "^check-types"
       ]
     },
+    "test": {},
     "dev": {
       "cache": false,
       "persistent": true

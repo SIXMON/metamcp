@@ -10,6 +10,7 @@ import { createMcpUpdatesRouter } from "./mcp-updates";
 import { createNamespacesRouter } from "./namespaces";
 import { createOAuthRouter } from "./oauth";
 import { createOAuthConsentRouter } from "./oauth-consent";
+import { createServerTemplatesRouter } from "./server-templates";
 import { createSharesRouter } from "./shares";
 import { createToolsRouter } from "./tools";
 
@@ -24,12 +25,14 @@ export { createConfigRouter };
 export { createMcpRequestAuditLogsRouter };
 export { createAccessRouter };
 export { createAdminRouter };
+export { createServerTemplatesRouter };
 export { createSharesRouter };
 export { createOAuthConsentRouter };
 
 export const createFrontendRouter = (implementations: {
   mcpServers: Parameters<typeof createMcpServersRouter>[0];
   mcpUpdates: Parameters<typeof createMcpUpdatesRouter>[0];
+  serverTemplates: Parameters<typeof createServerTemplatesRouter>[0];
   namespaces: Parameters<typeof createNamespacesRouter>[0];
   endpoints: Parameters<typeof createEndpointsRouter>[0];
   oauth: Parameters<typeof createOAuthRouter>[0];
@@ -46,6 +49,9 @@ export const createFrontendRouter = (implementations: {
   return {
     mcpServers: createMcpServersRouter(implementations.mcpServers),
     mcpUpdates: createMcpUpdatesRouter(implementations.mcpUpdates),
+    serverTemplates: createServerTemplatesRouter(
+      implementations.serverTemplates,
+    ),
     namespaces: createNamespacesRouter(implementations.namespaces),
     endpoints: createEndpointsRouter(implementations.endpoints),
     oauth: createOAuthRouter(implementations.oauth),

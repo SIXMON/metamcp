@@ -24,8 +24,9 @@ import { hasLevel } from "../lib/access/resource-guards";
 import { publicErrorMessage } from "../lib/errors";
 import { tryRefreshUpstreamTokens } from "../lib/oauth-upstream/refresh-on-401";
 import {
-  discoverAuthorizationServerMetadata,
+  discoverSessionMetadata,
   exchangeAuthorizationCode,
+  issuerMismatch,
   OAuthTokens,
   redactToken,
   resolveTokenEndpoint,
@@ -304,7 +305,26 @@ export const oauthImplementations = {
         ? (clientInformation.client_secret as string)
         : undefined;
 
-    const discovered = await discoverAuthorizationServerMetadata(serverUrl);
+    const discovered = await discoverSessionMetadata(
+      clientInformation,
+      serverUrl,
+    );
+    // Before the code is sent anywhere
+    const mismatch = issuerMismatch({
+      iss: input.iss,
+      clientInformation,
+      metadata: discovered,
+    });
+    if (mismatch) {
+      logger.warn(
+        `[oauth] issuer mismatch — server=${input.mcp_server_uuid}: ${mismatch}`,
+      );
+      return {
+        success: false as const,
+        error: "invalid_issuer",
+        error_description: `${mismatch} Start the connection again.`,
+      };
+    }
     const tokenEndpoint = resolveTokenEndpoint({
       clientInformation,
       discovered,

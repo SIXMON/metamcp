@@ -24,6 +24,10 @@ import {
   oauthSessionsRepository,
 } from "../db/repositories";
 import { resourceSharesRepository } from "../db/repositories/resource-shares.repo";
+import {
+  type ServerTemplateRow,
+  serverTemplatesRepository,
+} from "../db/repositories/server-templates.repo";
 import { McpServersSerializer } from "../db/serializers";
 import { accessService } from "../lib/access/access.service";
 import { loadOwners } from "../lib/access/owners";
@@ -44,6 +48,20 @@ import { clearOverrideCache } from "../lib/metamcp/metamcp-middleware/tool-overr
 import { metaMcpServerPool } from "../lib/metamcp/metamcp-server-pool";
 import { applyServerConfiguration } from "../lib/metamcp/server-changed";
 import { convertDbServerToParams } from "../lib/metamcp/utils";
+import {
+  canBeFollowedBy,
+  canManageTemplate,
+  canUseTemplate,
+  originOf,
+  refusedValues,
+  shareUpdatePolicy,
+} from "../lib/server-templates/template.service";
+import {
+  missingValues,
+  renderTemplate,
+  type Values,
+  valuesFor,
+} from "../lib/server-templates/template-config";
 import { persistPreRegisteredOAuthClient } from "./pre-registered-oauth";
 
 const STDIO_CAPABILITY_MESSAGE =
@@ -54,39 +72,45 @@ export async function serializeServersForPrincipal(
   principal: AccessPrincipal,
   servers: DatabaseMcpServer[],
 ): Promise<McpServer[]> {
-  const [accessMap, owners, shareCounts] = await Promise.all([
+  const templateUuids = servers.map((server) => server.template_uuid);
+  const [accessMap, owners, shareCounts, templates] = await Promise.all([
     accessService.resolveAccess(principal, "mcp_server", servers),
     loadOwners(servers.map((server) => server.user_id)),
     resourceSharesRepository.countForResources(
       "mcp_server",
       servers.map((server) => server.uuid),
     ),
+    serverTemplatesRepository.findByUuids(templateUuids),
+  ]);
+  const templateUses = await serverTemplatesRepository.countServers([
+    ...templates.keys(),
   ]);
 
   return servers.flatMap((server) => {
     const access = accessMap.get(server.uuid);
     if (!access) return [];
+    const template = templates.get(server.template_uuid ?? "");
     const serialized: McpServer = {
       ...McpServersSerializer.serializeMcpServer(server),
       access,
       owner: server.user_id ? (owners.get(server.user_id) ?? null) : null,
       shareCount: shareCounts.get(server.uuid) ?? 0,
       secretsRedacted: false,
+      template: template
+        ? {
+            uuid: template.uuid,
+            name: template.name,
+            variables: template.variables,
+            canManage: canManageTemplate(principal, template),
+            missing: missingValues(template, server.template_values),
+            serverCount: templateUses.get(template.uuid) ?? 1,
+          }
+        : null,
     };
     return [
       access.level === "use" ? redactServerSecrets(serialized) : serialized,
     ];
   });
-}
-
-/** The origin of a server's address, undefined for a STDIO server. */
-function originOf(url: string | null | undefined): string | undefined {
-  if (!url) return undefined;
-  try {
-    return new URL(url).origin;
-  } catch {
-    return url;
-  }
 }
 
 function sortedEntries(record: Record<string, string> | undefined | null) {
@@ -118,6 +142,24 @@ function touchesStdioExecution(
   );
 }
 
+/**
+ * The configuration a template makes of `values`, or why the caller cannot
+ * have it.
+ */
+function configurationFrom(
+  principal: AccessPrincipal,
+  template: ServerTemplateRow,
+  values: Values,
+) {
+  const kept = valuesFor(template, values);
+  const refusal = refusedValues(principal, template, kept);
+  if (refusal) return { ok: false as const, reason: refusal };
+  const rendering = renderTemplate(template, kept);
+  return rendering.ok
+    ? { ok: true as const, config: rendering.config, values: kept }
+    : rendering;
+}
+
 type ServerSnapshot = {
   name: string;
   description: string | null;
@@ -129,6 +171,7 @@ type ServerSnapshot = {
   env: Record<string, string>;
   headers: Record<string, string>;
   user_id: string | null;
+  template_uuid: string | null;
 };
 
 /** Names of the fields that changed (never their values: they are secrets). */
@@ -162,6 +205,7 @@ function changedServerFields(
     }
   }
   if (before.user_id !== after.user_id) fields.push("owner");
+  if (before.template_uuid !== after.template_uuid) fields.push("template");
   return fields;
 }
 
@@ -185,6 +229,7 @@ export const mcpServersImplementations = {
         };
       }
       if (
+        !input.template_uuid &&
         touchesStdioExecution(null, input) &&
         !hasCapability(principal, "mcp_servers.create_stdio")
       ) {
@@ -197,10 +242,44 @@ export const mcpServersImplementations = {
       }
       const effectiveUserId = ownerDecision.ownerId;
 
-      const { oauth_client_info: oauthClientInfo, ...serverInput } = input;
+      const {
+        oauth_client_info: oauthClientInfo,
+        template_uuid: templateUuid,
+        template_values: templateValues = {},
+        ...serverInput
+      } = input;
+
+      const template = templateUuid
+        ? await serverTemplatesRepository.findByUuid(templateUuid)
+        : undefined;
+      if (templateUuid && (!template || !canUseTemplate(principal, template))) {
+        return {
+          success: false as const,
+          message: notFoundMessage("Server template"),
+        };
+      }
+      if (template && !canBeFollowedBy(template, effectiveUserId)) {
+        return {
+          success: false as const,
+          message:
+            "A server made from a personal template belongs to the owner of the template.",
+        };
+      }
+      const made = template
+        ? configurationFrom(principal, template, templateValues)
+        : undefined;
+      if (made && !made.ok) {
+        return { success: false as const, message: made.reason };
+      }
 
       const createdServer = await mcpServersRepository.create({
         ...serverInput,
+        ...(template &&
+          made && {
+            ...made.config,
+            template_uuid: template.uuid,
+            template_values: made.values,
+          }),
         user_id: effectiveUserId,
       });
 
@@ -253,6 +332,9 @@ export const mcpServersImplementations = {
             );
           });
       }
+      if (template) {
+        await shareUpdatePolicy(template.uuid, [createdServer.uuid]);
+      }
       mcpUpdates.checkInBackground(createdServer);
 
       await activityLog.record({
@@ -262,6 +344,7 @@ export const mcpServersImplementations = {
         details: {
           type: createdServer.type,
           owner: createdServer.user_id ? "user" : "organisation",
+          ...(template && { template: template.name }),
         },
       });
 
@@ -627,11 +710,35 @@ export const mcpServersImplementations = {
         };
       }
 
+      const {
+        oauth_client_info: oauthClientInfo,
+        template_values: templateValues,
+        ...serverInput
+      } = input;
+
+      const template = server.template_uuid
+        ? await serverTemplatesRepository.findByUuid(server.template_uuid)
+        : undefined;
       if (
+        !template &&
         touchesStdioExecution(server, input) &&
         !hasCapability(principal, "mcp_servers.create_stdio")
       ) {
         return { success: false as const, message: STDIO_CAPABILITY_MESSAGE };
+      }
+      // Its values are the only part of the configuration it decides. The
+      // form always sends them: those that did not change are not judged.
+      const sameValues =
+        template &&
+        templateValues &&
+        JSON.stringify(valuesFor(template, templateValues)) ===
+          JSON.stringify(valuesFor(template, server.template_values));
+      const made =
+        template && templateValues && !sameValues
+          ? configurationFrom(principal, template, templateValues)
+          : undefined;
+      if (made && !made.ok) {
+        return { success: false as const, message: made.reason };
       }
 
       // Ownership only changes when an administrator explicitly moves it
@@ -645,12 +752,22 @@ export const mcpServersImplementations = {
       }
       const effectiveUserId = ownerDecision.ownerId;
 
-      const { oauth_client_info: oauthClientInfo, ...serverInput } = input;
-
-      const updatedServer = await mcpServersRepository.update({
-        ...serverInput,
-        user_id: effectiveUserId,
-      });
+      const updatedServer = await mcpServersRepository.update(
+        template
+          ? {
+              uuid: input.uuid,
+              name: input.name,
+              description: input.description,
+              ...(made && { ...made.config, template_values: made.values }),
+              // The template of its former owner does not follow it
+              ...(!canBeFollowedBy(template, effectiveUserId) && {
+                template_uuid: null,
+                template_values: {},
+              }),
+              user_id: effectiveUserId,
+            }
+          : { ...serverInput, user_id: effectiveUserId },
+      );
 
       if (!updatedServer) {
         return {

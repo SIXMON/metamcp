@@ -1,0 +1,4 @@
+ignored:
+  # Debian only keeps the current version of a package: pinning one breaks the
+  # build at the next security update
+  - DL3008
