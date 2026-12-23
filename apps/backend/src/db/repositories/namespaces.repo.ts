@@ -5,7 +5,7 @@ import {
   NamespaceCreateInput,
   NamespaceUpdateInput,
 } from "@repo/zod-types";
-import { and, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, notInArray } from "drizzle-orm";
 
 import { db } from "../index";
 import {
@@ -16,7 +16,6 @@ import {
   toolsTable,
 } from "../schema";
 import { type AccessibleFilter, accessibleWhere } from "./access-filter";
-import { namespaceMappingsRepository } from "./namespace-mappings.repo";
 
 export class NamespacesRepository {
   async create(input: NamespaceCreateInput): Promise<DatabaseNamespace> {
@@ -292,58 +291,78 @@ export class NamespacesRepository {
 
       // If mcpServerUuids are provided, update the mappings
       if (input.mcpServerUuids) {
-        // Get existing tool mappings to preserve their status
-        const existingToolMappings =
-          await namespaceMappingsRepository.findToolMappingsByNamespace(
-            input.uuid,
-          );
-        const existingToolStatusMap = new Map<string, "ACTIVE" | "INACTIVE">();
+        const serverUuids = input.mcpServerUuids;
+        const inNamespace = eq(
+          namespaceServerMappingsTable.namespace_uuid,
+          input.uuid,
+        );
 
-        // Create a map of existing tool statuses by tool_uuid
-        existingToolMappings.forEach((mapping) => {
-          existingToolStatusMap.set(mapping.tool_uuid, mapping.status);
-        });
-
-        // Delete existing server mappings
+        // Servers that stay keep their mappings: the disabled servers and
+        // tools, and the tool overrides, were set in this namespace by hand.
         await tx
           .delete(namespaceServerMappingsTable)
-          .where(eq(namespaceServerMappingsTable.namespace_uuid, input.uuid));
-
-        // Delete existing tool mappings
+          .where(
+            serverUuids.length > 0
+              ? and(
+                  inNamespace,
+                  notInArray(
+                    namespaceServerMappingsTable.mcp_server_uuid,
+                    serverUuids,
+                  ),
+                )
+              : inNamespace,
+          );
+        const toolsInNamespace = eq(
+          namespaceToolMappingsTable.namespace_uuid,
+          input.uuid,
+        );
         await tx
           .delete(namespaceToolMappingsTable)
-          .where(eq(namespaceToolMappingsTable.namespace_uuid, input.uuid));
+          .where(
+            serverUuids.length > 0
+              ? and(
+                  toolsInNamespace,
+                  notInArray(
+                    namespaceToolMappingsTable.mcp_server_uuid,
+                    serverUuids,
+                  ),
+                )
+              : toolsInNamespace,
+          );
 
-        // Create new server mappings if any servers are specified
-        if (input.mcpServerUuids.length > 0) {
-          const serverMappings = input.mcpServerUuids.map((serverUuid) => ({
-            namespace_uuid: input.uuid,
-            mcp_server_uuid: serverUuid,
-            status: "ACTIVE" as const,
-          }));
+        // Then map what is missing: added servers, and their known tools
+        if (serverUuids.length > 0) {
+          await tx
+            .insert(namespaceServerMappingsTable)
+            .values(
+              serverUuids.map((serverUuid) => ({
+                namespace_uuid: input.uuid,
+                mcp_server_uuid: serverUuid,
+                status: "ACTIVE" as const,
+              })),
+            )
+            .onConflictDoNothing();
 
-          await tx.insert(namespaceServerMappingsTable).values(serverMappings);
-
-          // Also create namespace-tool mappings for all tools of the selected servers
           const serverTools = await tx
             .select({
               uuid: toolsTable.uuid,
               mcp_server_uuid: toolsTable.mcp_server_uuid,
             })
             .from(toolsTable)
-            .where(inArray(toolsTable.mcp_server_uuid, input.mcpServerUuids));
+            .where(inArray(toolsTable.mcp_server_uuid, serverUuids));
 
           if (serverTools.length > 0) {
-            const toolMappings = serverTools.map((tool) => ({
-              namespace_uuid: input.uuid,
-              tool_uuid: tool.uuid,
-              mcp_server_uuid: tool.mcp_server_uuid,
-              // Preserve existing status if tool was previously mapped, otherwise default to ACTIVE
-              status:
-                existingToolStatusMap.get(tool.uuid) || ("ACTIVE" as const),
-            }));
-
-            await tx.insert(namespaceToolMappingsTable).values(toolMappings);
+            await tx
+              .insert(namespaceToolMappingsTable)
+              .values(
+                serverTools.map((tool) => ({
+                  namespace_uuid: input.uuid,
+                  tool_uuid: tool.uuid,
+                  mcp_server_uuid: tool.mcp_server_uuid,
+                  status: "ACTIVE" as const,
+                })),
+              )
+              .onConflictDoNothing();
           }
         }
       }

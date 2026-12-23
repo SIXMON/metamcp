@@ -1,4 +1,7 @@
-import { OAuthClientProvider } from "@modelcontextprotocol/sdk/client/auth.js";
+import {
+  OAuthClientProvider,
+  OAuthDiscoveryState,
+} from "@modelcontextprotocol/sdk/client/auth.js";
 import {
   OAuthClientInformation,
   OAuthClientInformationSchema,
@@ -58,8 +61,33 @@ class DbOAuthClientProvider implements OAuthClientProvider {
     return getAppUrl() + "/fe-oauth/callback";
   }
 
-  get clientMetadata(): OAuthClientMetadata {
+  // Whether the authorization server lets MetaMCP register
+  private registers = true;
+
+  // Called by the SDK before it reads `clientMetadataUrl`
+  saveDiscoveryState({ authorizationServerMetadata }: OAuthDiscoveryState) {
+    this.registers =
+      authorizationServerMetadata === undefined ||
+      authorizationServerMetadata.registration_endpoint !== undefined;
+  }
+
+  // The document that describes MetaMCP (served by the backend, see
+  // own-client-document.ts), for servers that accept its address instead of
+  // a registration. Only used when there is no registration: the server must
+  // be able to reach MetaMCP to read it, which a private one does not allow.
+  get clientMetadataUrl(): string | undefined {
+    const appUrl = getAppUrl().replace(/\/+$/, "");
+    return !this.registers && appUrl.startsWith("https://")
+      ? `${appUrl}/oauth/client-metadata.json`
+      : undefined;
+  }
+
+  get clientMetadata(): OAuthClientMetadata & { application_type: string } {
     return {
+      // "web" applications must be reached over https
+      application_type: this.redirectUrl.startsWith("https://")
+        ? "web"
+        : "native",
       redirect_uris: [this.redirectUrl],
       token_endpoint_auth_method: "none",
       grant_types: ["authorization_code", "refresh_token"],

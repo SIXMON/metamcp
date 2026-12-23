@@ -134,6 +134,17 @@ MetaMCP refuses any change that would leave the instance without an active admin
 
 Every change made here, every sign-in and every refused sign-in is recorded in the [activity log](/en/concepts/activity-log).
 
+### Forgotten passwords
+
+With a mail server, people can choose a new password themselves from the sign-in page. The link they receive works once, for one hour, and using it signs them out everywhere else. Without one, the page tells them to ask an administrator.
+
+| Variable | Description |
+|----------|-------------|
+| `SMTP_URL` | Mail server, for example `smtp://user:password@smtp.example.com:587`. Use `smtps://` when the server expects TLS from the start (port 465). Encode special characters of the password: `%40` for `@` |
+| `SMTP_FROM` | Sender, for example `MetaMCP <metamcp@example.com>`. Default: `no-reply@` followed by the host of `APP_URL` |
+
+An account that only signs in with SSO receives a link to the sign-in page instead: a mail never adds a password to it. Nothing is sent for a disabled account, and nobody can choose a new password while email and password sign-in is turned off.
+
 ## SSO (OIDC) group mapping
 
 When OIDC single sign-on is configured (`OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `OIDC_DISCOVERY_URL`), MetaMCP can read the user's groups from the ID token at every sign-in and keep group memberships in sync.

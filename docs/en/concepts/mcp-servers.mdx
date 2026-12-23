@@ -178,6 +178,10 @@ For servers requiring authentication:
 ```
 </CodeGroup>
 
+### Protocol versions
+
+MetaMCP connects to servers of both generations of the MCP protocol, STDIO and Streamable HTTP alike. It first tries the one used until now, which most servers speak, and moves on to **2026-07-28** when the server refuses it because it only knows the new one. Clients see no difference: a client of either generation can use the tools of both.
+
 ### OAuth Token Exchange
 
 MetaMCP performs the OAuth authorization-code → token exchange (and any
@@ -200,12 +204,21 @@ real `error` / `error_description` values instead of a generic
 troubleshooting](/troubleshooting/oauth-troubleshooting#issue-5-upstream-returns-invalid_client-on-register)
 page for diagnostics.
 
+MetaMCP also checks which authorization server answered (`iss`, RFC 9207)
+before it sends the code anywhere: an answer that comes from another server
+than the one you were sent to is refused with `invalid_issuer`.
+
 ### Pre-registered OAuth Clients
 
 By default, MetaMCP attempts **RFC 7591 Dynamic Client Registration** when an
 upstream MCP server protected by OAuth returns `401` with a
 `WWW-Authenticate` challenge. Most upstreams (Notion, Linear, GitHub Copilot,
 public demo servers) support this and require zero extra configuration.
+
+Where registration is not offered but **client ID metadata documents** are,
+MetaMCP presents the address of its own document instead,
+`${APP_URL}/oauth/client-metadata.json`. The upstream reads it, so this needs
+an `https` address it can reach.
 
 Some enterprise SaaS providers — for example **Salesforce Hosted MCP**,
 Zendesk, ServiceNow, and Microsoft Graph — do **not** implement RFC 7591 and
@@ -294,6 +307,10 @@ Useful when your server requires:
 3. **Configure** the server details
 4. **Test** the configuration
 5. **Save** to make it available for namespaces
+
+### Several servers alike
+
+Several instances of the same MCP server, each with its own address and token, can share a [server template](/en/concepts/server-templates).
 
 ### Bulk Import/Export
 
@@ -421,6 +438,10 @@ Use bulk import/export for:
 - **Backup and restore** (configuration backups)
 - **Quick setup** (deploying multiple servers at once)
 </Tip>
+
+### Versions and Updates
+
+MetaMCP follows the npm and PyPI packages of STDIO servers, shows which version runs, and updates it after a trial, on demand or automatically. See [Versions and updates](/en/concepts/mcp-updates).
 
 ### Connection Management
 

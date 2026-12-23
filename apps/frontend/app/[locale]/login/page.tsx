@@ -2,13 +2,11 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
-import { DomainWarningBanner } from "@/components/domain-warning-banner";
-import { LanguageSwitcher } from "@/components/language-switcher";
+import { AuthPage } from "@/components/auth-page";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { useTranslations } from "@/hooks/useTranslations";
 import { authClient } from "@/lib/auth-client";
 import { vanillaTrpcClient } from "@/lib/trpc";
@@ -24,9 +22,22 @@ const LOGIN_ERROR_ALIASES: Record<string, string> = {
   signup_disabled: "sso_signup_disabled",
 };
 
-/** A local path to go to after signing in (never another site). */
+/**
+ * A local path to go to after signing in (never another site). Browsers drop
+ * tabs and line breaks from URLs ("/\t/evil.com" is "//evil.com"): resolve
+ * the value like they do rather than only looking at its first characters.
+ */
 function safeCallbackUrl(value: string | null): string {
-  return value && /^\/(?![/\\])/.test(value) ? value : "/";
+  if (!value?.startsWith("/")) return "/";
+  try {
+    const base = "http://local.invalid";
+    const url = new URL(value, base);
+    // Resolving "/.//evil.com" yields the path "//evil.com"
+    if (url.origin !== base || url.pathname.startsWith("//")) return "/";
+    return url.pathname + url.search + url.hash;
+  } catch {
+    return "/";
+  }
 }
 
 function LoginForm() {
@@ -38,7 +49,8 @@ function LoginForm() {
   const [isSignupDisabled, setIsSignupDisabled] = useState(false);
   const [isBasicAuthDisabled, setIsBasicAuthDisabled] = useState(false);
   const [isOidcLoading, setIsOidcLoading] = useState(false);
-  const [isOidcEnabled, setIsOidcEnabled] = useState(false);
+  const [oidcProviderId, setOidcProviderId] = useState<string | null>(null);
+  const isOidcEnabled = oidcProviderId !== null;
   const [authProvidersLoading, setAuthProvidersLoading] = useState(true);
 
   const router = useRouter();
@@ -90,10 +102,9 @@ function LoginForm() {
       try {
         const providers =
           await vanillaTrpcClient.frontend.config.getAuthProviders.query();
-        const oidcProvider = providers.find(
-          (provider) => provider.id === "oidc" && provider.enabled,
+        setOidcProviderId(
+          providers.find((provider) => provider.enabled)?.id ?? null,
         );
-        setIsOidcEnabled(!!oidcProvider);
       } catch (error) {
         console.error("Failed to fetch OIDC config:", error);
       } finally {
@@ -129,12 +140,17 @@ function LoginForm() {
   };
 
   const handleOidcSignIn = async () => {
+    if (!oidcProviderId) return;
+    setError("");
     setIsOidcLoading(true);
     try {
-      await authClient.signIn.social({
-        provider: "oidc",
+      const { error } = await authClient.signIn.social({
+        provider: oidcProviderId,
         callbackURL: callbackUrl,
       });
+      if (error) {
+        setError(error.message || t("auth:oidcSignInError"));
+      }
     } catch (error) {
       console.error("OIDC sign in failed:", error);
       setError(t("auth:oidcSignInError"));
@@ -184,7 +200,10 @@ function LoginForm() {
             </label>
             <Input
               id="email"
+              name="email"
               type="email"
+              autoComplete="username"
+              spellCheck={false}
               placeholder={t("auth:emailPlaceholder")}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -199,13 +218,23 @@ function LoginForm() {
             </label>
             <Input
               id="password"
+              name="password"
               type="password"
+              autoComplete="current-password"
               placeholder={t("auth:passwordPlaceholder")}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
               disabled={isLoading}
             />
+            <p className="text-right text-sm">
+              <Link
+                href="/forgot-password"
+                className="text-muted-foreground underline-offset-4 hover:underline"
+              >
+                {t("auth:forgotPassword")}
+              </Link>
+            </p>
           </div>
 
           <Button type="submit" className="w-full" disabled={isLoading}>
@@ -260,17 +289,8 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <div className="relative min-h-screen flex items-center justify-center px-4">
-      <div className="absolute top-4 right-4 flex items-center gap-2">
-        <ThemeToggle />
-        <LanguageSwitcher />
-      </div>
-      <div className="w-full max-w-sm mx-auto flex flex-col justify-center space-y-6">
-        <DomainWarningBanner />
-        <Suspense fallback={<div>Loading...</div>}>
-          <LoginForm />
-        </Suspense>
-      </div>
-    </div>
+    <AuthPage>
+      <LoginForm />
+    </AuthPage>
   );
 }

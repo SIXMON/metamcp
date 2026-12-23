@@ -13,6 +13,8 @@ import { accessService } from "../../lib/access/access.service";
 import { canInspect } from "../../lib/access/policy";
 import {
   forgetProxySession,
+  isProxySessionOfNamespace,
+  proxySessionId,
   recordProxySessionOwner,
   requireProxySessionOwner,
 } from "../../lib/access/proxy-session-owners";
@@ -43,7 +45,12 @@ function requestUserId(req: express.Request): string {
 metamcpRouter.use("/:uuid", async (req, res, next) => {
   const namespaceUuid = req.params.uuid;
   if (!UUID_PATTERN.test(namespaceUuid)) {
-    next();
+    // Only /health and /info, below, are not under a namespace
+    if (req.path === "/") {
+      next();
+    } else {
+      res.status(404).json({ error: "Namespace not found" });
+    }
     return;
   }
   try {
@@ -81,6 +88,13 @@ metamcpRouter.use("/:uuid", async (req, res, next) => {
       res.status(403).json({
         error: "Access denied: you need edit access to see inactive servers",
       });
+      return;
+    }
+    // The access checked above is to this namespace: a session opened on
+    // another one cannot be driven through it.
+    const sessionId = proxySessionId(req);
+    if (sessionId && !isProxySessionOfNamespace(sessionId, namespaceUuid)) {
+      res.status(404).end("Session not found");
       return;
     }
     next();
@@ -194,8 +208,11 @@ metamcpRouter.post("/:uuid/mcp", async (req, res) => {
 
             webAppTransports.set(newSessionId, webAppTransport);
             metamcpServers.set(newSessionId, mcpServerInstance);
-            recordProxySessionOwner(newSessionId, requestUserId(req), () =>
-              cleanupSession(newSessionId),
+            recordProxySessionOwner(
+              newSessionId,
+              requestUserId(req),
+              () => cleanupSession(newSessionId),
+              namespaceUuid,
             );
 
             logger.info(
@@ -236,7 +253,7 @@ metamcpRouter.post("/:uuid/mcp", async (req, res) => {
         sessionId,
       ) as StreamableHTTPServerTransport;
       if (!transport) {
-        res.status(404).end("Transport not found for sessionId " + sessionId);
+        res.status(404).end("Session not found");
       } else {
         await (transport as StreamableHTTPServerTransport).handleRequest(
           req,
@@ -254,7 +271,7 @@ metamcpRouter.delete("/:uuid/mcp", async (req, res) => {
   const namespaceUuid = req.params.uuid;
   const sessionId = req.headers["mcp-session-id"] as string | undefined;
   logger.info(
-    `Received DELETE message for MetaMCP namespace ${namespaceUuid} sessionId ${sessionId}`,
+    `Closing the inspector session ${sessionId} on namespace ${namespaceUuid}`,
   );
 
   if (sessionId) {
@@ -298,8 +315,11 @@ metamcpRouter.get("/:uuid/sse", async (req, res) => {
 
     webAppTransports.set(sessionId, webAppTransport);
     metamcpServers.set(sessionId, mcpServerInstance);
-    recordProxySessionOwner(sessionId, requestUserId(req), () =>
-      cleanupSession(sessionId),
+    recordProxySessionOwner(
+      sessionId,
+      requestUserId(req),
+      () => cleanupSession(sessionId),
+      namespaceUuid,
     );
 
     // Handle cleanup when connection closes

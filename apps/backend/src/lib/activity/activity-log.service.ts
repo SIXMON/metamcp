@@ -14,12 +14,9 @@ import {
   activityLogsRepository,
 } from "../../db/repositories/activity-logs.repo";
 import { usersRepository } from "../../db/repositories/users.repo";
+import { retentionDays } from "../log-retention";
 import { getRequestContext } from "../request-context";
-import {
-  activityRetentionDays,
-  csvCell,
-  redactDetails,
-} from "./activity-format";
+import { csvCell, redactDetails } from "./activity-format";
 
 export { diffFields, redactDetails } from "./activity-format";
 
@@ -75,11 +72,7 @@ export function toEntry(row: ActivityLogRow): ActivityLogEntry {
 }
 
 const EXPORT_LIMIT = 10_000;
-const DAY_MS = 24 * 60 * 60 * 1000;
-
 class ActivityLogService {
-  private retentionTimer: NodeJS.Timeout | null = null;
-
   async record(input: RecordActivityInput): Promise<void> {
     try {
       const actor = await this.describeActor(input.actor);
@@ -122,7 +115,7 @@ class ActivityLogService {
     return {
       entries: rows.map(toEntry),
       total,
-      retentionDays: activityRetentionDays(),
+      retentionDays: retentionDays("ACTIVITY_LOG_RETENTION_DAYS"),
     };
   }
 
@@ -170,30 +163,6 @@ class ActivityLogService {
       csv: [header.map(csvCell).join(","), ...lines].join("\r\n"),
       truncated: total > rows.length,
     };
-  }
-
-  /** Deletes entries past the retention period now and once a day. */
-  startRetention(): void {
-    const run = async () => {
-      const days = activityRetentionDays();
-      if (!days) return;
-      try {
-        const removed = await activityLogsRepository.deleteOlderThan(
-          new Date(Date.now() - days * DAY_MS),
-        );
-        if (removed > 0) {
-          logger.info(
-            `Activity log: removed ${removed} entr${removed === 1 ? "y" : "ies"} older than ${days} days`,
-          );
-        }
-      } catch (error) {
-        logger.error("Activity log retention failed:", error);
-      }
-    };
-    void run();
-    if (this.retentionTimer) clearInterval(this.retentionTimer);
-    this.retentionTimer = setInterval(run, DAY_MS);
-    this.retentionTimer.unref?.();
   }
 
   private async describeActor(actor: ActivityActor) {

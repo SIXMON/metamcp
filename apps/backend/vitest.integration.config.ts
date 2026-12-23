@@ -30,6 +30,8 @@ export default defineConfig({
       SECRETS_KEY_ACTIVATION_DELAY_SECONDS: "0",
       APP_URL: "http://localhost:12008",
       LOG_LEVEL: "none",
+      // Servers created by tests must not make MetaMCP ask real registries
+      MCP_UPDATE_CHECK_INTERVAL_HOURS: "0",
     },
   },
 });

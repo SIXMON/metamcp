@@ -1,5 +1,7 @@
 export * from "./api.zod";
+export * from "./template-variables.zod";
 export * from "./mcp-servers.zod";
+export * from "./server-templates.zod";
 export * from "./namespaces.zod";
 export * from "./endpoints.zod";
 export * from "./oauth.zod";
@@ -13,3 +15,4 @@ export * from "./access.zod";
 export * from "./security.zod";
 export * from "./activity.zod";
 export * from "./oauth-consent.zod";
+export * from "./mcp-updates.zod";

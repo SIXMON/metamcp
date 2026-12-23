@@ -15,6 +15,8 @@ import {
   denyAuthorizationRequest,
   validateAuthorizationRequest,
 } from "../lib/oauth/authorization-request";
+import { isDocumentClientId } from "../lib/oauth/client-document";
+import { isLoopbackRedirect } from "../routers/oauth/utils";
 
 /** Decodes and re-validates a request that came back through the browser. */
 async function loadRequest(encoded: string) {
@@ -47,8 +49,15 @@ export const oauthConsentImplementations = {
       clientUri: client.client_uri,
       redirectUri: request.redirect_uri,
       redirectOrigin: new URL(request.redirect_uri).origin,
+      redirectsToOwnComputer: isLoopbackRedirect(request.redirect_uri),
       scope: request.scope,
-      registeredAt: client.created_at.toISOString(),
+      // Either one tells where the client comes from
+      ...(isDocumentClientId(client.client_id)
+        ? { publishedBy: new URL(client.client_id).host, registeredAt: null }
+        : {
+            publishedBy: null,
+            registeredAt: client.created_at.toISOString(),
+          }),
     };
   },
 
@@ -81,7 +90,11 @@ export const oauthConsentImplementations = {
       });
       return { redirectUrl: denyAuthorizationRequest(request) };
     }
-    const redirectUrl = await approveAuthorizationRequest(request, userId);
+    const redirectUrl = await approveAuthorizationRequest(
+      request,
+      client,
+      userId,
+    );
     await activityLog.record({
       actor: principal,
       action: "oauth.client_authorized",

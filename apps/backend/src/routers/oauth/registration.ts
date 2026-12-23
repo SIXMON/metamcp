@@ -4,8 +4,15 @@ import logger from "@/utils/logger";
 
 import { oauthRepository } from "../../db/repositories";
 import {
+  contactsOrNull,
+  isClientName,
+  textOrNull,
+  webAddressOrNull,
+} from "../../lib/oauth/client-metadata";
+import {
   generateSecureClientId,
   generateSecureClientSecret,
+  getBaseUrl,
   rateLimitToken,
   validateRedirectUri,
 } from "./utils";
@@ -63,13 +70,7 @@ registrationRouter.post("/oauth/register", rateLimitToken, async (req, res) => {
       });
     }
 
-    // Shown on the consent page: keep it short and printable
-    if (
-      client_name !== undefined &&
-      (typeof client_name !== "string" ||
-        client_name.length > 100 ||
-        [...client_name].some((char) => char < " " || char === "\u007f"))
-    ) {
+    if (client_name !== undefined && !isClientName(client_name)) {
       return res.status(400).json({
         error: "invalid_client_metadata",
         error_description:
@@ -155,14 +156,14 @@ registrationRouter.post("/oauth/register", rateLimitToken, async (req, res) => {
       grant_types: clientGrantTypes,
       response_types: clientResponseTypes,
       token_endpoint_auth_method: clientTokenEndpointAuthMethod,
-      scope: scope || "admin",
-      client_uri: client_uri || null,
-      logo_uri: logo_uri || null,
-      contacts: contacts && Array.isArray(contacts) ? contacts : null,
-      tos_uri: tos_uri || null,
-      policy_uri: policy_uri || null,
-      software_id: software_id || null,
-      software_version: software_version || null,
+      scope: textOrNull(scope) ?? "admin",
+      client_uri: webAddressOrNull(client_uri),
+      logo_uri: webAddressOrNull(logo_uri),
+      contacts: contactsOrNull(contacts),
+      tos_uri: webAddressOrNull(tos_uri),
+      policy_uri: webAddressOrNull(policy_uri),
+      software_id: textOrNull(software_id),
+      software_version: textOrNull(software_version),
       created_at: new Date(),
     };
 
@@ -170,7 +171,7 @@ registrationRouter.post("/oauth/register", rateLimitToken, async (req, res) => {
     await oauthRepository.upsertClient(clientRegistration);
 
     // Prepare response according to RFC 7591 with OAuth 2.1 guidance
-    const baseUrl = req.protocol + "://" + req.get("host");
+    const baseUrl = getBaseUrl(req);
     const response: Record<string, unknown> = {
       client_id: clientId,
       client_name: clientRegistration.client_name,
@@ -227,7 +228,7 @@ registrationRouter.post("/oauth/register", rateLimitToken, async (req, res) => {
  */
 registrationRouter.get("/oauth/register", async (req, res) => {
   try {
-    const baseUrl = req.protocol + "://" + req.get("host");
+    const baseUrl = getBaseUrl(req);
 
     res.json({
       registration_endpoint: `${baseUrl}/oauth/register`,

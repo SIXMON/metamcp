@@ -90,6 +90,8 @@ export function NamespacesList() {
       if (result.success) {
         // Invalidate and refetch the namespace list
         utils.frontend.namespaces.list.invalidate();
+        // Its endpoints went with it
+        utils.frontend.endpoints.list.invalidate();
         setDeleteDialogOpen(false);
         setNamespaceToDelete(null);
         toast.success(t("namespaces.namespaceDeletedSuccess"));

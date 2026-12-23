@@ -113,7 +113,7 @@ authorizationRouter.get("/oauth/callback", rateLimitAuth, async (req, res) => {
       if (codeData) {
         // Check if code has expired
         if (Date.now() > codeData.expires_at.getTime()) {
-          await oauthRepository.deleteAuthCode(code as string);
+          await oauthRepository.consumeAuthCode(code as string);
           return res.status(400).send("Authorization code has expired");
         }
 
@@ -170,6 +170,8 @@ authorizationRouter.get("/oauth/callback", rateLimitAuth, async (req, res) => {
         if (state) {
           redirectUrl.searchParams.set("state", state as string);
         }
+        // Announced in the metadata: clients refuse an answer without it
+        redirectUrl.searchParams.set("iss", baseUrl);
         return res.redirect(redirectUrl.toString());
       } else {
         return res.status(400).json({

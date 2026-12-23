@@ -1,11 +1,10 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 
 import {
   SSEClientTransport,
   SseError,
 } from "@modelcontextprotocol/sdk/client/sse.js";
 import { getDefaultEnvironment } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { SSEServerTransport } from "@modelcontextprotocol/sdk/server/sse.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
@@ -25,6 +24,7 @@ import { accessService } from "../../lib/access/access.service";
 import { canInspect, hasCapability } from "../../lib/access/policy";
 import {
   forgetProxySession,
+  proxySessionId,
   recordProxySessionOwner,
   requireProxySessionOwner,
 } from "../../lib/access/proxy-session-owners";
@@ -35,6 +35,10 @@ import {
   createMetaMcpClient,
   transformDockerUrl,
 } from "../../lib/metamcp/client";
+import {
+  EitherProtocolTransport,
+  processOf,
+} from "../../lib/metamcp/either-protocol-transport";
 import { mcpServerPool } from "../../lib/metamcp/mcp-server-pool";
 import {
   convertDbServerToParams,
@@ -58,117 +62,77 @@ const defaultEnvironment = {
 
 // Cooldown mechanism for failed STDIO commands
 const STDIO_COOLDOWN_DURATION = 10000; // 10 seconds
+// A process that dies this early did not start properly
+const QUICK_FAILURE_THRESHOLD = 5000;
 const stdioCommandCooldowns = new Map<string, number>();
 
-// Function to create a key for STDIO commands
+/**
+ * Identifies an ad-hoc STDIO command. Hashed: arguments and environment often
+ * hold credentials, which must not linger in memory (or reach the logs).
+ */
 const createStdioKey = (
   command: string,
   args: string[],
   env: Record<string, string>,
-) => {
-  return `${command}:${args.join(",")}:${JSON.stringify(env)}`;
-};
+): string =>
+  createHash("sha256")
+    .update(JSON.stringify([command, args, Object.entries(env).sort()]))
+    .digest("hex");
 
-// Function to check if a STDIO command is in cooldown
-const isStdioInCooldown = (
-  command: string,
-  args: string[],
-  env: Record<string, string>,
-): boolean => {
-  const key = createStdioKey(command, args, env);
+/** Milliseconds left before a failed command may run again (0 when ready). */
+const stdioCooldownLeft = (key: string): number => {
   const cooldownEnd = stdioCommandCooldowns.get(key);
-  if (cooldownEnd && Date.now() < cooldownEnd) {
-    return true;
-  }
-  if (cooldownEnd && Date.now() >= cooldownEnd) {
-    stdioCommandCooldowns.delete(key);
-  }
-  return false;
+  return cooldownEnd ? Math.max(0, cooldownEnd - Date.now()) : 0;
 };
 
-// Function to set a STDIO command in cooldown
-const setStdioCooldown = (
-  command: string,
-  args: string[],
-  env: Record<string, string>,
-) => {
-  const key = createStdioKey(command, args, env);
-  stdioCommandCooldowns.set(key, Date.now() + STDIO_COOLDOWN_DURATION);
+const setStdioCooldown = (key: string) => {
+  const now = Date.now();
+  for (const [otherKey, cooldownEnd] of stdioCommandCooldowns) {
+    if (cooldownEnd <= now) stdioCommandCooldowns.delete(otherKey);
+  }
+  stdioCommandCooldowns.set(key, now + STDIO_COOLDOWN_DURATION);
 };
 
-// Function to extract server UUID from STDIO command
-const extractServerUuidFromStdioCommand = async (
-  command: string,
-  args: string[],
-): Promise<string | null> => {
-  try {
-    // For filesys server, the command is typically: npx @modelcontextprotocol/server-filesystem /workspaceFolder
-    // We need to find the server in the database that matches this command pattern
+/** A transport to an MCP server, and what it was opened for. */
+interface InspectedServer {
+  transport: Transport;
+  /** The stored server it connects to; null for an ad-hoc command or URL */
+  serverUuid: string | null;
+  /** Cooldown key of an ad-hoc STDIO command */
+  cooldownKey?: string;
+}
 
-    // First, try to find by command and args pattern
-    const fullCommand = `${command} ${args.join(" ")}`;
-    // Arguments can hold credentials (connection strings, tokens): never log them.
-    logger.info(
-      `Looking for server with command: ${command} (${args.length} argument(s))`,
+/**
+ * Records the crash of the process behind an inspector session: against the
+ * stored server it belongs to, never one guessed from the command line (any
+ * two `npx` servers look alike).
+ */
+const watchForCrash = ({
+  transport,
+  serverUuid,
+  cooldownKey,
+}: InspectedServer) => {
+  const serverProcess = processOf(transport);
+  if (!serverProcess) return;
+  const startedAt = Date.now();
+  serverProcess.onprocesscrash = (exitCode, signal) => {
+    logger.warn(
+      `Inspector: the process of ${serverUuid ? `server ${serverUuid}` : "an ad-hoc command"} crashed (code: ${exitCode}, signal: ${signal})`,
     );
-
-    // Look for servers that match this command pattern
-    const servers = await mcpServersRepository.findAll();
-    logger.info(`Found ${servers.length} servers in database`);
-
-    for (const server of servers) {
-      if (server.type === "STDIO" && server.command) {
-        const serverCommand = `${server.command} ${(server.args || []).join(" ")}`;
-        logger.debug(`Checking server ${server.name} (${server.uuid})`);
-        if (serverCommand === fullCommand) {
-          logger.info(
-            `Found exact match for server ${server.name} (${server.uuid})`,
+    if (cooldownKey && Date.now() - startedAt < QUICK_FAILURE_THRESHOLD) {
+      setStdioCooldown(cooldownKey);
+    }
+    if (serverUuid) {
+      mcpServerPool
+        .handleServerCrash(serverUuid, exitCode, signal)
+        .catch((error) => {
+          logger.error(
+            `Error reporting the crash of server ${serverUuid}:`,
+            error,
           );
-          return server.uuid;
-        }
-      }
+        });
     }
-
-    // If no exact match, try to find by command only (for cases where args might vary)
-    for (const server of servers) {
-      if (server.type === "STDIO" && server.command === command) {
-        logger.info(
-          `Found command-only match for server ${server.name} (${server.uuid})`,
-        );
-        return server.uuid;
-      }
-    }
-
-    logger.info(`No server found for command: ${command}`);
-    return null;
-  } catch (error) {
-    logger.error("Error extracting server UUID from STDIO command:", error);
-    return null;
-  }
-};
-
-// Function to check if server is in error state
-const checkServerErrorStatus = async (serverUuid: string): Promise<boolean> => {
-  try {
-    const server = await mcpServersRepository.findByUuid(serverUuid);
-    if (!server) {
-      logger.info(`Server ${serverUuid} not found`);
-      return false;
-    }
-
-    const isInError =
-      server.error_status === McpServerErrorStatusEnum.enum.ERROR;
-    if (isInError) {
-      logger.info(`Server ${server.name} (${serverUuid}) is in ERROR state`);
-    }
-    return isInError;
-  } catch (error) {
-    logger.error(
-      `Error checking server error status for ${serverUuid}:`,
-      error,
-    );
-    return false;
-  }
+  };
 };
 
 // Function to get HTTP headers.
@@ -239,6 +203,71 @@ const INSPECTOR_DENIED =
   "Access denied: your role does not allow using the MCP inspector.";
 
 /**
+ * What a user needs to open an ad-hoc connection (a command or URL they
+ * typed): the inspector, and the right to create such a server anyway.
+ */
+function adHocDenial(
+  principal: AccessPrincipal,
+  isStdio: boolean,
+): string | undefined {
+  if (!hasCapability(principal, "inspector.use")) {
+    return INSPECTOR_DENIED;
+  }
+  if (isStdio && !hasCapability(principal, "mcp_servers.create_stdio")) {
+    return "Access denied: running ad-hoc STDIO commands requires the STDIO servers permission.";
+  }
+  if (!isStdio && !hasCapability(principal, "mcp_servers.create")) {
+    return "Access denied: connecting to arbitrary MCP servers requires the permission to add MCP servers.";
+  }
+  return undefined;
+}
+
+/**
+ * Inspector sessions live for hours: every request on one checks again that
+ * its user may still use the server, which a revoked share or role ends.
+ */
+const requireInspectedServerAccess: express.RequestHandler = async (
+  req,
+  res,
+  next,
+) => {
+  const sessionId = proxySessionId(req);
+  const inspected = sessionId ? inspectedServers.get(sessionId) : undefined;
+  if (!sessionId || !inspected) {
+    next();
+    return;
+  }
+  try {
+    const principal = getPrincipal(req);
+    let allowed: boolean;
+    if (inspected.serverUuid) {
+      const server = await mcpServersRepository.findByUuid(
+        inspected.serverUuid,
+      );
+      const access = server
+        ? await accessService.resolveAccessOne(principal, "mcp_server", server)
+        : null;
+      allowed = access !== null && canInspect(principal, access);
+    } else {
+      allowed = !adHocDenial(
+        principal,
+        processOf(inspected.transport) !== undefined,
+      );
+    }
+    if (allowed) {
+      next();
+      return;
+    }
+    await cleanupSession(sessionId);
+    res.status(404).end("Session not found");
+  } catch (error) {
+    logger.error("Error checking the access of an inspector session:", error);
+    sendError(res, 500, "Internal server error");
+  }
+};
+serverRouter.use(requireInspectedServerAccess);
+
+/**
  * Connects to a stored MCP server using its configuration from the database
  * (command, env, URL, headers, bearer / OAuth tokens), never values sent by
  * the browser. Users with "use" access can inspect a server without ever
@@ -248,7 +277,7 @@ async function createTransportForStoredServer(
   req: express.Request,
   principal: AccessPrincipal,
   mcpServerUuid: string,
-): Promise<Transport> {
+): Promise<InspectedServer> {
   const server = await mcpServersRepository.findByUuid(mcpServerUuid);
   const access = server
     ? await accessService.resolveAccessOne(principal, "mcp_server", server)
@@ -299,14 +328,14 @@ async function createTransportForStoredServer(
     stderrHiddenTransports.add(transport);
   }
   await transport.start();
-  return transport;
+  return { transport, serverUuid: server.uuid };
 }
 
 /** Transports whose stderr is not relayed to the inspector (see above). */
 const stderrHiddenTransports = new WeakSet<Transport>();
 
 const webAppTransports: Map<string, Transport> = new Map<string, Transport>(); // Web app transports by web app sessionId
-const serverTransports: Map<string, Transport> = new Map<string, Transport>(); // Server Transports by web app sessionId
+const inspectedServers = new Map<string, InspectedServer>(); // Inspected servers by web app sessionId
 
 // Session cleanup function
 const cleanupSession = async (sessionId: string) => {
@@ -328,7 +357,7 @@ const cleanupSession = async (sessionId: string) => {
   forgetProxySession(sessionId);
 
   // Clean up server transport
-  const serverTransport = serverTransports.get(sessionId);
+  const serverTransport = inspectedServers.get(sessionId)?.transport;
   if (serverTransport) {
     try {
       await serverTransport.close();
@@ -338,13 +367,15 @@ const cleanupSession = async (sessionId: string) => {
         error,
       );
     }
-    serverTransports.delete(sessionId);
+    inspectedServers.delete(sessionId);
   }
 
   logger.info(`Session ${sessionId} cleanup completed`);
 };
 
-const createTransport = async (req: express.Request): Promise<Transport> => {
+const createTransport = async (
+  req: express.Request,
+): Promise<InspectedServer> => {
   const query = req.query;
   const principal = getPrincipal(req);
 
@@ -361,26 +392,12 @@ const createTransport = async (req: express.Request): Promise<Transport> => {
 
   // Ad-hoc connection (command / URL typed by the user): only for people who
   // may use the inspector and create such a server anyway.
-  if (!hasCapability(principal, "inspector.use")) {
-    throw new InspectorAccessError(403, INSPECTOR_DENIED);
-  }
-  if (
-    transportType === McpServerTypeEnum.enum.STDIO &&
-    !hasCapability(principal, "mcp_servers.create_stdio")
-  ) {
-    throw new InspectorAccessError(
-      403,
-      "Access denied: running ad-hoc STDIO commands requires the STDIO servers permission.",
-    );
-  }
-  if (
-    transportType !== McpServerTypeEnum.enum.STDIO &&
-    !hasCapability(principal, "mcp_servers.create")
-  ) {
-    throw new InspectorAccessError(
-      403,
-      "Access denied: connecting to arbitrary MCP servers requires the permission to add MCP servers.",
-    );
+  const denial = adHocDenial(
+    principal,
+    transportType === McpServerTypeEnum.enum.STDIO,
+  );
+  if (denial) {
+    throw new InspectorAccessError(403, denial);
   }
 
   if (transportType === McpServerTypeEnum.enum.STDIO) {
@@ -401,47 +418,31 @@ const createTransport = async (req: express.Request): Promise<Transport> => {
 
     const { cmd, args } = findActualExecutable(command, origArgs);
 
-    // Check if this command is in cooldown
-    if (isStdioInCooldown(cmd, args, env)) {
-      logger.info(
-        `STDIO command in cooldown: ${cmd} (${args.length} argument(s))`,
+    const cooldownKey = createStdioKey(cmd, args, env);
+    const cooldownLeft = stdioCooldownLeft(cooldownKey);
+    if (cooldownLeft > 0) {
+      throw new Error(
+        `Command "${cmd}" is in cooldown. Please wait ${Math.ceil(cooldownLeft / 1000)} seconds before retrying.`,
       );
-      const cooldownEnd = stdioCommandCooldowns.get(
-        createStdioKey(cmd, args, env),
-      );
-      if (cooldownEnd) {
-        throw new Error(
-          `Command "${cmd}" is in cooldown. Please wait ${Math.ceil((cooldownEnd - Date.now()) / 1000)} seconds before retrying.`,
-        );
-      }
-    }
-
-    // Check if the server is in error state
-    const serverUuid = await extractServerUuidFromStdioCommand(cmd, args);
-    if (serverUuid) {
-      const isInError = await checkServerErrorStatus(serverUuid);
-      if (isInError) {
-        throw new Error(
-          `Server is in error state and cannot be connected to. Please check the server configuration and try again later.`,
-        );
-      }
     }
 
     logger.info(`STDIO transport: command=${cmd} (${args.length} argument(s))`);
 
-    const transport = new ProcessManagedStdioTransport({
-      command: cmd,
-      args,
-      env,
-      stderr: "pipe",
-    });
+    const transport = EitherProtocolTransport.stdio(
+      new ProcessManagedStdioTransport({
+        command: cmd,
+        args,
+        env,
+        stderr: "pipe",
+      }),
+    );
 
     try {
       await transport.start();
-      return transport;
+      return { transport, serverUuid: null, cooldownKey };
     } catch (error) {
       // If the transport fails to start, put it in cooldown
-      setStdioCooldown(cmd, args, env);
+      setStdioCooldown(cooldownKey);
       logger.info(
         `STDIO command failed, setting cooldown: ${cmd} (${args.length} argument(s))`,
       );
@@ -470,21 +471,21 @@ const createTransport = async (req: express.Request): Promise<Transport> => {
       },
     });
     await transport.start();
-    return transport;
+    return { transport, serverUuid: null };
   } else if (transportType === McpServerTypeEnum.enum.STREAMABLE_HTTP) {
     const url = transformDockerUrl(query.url as string);
 
     // Ad-hoc connection: only the caller's own headers (see the SSE branch)
     const headers = getHttpHeaders(req, transportType);
 
-    const transport = new StreamableHTTPClientTransport(new URL(url), {
+    const transport = EitherProtocolTransport.http(new URL(url), {
       fetch: guardedFetch,
       requestInit: {
         headers,
       },
     });
     await transport.start();
-    return transport;
+    return { transport, serverUuid: null };
   } else {
     logger.error(`Invalid transport type: ${transportType}`);
     throw new Error("Invalid transport type specified");
@@ -512,12 +513,12 @@ serverRouter.get("/mcp", async (req, res) => {
 
 serverRouter.post("/mcp", async (req, res) => {
   const sessionId = req.headers["mcp-session-id"] as string | undefined;
-  let serverTransport: Transport | undefined;
   if (!sessionId) {
     try {
       logger.info("New StreamableHttp connection request");
+      let inspected: InspectedServer;
       try {
-        serverTransport = await createTransport(req);
+        inspected = await createTransport(req);
       } catch (error) {
         if (error instanceof InspectorAccessError) {
           res.status(error.status).json({ error: error.message });
@@ -537,40 +538,8 @@ serverRouter.post("/mcp", async (req, res) => {
 
       logger.info("Created StreamableHttp server transport");
 
-      // Set up crash detection for STDIO transports in StreamableHttp route
-      if (serverTransport instanceof ProcessManagedStdioTransport) {
-        serverTransport.onprocesscrash = async (exitCode, signal) => {
-          logger.warn(
-            `StreamableHttp STDIO process crashed with code: ${exitCode}, signal: ${signal}`,
-          );
-
-          // Try to extract server UUID from the command/args
-          const query = req.query;
-          const command = query.command as string;
-          const origArgs = shellParseArgs(query.args as string) as string[];
-
-          const serverUuid = await extractServerUuidFromStdioCommand(
-            command,
-            origArgs,
-          );
-
-          if (serverUuid) {
-            // Report crash to server pool
-            mcpServerPool
-              .handleServerCrashWithoutNamespace(serverUuid, exitCode, signal)
-              .catch((error) => {
-                logger.error(
-                  `Error reporting StreamableHttp STDIO crash to server pool for ${serverUuid}:`,
-                  error,
-                );
-              });
-          } else {
-            logger.warn(
-              `Could not determine server UUID for crashed StreamableHttp STDIO process: ${command} ${origArgs.join(" ")}`,
-            );
-          }
-        };
-      }
+      const serverTransport = inspected.transport;
+      watchForCrash(inspected);
 
       // Generate session ID upfront for better tracking
       const newSessionId = randomUUID();
@@ -582,9 +551,7 @@ serverRouter.post("/mcp", async (req, res) => {
           recordProxySessionOwner(sessionId, getPrincipal(req).userId, () =>
             cleanupSession(sessionId),
           );
-          if (serverTransport) {
-            serverTransports.set(sessionId, serverTransport);
-          }
+          inspectedServers.set(sessionId, inspected);
           logger.info("Client <-> Proxy  sessionId: " + sessionId);
         },
       });
@@ -626,7 +593,7 @@ serverRouter.post("/mcp", async (req, res) => {
         sessionId,
       ) as StreamableHTTPServerTransport;
       if (!transport) {
-        res.status(404).end("Transport not found for sessionId " + sessionId);
+        res.status(404).end("Session not found");
       } else {
         await (transport as StreamableHTTPServerTransport).handleRequest(
           req,
@@ -642,18 +609,14 @@ serverRouter.post("/mcp", async (req, res) => {
 
 serverRouter.delete("/mcp", async (req, res) => {
   const sessionId = req.headers["mcp-session-id"] as string | undefined;
-  const mcpServerName = (req.query.mcpServerName as string) || "Unknown Server";
-  logger.info(
-    `Received DELETE message for sessionId ${sessionId}, MCP server: ${mcpServerName}`,
-  );
+  logger.info(`Closing the inspector session ${sessionId}`);
 
   if (sessionId) {
     try {
-      const serverTransport = serverTransports.get(
-        sessionId,
-      ) as StreamableHTTPClientTransport;
+      const serverTransport = inspectedServers.get(sessionId)
+        ?.transport as EitherProtocolTransport;
       if (!serverTransport) {
-        res.status(404).end("Transport not found for sessionId " + sessionId);
+        res.status(404).end("Session not found");
         return;
       }
 
@@ -682,9 +645,9 @@ serverRouter.delete("/mcp", async (req, res) => {
 serverRouter.get("/stdio", async (req, res) => {
   try {
     logger.info("New STDIO connection request");
-    let serverTransport: Transport | undefined;
+    let inspected: InspectedServer;
     try {
-      serverTransport = await createTransport(req);
+      inspected = await createTransport(req);
       logger.info("Created server transport");
     } catch (error) {
       if (error instanceof InspectorAccessError) {
@@ -702,6 +665,9 @@ serverRouter.get("/stdio", async (req, res) => {
       throw error;
     }
 
+    const serverTransport = inspected.transport;
+    watchForCrash(inspected);
+
     const webAppTransport = new SSEServerTransport(
       "/mcp-proxy/server/message",
       res,
@@ -709,7 +675,7 @@ serverRouter.get("/stdio", async (req, res) => {
     logger.info("Created client transport");
 
     webAppTransports.set(webAppTransport.sessionId, webAppTransport);
-    serverTransports.set(webAppTransport.sessionId, serverTransport);
+    inspectedServers.set(webAppTransport.sessionId, inspected);
     recordProxySessionOwner(
       webAppTransport.sessionId,
       getPrincipal(req).userId,
@@ -735,80 +701,10 @@ serverRouter.get("/stdio", async (req, res) => {
 
     await webAppTransport.start();
 
-    const stdinTransport = serverTransport as ProcessManagedStdioTransport;
+    const stderr = processOf(serverTransport)?.stderr;
 
-    // Set up crash detection for the server pool
-    stdinTransport.onprocesscrash = async (exitCode, signal) => {
-      logger.warn(
-        `STDIO process crashed with code: ${exitCode}, signal: ${signal}`,
-      );
-
-      // Try to extract server UUID from the command/args
-      const query = req.query;
-      const command = query.command as string;
-      const origArgs = shellParseArgs(query.args as string) as string[];
-
-      logger.info(
-        `STDIO crash handler called for command: ${command} ${origArgs.join(" ")}`,
-      );
-
-      // For filesys server, the server UUID might be in the args or we need to derive it
-      // For now, we'll use a fallback approach to find the server UUID
-      const serverUuid = await extractServerUuidFromStdioCommand(
-        command,
-        origArgs,
-      );
-
-      if (serverUuid) {
-        logger.info(
-          `Reporting crash to server pool for server UUID: ${serverUuid}`,
-        );
-        // Report crash to server pool
-        mcpServerPool
-          .handleServerCrashWithoutNamespace(serverUuid, exitCode, signal)
-          .catch((error) => {
-            logger.error(
-              `Error reporting STDIO crash to server pool for ${serverUuid}:`,
-              error,
-            );
-          });
-      } else {
-        logger.warn(
-          `Could not determine server UUID for crashed STDIO process: ${command} ${origArgs.join(" ")}`,
-        );
-      }
-    };
-
-    // Monitor for quick failures and set cooldown
-    const commandStartTime = Date.now();
-    const QUICK_FAILURE_THRESHOLD = 5000; // 5 seconds
-
-    // Handle transport close events
-    stdinTransport.onclose = () => {
-      const runTime = Date.now() - commandStartTime;
-      if (runTime < QUICK_FAILURE_THRESHOLD) {
-        // Process failed quickly, likely a startup error
-        const query = req.query;
-        const command = query.command as string;
-        const origArgs = shellParseArgs(query.args as string) as string[];
-        const queryEnv = query.env ? JSON.parse(query.env as string) : {};
-        const resolvedQueryEnv = resolveEnvVariables(queryEnv);
-        const env = {
-          ...process.env,
-          ...defaultEnvironment,
-          ...resolvedQueryEnv,
-        };
-        const { cmd, args } = findActualExecutable(command, origArgs);
-
-        setStdioCooldown(cmd, args, env);
-        logger.info(
-          `STDIO process terminated quickly (${runTime}ms), setting cooldown: ${cmd} (${args.length} argument(s))`,
-        );
-      }
-    };
-
-    if (stdinTransport.stderr) {
-      stdinTransport.stderr.on("data", (chunk: Buffer) => {
+    if (stderr) {
+      stderr.on("data", (chunk: Buffer) => {
         const errorContent = chunk.toString();
         if (errorContent.includes("MODULE_NOT_FOUND")) {
           webAppTransport
@@ -834,22 +730,9 @@ serverRouter.get("/stdio", async (req, res) => {
             errorContent.includes("ENOENT") ||
             errorContent.includes("no such file or directory")
           ) {
-            const query = req.query;
-            const command = query.command as string;
-            const origArgs = shellParseArgs(query.args as string) as string[];
-            const queryEnv = query.env ? JSON.parse(query.env as string) : {};
-            const resolvedQueryEnv = resolveEnvVariables(queryEnv);
-            const env = {
-              ...process.env,
-              ...defaultEnvironment,
-              ...resolvedQueryEnv,
-            };
-            const { cmd, args } = findActualExecutable(command, origArgs);
-
-            setStdioCooldown(cmd, args, env);
-            logger.info(
-              `STDIO process reported startup error, setting cooldown: ${cmd} (${args.length} argument(s))`,
-            );
+            if (inspected.cooldownKey) {
+              setStdioCooldown(inspected.cooldownKey);
+            }
           }
 
           if (stderrHiddenTransports.has(serverTransport)) {
@@ -891,9 +774,9 @@ serverRouter.get("/sse", async (req, res) => {
     logger.info(
       "New SSE connection request. NOTE: The sse transport is deprecated and has been replaced by StreamableHttp",
     );
-    let serverTransport: Transport | undefined;
+    let inspected: InspectedServer | undefined;
     try {
-      serverTransport = await createTransport(req);
+      inspected = await createTransport(req);
     } catch (error) {
       if (error instanceof InspectorAccessError) {
         res.status(error.status).json({ error: error.message });
@@ -922,12 +805,15 @@ serverRouter.get("/sse", async (req, res) => {
           502,
           "The MCP server refused the connection: is it running?",
         );
+        return;
       } else {
         throw error;
       }
     }
 
-    if (serverTransport) {
+    if (inspected) {
+      const serverTransport = inspected.transport;
+      watchForCrash(inspected);
       const webAppTransport = new SSEServerTransport(
         "/mcp-proxy/server/message",
         res,
@@ -939,9 +825,7 @@ serverRouter.get("/sse", async (req, res) => {
         () => cleanupSession(webAppTransport.sessionId),
       );
       logger.info("Created client transport");
-      if (serverTransport) {
-        serverTransports.set(webAppTransport.sessionId, serverTransport);
-      }
+      inspectedServers.set(webAppTransport.sessionId, inspected);
       logger.info("Created server transport");
 
       // Handle cleanup when connection closes

@@ -15,6 +15,7 @@ export const ConfigKeyEnum = z.enum([
   "OIDC_GROUPS_CLAIM",
   "OIDC_SYNC_GROUPS",
   "OIDC_REQUIRE_GROUP_MATCH",
+  "MCP_UPDATE_SETTINGS",
 ]);
 
 // Config schema

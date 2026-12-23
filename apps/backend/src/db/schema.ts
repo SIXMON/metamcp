@@ -5,10 +5,17 @@ import type {
   Tool,
 } from "@modelcontextprotocol/sdk/types.js";
 import {
+  type Advisory,
   McpServerErrorStatusEnum,
   McpServerStatusEnum,
   McpServerTypeEnum,
+  type PackageRegistry,
+  type TemplateVariable,
+  type ToolDiff,
+  type UpdatePolicy,
   UpstreamTokenResponse,
+  type VersionChange,
+  type VersionEventKind,
 } from "@repo/zod-types";
 import { sql } from "drizzle-orm";
 import {
@@ -76,6 +83,54 @@ export const activityOutcomeEnum = pgEnum("activity_outcome", [
 // only the MCP traffic of a list of endpoints ("endpoints").
 export const apiKeyScopeEnum = pgEnum("api_key_scope", ["user", "endpoints"]);
 
+/** What several MCP servers have in common, with {{NAME}} for the rest. */
+export const mcpServerTemplatesTable = pgTable(
+  "mcp_server_templates",
+  {
+    uuid: uuid("uuid").primaryKey().defaultRandom(),
+    name: text("name").notNull(),
+    description: text("description"),
+    type: mcpServerTypeEnum("type").notNull(),
+    command: text("command"),
+    // Encrypted like the configuration of a server: nothing prevents a
+    // credential from being written here
+    args: encryptedText("args", "mcp_server_templates.args")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    env: encryptedStringMap("env", "mcp_server_templates.env")
+      .notNull()
+      .default(sql`'{}'::jsonb`),
+    url: encryptedText("url", "mcp_server_templates.url"),
+    bearerToken: encryptedText(
+      "bearer_token",
+      "mcp_server_templates.bearer_token",
+    ),
+    headers: encryptedStringMap("headers", "mcp_server_templates.headers")
+      .notNull()
+      .default(sql`'{}'::jsonb`),
+    forward_headers: jsonb("forward_headers")
+      .$type<{ [key: string]: string }>()
+      .notNull()
+      .default(sql`'{}'::jsonb`),
+    variables: jsonb("variables")
+      .$type<TemplateVariable[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    // null: the organisation's, for everyone who may add servers
+    user_id: text("user_id").references(() => usersTable.id, {
+      onDelete: "cascade",
+    }),
+    created_at: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updated_at: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [index("mcp_server_templates_user_id_idx").on(table.user_id)],
+);
+
 export const mcpServersTable = pgTable(
   "mcp_servers",
   {
@@ -114,10 +169,23 @@ export const mcpServersTable = pgTable(
     user_id: text("user_id").references(() => usersTable.id, {
       onDelete: "cascade",
     }),
+    // The configuration above is then the one of the template with these
+    // values: it is written again when either changes.
+    template_uuid: uuid("template_uuid").references(
+      () => mcpServerTemplatesTable.uuid,
+      { onDelete: "set null" },
+    ),
+    template_values: encryptedStringMap(
+      "template_values",
+      "mcp_servers.template_values",
+    )
+      .notNull()
+      .default(sql`'{}'::jsonb`),
   },
   (table) => [
     index("mcp_servers_type_idx").on(table.type),
     index("mcp_servers_user_id_idx").on(table.user_id),
+    index("mcp_servers_template_uuid_idx").on(table.template_uuid),
     index("mcp_servers_error_status_idx").on(table.error_status),
     // Allow same name for different users, but unique within user scope (including public)
     unique("mcp_servers_name_user_unique_idx").on(table.name, table.user_id),
@@ -165,6 +233,10 @@ export const oauthSessionsTable = pgTable(
     // on success (one-shot). NEVER returned to the frontend — the
     // serializer strips it.
     expected_state: text("expected_state"),
+    // Where the tokens came from. The refresh token and the client secret
+    // are only ever sent there: the server could otherwise announce another
+    // token endpoint later on, and collect them.
+    token_endpoint: text("token_endpoint"),
     created_at: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -873,3 +945,66 @@ export const mcpServerSnapshotsTable = pgTable("mcp_server_snapshots", {
     .notNull()
     .defaultNow(),
 });
+
+/** What MetaMCP knows of the package each MCP server runs, and its policy. */
+export const mcpServerUpdatesTable = pgTable("mcp_server_updates", {
+  mcp_server_uuid: uuid("mcp_server_uuid")
+    .primaryKey()
+    .references(() => mcpServersTable.uuid, { onDelete: "cascade" }),
+  policy: text("policy").$type<UpdatePolicy>().notNull().default("notify"),
+  auto_level: text("auto_level")
+    .$type<VersionChange>()
+    .notNull()
+    .default("minor"),
+  skipped_version: text("skipped_version"),
+  held_version: text("held_version"),
+  // The package these facts are about: they are ignored once the server runs
+  // another one
+  registry: text("registry").$type<PackageRegistry>(),
+  package_name: text("package_name"),
+  // Found on disk for servers that pin no version
+  installed_version: text("installed_version"),
+  latest_version: text("latest_version"),
+  latest_published_at: timestamp("latest_published_at", {
+    withTimezone: true,
+  }),
+  // The version `deprecated` and `advisories` are about
+  assessed_version: text("assessed_version"),
+  deprecated: text("deprecated"),
+  advisories: jsonb("advisories")
+    .$type<Advisory[]>()
+    .notNull()
+    .default(sql`'[]'::jsonb`),
+  repository_url: text("repository_url"),
+  // When a check started (one MetaMCP instance claims each) and succeeded
+  attempted_at: timestamp("attempted_at", { withTimezone: true }),
+  checked_at: timestamp("checked_at", { withTimezone: true }),
+  check_error: text("check_error"),
+});
+
+/** The versions each MCP server went through. */
+export const mcpServerVersionEventsTable = pgTable(
+  "mcp_server_version_events",
+  {
+    uuid: uuid("uuid").primaryKey().defaultRandom(),
+    mcp_server_uuid: uuid("mcp_server_uuid")
+      .notNull()
+      .references(() => mcpServersTable.uuid, { onDelete: "cascade" }),
+    created_at: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    kind: text("kind").$type<VersionEventKind>().notNull(),
+    automatic: boolean("automatic").notNull().default(false),
+    actor_name: text("actor_name"),
+    from_version: text("from_version"),
+    to_version: text("to_version"),
+    tool_diff: jsonb("tool_diff").$type<ToolDiff>(),
+    message: text("message"),
+  },
+  (table) => [
+    index("mcp_server_version_events_server_idx").on(
+      table.mcp_server_uuid,
+      table.created_at,
+    ),
+  ],
+);

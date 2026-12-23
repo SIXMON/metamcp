@@ -1,0 +1,196 @@
+{
+  "title": "Mises à jour des serveurs MCP",
+  "description": "Ce que chaque serveur exécute, ce qui a été publié depuis, et ce que MetaMCP en fait.",
+  "checkAll": "Vérifier maintenant",
+  "checkOne": "Vérifier maintenant",
+  "checking": "Vérification…",
+  "checked": {
+    "one": "{{count}} serveur vérifié",
+    "other": "{{count}} serveurs vérifiés"
+  },
+  "checkedWithFailures": {
+    "one": "{{count}} serveur vérifié, {{failed}} en échec",
+    "other": "{{count}} serveurs vérifiés, {{failed}} en échec"
+  },
+  "checkFailed": "La vérification a échoué",
+  "neverChecked": "Pas encore vérifié",
+  "filterLabel": "Afficher",
+  "filters": {
+    "all": "Tous les serveurs",
+    "update": "À mettre à jour",
+    "attention": "À examiner",
+    "unpinned": "Non épinglés",
+    "untracked": "Non suivis"
+  },
+  "columns": {
+    "server": "Serveur",
+    "version": "Version",
+    "status": "État",
+    "policy": "Quand une mise à jour sort",
+    "checked": "Dernière vérification",
+    "actions": "Actions"
+  },
+  "empty": {
+    "title": "Aucun serveur pour l'instant",
+    "description": "Les serveurs que vous ajoutez ou qui sont partagés avec vous apparaissent ici avec leur version.",
+    "filtered": "Aucun serveur ne correspond à ce filtre."
+  },
+  "loadError": "Les versions n'ont pas pu être chargées",
+  "retry": "Réessayer",
+  "status": {
+    "up_to_date": "À jour",
+    "update_available": "Mise à jour disponible",
+    "unknown": "Version inconnue",
+    "unchecked": "Pas encore vérifié",
+    "check_failed": "Vérification en échec",
+    "untracked": "Non suivi",
+    "held": "En attente de votre avis",
+    "skipped": "Version ignorée",
+    "running_trial": "Essai de {{version}}…",
+    "running_update": "Passage à {{version}}…"
+  },
+  "change": {
+    "patch": "correctif",
+    "minor": "mineure",
+    "major": "majeure"
+  },
+  "untracked": {
+    "remote": "Hébergé ailleurs : son opérateur le met à jour. MetaMCP note quand il change.",
+    "container": "Lancé depuis une image de conteneur : changez l'étiquette de l'image pour le mettre à jour.",
+    "not_from_registry": "Vient d'un dépôt, d'une adresse ou d'un dossier, sans version publiée à comparer.",
+    "custom_registry": "Indique son propre registre de paquets, que MetaMCP ne contacte pas.",
+    "command": "Lance un programme que MetaMCP ne peut pas relier à un paquet publié."
+  },
+  "pin": {
+    "none": "Non épinglé : une version plus récente peut démarrer à tout moment, sans essai. La mise à jour épingle la version.",
+    "tag": "Suit une étiquette : une version plus récente peut démarrer à tout moment, sans essai. La mise à jour épingle la version.",
+    "range": "Suit une plage de versions : une plus récente peut démarrer à tout moment, sans essai. La mise à jour épingle la version."
+  },
+  "notPinned": "Non épinglé",
+  "card": {
+    "title": "Version",
+    "current": "En service",
+    "latest": "Dernière",
+    "reported": "Annoncée par le serveur",
+    "package": "Paquet",
+    "unknown": "inconnue",
+    "published": "publiée {{when}}",
+    "source": "Code source",
+    "unknownHelp": "MetaMCP saura quelle version tourne une fois le serveur démarré ici."
+  },
+  "actions": {
+    "update": "Mettre à jour",
+    "review": "Examiner",
+    "chooseVersion": "Choisir une version",
+    "skip": "Ignorer cette version",
+    "unskip": "Ne plus l'ignorer",
+    "policyFailed": "Le réglage n'a pas pu être enregistré",
+    "pin": "Épingler une version"
+  },
+  "policy": {
+    "label": "Quand une mise à jour sort",
+    "notify": "Me prévenir",
+    "notifyHelp": "Affichée ici et dans le journal d'activité. Rien n'est installé.",
+    "auto": "L'installer",
+    "autoHelp": "Essayée d'abord. Mise en attente de votre avis si elle ne démarre pas ou change les outils au-delà des réglages.",
+    "ignore": "Ne rien faire",
+    "ignoreHelp": "Ce serveur n'est plus vérifié.",
+    "level": "Jusqu'à",
+    "levels": {
+      "patch": "Correctifs seulement",
+      "minor": "Nouvelles fonctions",
+      "major": "Toute version"
+    }
+  },
+  "deprecated": "Version retirée",
+  "advisories": {
+    "title": {
+      "one": "{{count}} vulnérabilité connue dans la version en service",
+      "other": "{{count}} vulnérabilités connues dans la version en service"
+    },
+    "short": {
+      "one": "{{count}} vulnérabilité connue",
+      "other": "{{count}} vulnérabilités connues"
+    }
+  },
+  "dialog": {
+    "title": "Changer la version de {{name}}",
+    "version": "Version à installer",
+    "prerelease": "préversion",
+    "withdrawn": "retirée",
+    "current": "en service",
+    "recent": "Publiée {{when}}. Les versions malveillantes sont en général repérées en quelques jours : mieux vaut peut-être attendre.",
+    "test": "Essayer",
+    "testing": "Démarrage de {{version}} à côté de la version en service. Le premier démarrage peut prendre quelques minutes, le temps du téléchargement.",
+    "updating": "Installation de {{version}}…",
+    "testHelp": "L'essai démarre cette version à part et compare ses outils. La version en service continue de tourner.",
+    "update": "Installer {{version}}",
+    "updateAnyway": "Installer quand même",
+    "close": "Fermer",
+    "testPassed": {
+      "one": "Elle démarre et propose {{count}} outil.",
+      "other": "Elle démarre et propose {{count}} outils."
+    },
+    "testFailed": "Cette version ne fonctionne pas ici. La version en service n'a pas été touchée.",
+    "updateFailed": "La mise à jour a échoué. La version en service n'a pas été touchée.",
+    "updated": "{{name}} exécute désormais {{version}}",
+    "startFailed": "Impossible de lancer l'opération",
+    "releasesFailed": "Les versions publiées n'ont pas pu être chargées"
+  },
+  "diff": {
+    "same": "Les outils sont les mêmes.",
+    "unknown": "Les outils de la version en service n'ont pas pu être lus : rien n'a été comparé.",
+    "added": "Ajoutés",
+    "removed": "Supprimés",
+    "changed": "Modifiés",
+    "breaking": "peut casser des appels existants",
+    "fields": {
+      "title": "titre",
+      "description": "description",
+      "inputSchema": "arguments",
+      "outputSchema": "résultat",
+      "annotations": "indications"
+    },
+    "summary": "Ajoutés : {{added}}, supprimés : {{removed}}, modifiés : {{changed}}",
+    "details": "Voir les outils",
+    "risk": "Les clients qui appellent ces outils tels qu'ils sont aujourd'hui risquent d'échouer.",
+    "label": "Changements des outils"
+  },
+  "history": {
+    "title": "Historique",
+    "empty": "Rien pour l'instant. Les mises à jour et les changements apparaîtront ici.",
+    "updated": "Mis à jour",
+    "update_failed": "Mise à jour en échec",
+    "update_held": "Mise à jour en attente",
+    "changed_upstream": "A changé de lui-même",
+    "automatic": "automatiquement",
+    "by": "par {{name}}",
+    "rollback": "Revenir à {{version}}",
+    "output": "Voir l'erreur"
+  },
+  "settings": {
+    "title": "Mises à jour des serveurs MCP",
+    "description": "Comment MetaMCP cherche les nouvelles versions, et ce que les mises à jour automatiques peuvent faire.",
+    "interval": "Vérifier chaque",
+    "intervalHelp": "MetaMCP interroge les registres npm et PyPI sur les paquets que vos serveurs exécutent.",
+    "intervals": {
+      "0": "Seulement à la demande",
+      "6": "6 heures",
+      "12": "12 heures",
+      "24": "Jour",
+      "168": "Semaine"
+    },
+    "minAge": "Ancienneté minimale des mises à jour automatiques",
+    "minAgeHelp": "En jours. Les versions malveillantes sont en général repérées et retirées dans les jours qui suivent leur publication.",
+    "holdOn": "Mettre en attente une mise à jour automatique qui",
+    "holdOnHelp": "Elle attend alors que quelqu'un examine ce qui change.",
+    "breaking": "supprime ou casse un outil",
+    "any": "modifie un outil, même sa description",
+    "vulnerabilities": "Rechercher les vulnérabilités connues",
+    "vulnerabilitiesHelp": "Envoie le nom et la version des paquets utilisés à osv.dev.",
+    "save": "Enregistrer",
+    "saved": "Réglages des mises à jour enregistrés",
+    "saveFailed": "Les réglages des mises à jour n'ont pas pu être enregistrés",
+    "hours": "{{count}} heures"
+  }
+}

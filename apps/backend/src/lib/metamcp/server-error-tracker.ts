@@ -12,6 +12,9 @@ export interface ServerCrashInfo {
   timestamp: Date;
 }
 
+/** A server that stayed up this long was working. */
+export const STABLE_UPTIME_MS = 5 * 60 * 1000;
+
 export class ServerErrorTracker {
   private static instance: ServerErrorTracker | null = null;
 
@@ -63,17 +66,23 @@ export class ServerErrorTracker {
   }
 
   /**
-   * Record a server crash and check if it should be marked as ERROR
+   * Record a server crash and check if it should be marked as ERROR.
+   * `uptimeMs`: how long the process had been connected. The attempts count
+   * the crashes of a server that does not stay up; one that ran well for a
+   * while before crashing starts over (three crashes in a month used to
+   * disable a server until an administrator reset it).
    */
   async recordServerCrash(
     serverUuid: string,
     exitCode: number | null,
     signal: string | null,
+    uptimeMs: number = 0,
   ): Promise<void> {
-    logger.info(`recordServerCrash called for server ${serverUuid}`);
-
     // Get current attempt count
-    const currentAttempts = this.crashAttempts.get(serverUuid) || 0;
+    const currentAttempts =
+      uptimeMs >= STABLE_UPTIME_MS
+        ? 0
+        : this.crashAttempts.get(serverUuid) || 0;
     const newAttempts = currentAttempts + 1;
 
     // Update crash attempts tracking

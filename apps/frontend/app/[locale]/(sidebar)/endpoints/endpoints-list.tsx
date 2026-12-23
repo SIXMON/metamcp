@@ -52,6 +52,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { hasAccessLevel, useAccess } from "@/hooks/useAccess";
+import { useCopy } from "@/hooks/useCopy";
 import { useTranslations } from "@/hooks/useTranslations";
 import { getAppUrl } from "@/lib/env";
 import { trpc } from "@/lib/trpc";
@@ -62,6 +63,7 @@ interface EndpointsListProps {
 
 export function EndpointsList({ onRefresh }: EndpointsListProps) {
   const { t } = useTranslations();
+  const copy = useCopy();
   const { me } = useAccess();
   const [sorting, setSorting] = useState<SortingState>([]);
   const [globalFilter, setGlobalFilter] = useState("");
@@ -164,8 +166,7 @@ export function EndpointsList({ onRefresh }: EndpointsListProps) {
                   className="h-2 w-2 p-0 hover:bg-muted"
                   onClick={() => {
                     const url = `${getAppUrl()}/metamcp/${endpoint.name}/sse`;
-                    navigator.clipboard.writeText(url);
-                    toast.success(t("endpoints:list.sseUrlCopied"));
+                    void copy(url, t("endpoints:list.sseUrlCopied"));
                   }}
                 >
                   <Copy className="h-2 w-2" />
@@ -181,8 +182,7 @@ export function EndpointsList({ onRefresh }: EndpointsListProps) {
                   className="h-2 w-2 p-0 hover:bg-muted"
                   onClick={() => {
                     const url = `${getAppUrl()}/metamcp/${endpoint.name}/mcp`;
-                    navigator.clipboard.writeText(url);
-                    toast.success(t("endpoints:list.shttpUrlCopied"));
+                    void copy(url, t("endpoints:list.shttpUrlCopied"));
                   }}
                 >
                   <Copy className="h-2 w-2" />
@@ -198,8 +198,7 @@ export function EndpointsList({ onRefresh }: EndpointsListProps) {
                   className="h-2 w-2 p-0 hover:bg-muted"
                   onClick={() => {
                     const url = `${getAppUrl()}/metamcp/${endpoint.name}/api`;
-                    navigator.clipboard.writeText(url);
-                    toast.success(t("endpoints:list.openApiUrlCopied"));
+                    void copy(url, t("endpoints:list.openApiUrlCopied"));
                   }}
                 >
                   <Copy className="h-2 w-2" />
@@ -215,8 +214,7 @@ export function EndpointsList({ onRefresh }: EndpointsListProps) {
                   className="h-2 w-2 p-0 hover:bg-muted"
                   onClick={() => {
                     const url = `${getAppUrl()}/metamcp/${endpoint.name}/api/openapi.json`;
-                    navigator.clipboard.writeText(url);
-                    toast.success(t("endpoints:list.openApiSchemaUrlCopied"));
+                    void copy(url, t("endpoints:list.openApiSchemaUrlCopied"));
                   }}
                 >
                   <Copy className="h-2 w-2" />
@@ -308,26 +306,22 @@ export function EndpointsList({ onRefresh }: EndpointsListProps) {
 
         const copyFullSseUrl = () => {
           const baseUrl = `${getAppUrl()}/metamcp/${endpoint.name}/sse`;
-          navigator.clipboard.writeText(baseUrl);
-          toast.success(t("endpoints:list.sseUrlCopied"));
+          void copy(baseUrl, t("endpoints:list.sseUrlCopied"));
         };
 
         const copyFullShttpUrl = () => {
           const baseUrl = `${getAppUrl()}/metamcp/${endpoint.name}/mcp`;
-          navigator.clipboard.writeText(baseUrl);
-          toast.success(t("endpoints:list.shttpUrlCopied"));
+          void copy(baseUrl, t("endpoints:list.shttpUrlCopied"));
         };
 
         const copyFullApiUrl = () => {
           const baseUrl = `${getAppUrl()}/metamcp/${endpoint.name}/api`;
-          navigator.clipboard.writeText(baseUrl);
-          toast.success(t("endpoints:list.openApiUrlCopied"));
+          void copy(baseUrl, t("endpoints:list.openApiUrlCopied"));
         };
 
         const copyFullOpenApiSchemaUrl = () => {
           const baseUrl = `${getAppUrl()}/metamcp/${endpoint.name}/api/openapi.json`;
-          navigator.clipboard.writeText(baseUrl);
-          toast.success(t("endpoints:list.openApiSchemaUrlCopied"));
+          void copy(baseUrl, t("endpoints:list.openApiSchemaUrlCopied"));
         };
 
         // API keys are only shown once, at creation: the copied URL carries a
@@ -340,8 +334,8 @@ export function EndpointsList({ onRefresh }: EndpointsListProps) {
         const copyFullSseUrlWithApiKey = () => {
           const apiKey = getApiKey();
           const baseUrl = `${getAppUrl()}/metamcp/${endpoint.name}/sse?api_key=${apiKey}`;
-          navigator.clipboard.writeText(baseUrl);
-          toast.success(
+          void copy(
+            baseUrl,
             t("endpoints:list.sseUrlWithApiKeyCopied"),
             replaceKeyHint,
           );
@@ -350,8 +344,8 @@ export function EndpointsList({ onRefresh }: EndpointsListProps) {
         const copyFullShttpUrlWithApiKey = () => {
           const apiKey = getApiKey();
           const baseUrl = `${getAppUrl()}/metamcp/${endpoint.name}/mcp?api_key=${apiKey}`;
-          navigator.clipboard.writeText(baseUrl);
-          toast.success(
+          void copy(
+            baseUrl,
             t("endpoints:list.shttpUrlWithApiKeyCopied"),
             replaceKeyHint,
           );
@@ -360,8 +354,8 @@ export function EndpointsList({ onRefresh }: EndpointsListProps) {
         const copyFullApiUrlWithApiKey = () => {
           const apiKey = getApiKey();
           const baseUrl = `${getAppUrl()}/metamcp/${endpoint.name}/api?api_key=${apiKey}`;
-          navigator.clipboard.writeText(baseUrl);
-          toast.success(
+          void copy(
+            baseUrl,
             t("endpoints:list.openApiUrlWithApiKeyCopied"),
             replaceKeyHint,
           );
@@ -370,8 +364,8 @@ export function EndpointsList({ onRefresh }: EndpointsListProps) {
         const copyFullOpenApiSchemaUrlWithApiKey = () => {
           const apiKey = getApiKey();
           const baseUrl = `${getAppUrl()}/metamcp/${endpoint.name}/api/openapi.json?api_key=${apiKey}`;
-          navigator.clipboard.writeText(baseUrl);
-          toast.success(
+          void copy(
+            baseUrl,
             t("endpoints:list.openApiSchemaUrlWithApiKeyCopied"),
             replaceKeyHint,
           );
@@ -392,9 +386,7 @@ export function EndpointsList({ onRefresh }: EndpointsListProps) {
                   {t("endpoints:list.editEndpoint")}
                 </DropdownMenuItem>
               )}
-              <DropdownMenuItem
-                onClick={() => navigator.clipboard.writeText(endpoint.uuid)}
-              >
+              <DropdownMenuItem onClick={() => copy(endpoint.uuid)}>
                 <Copy className="mr-2 h-4 w-4" />
                 {t("endpoints:list.copyEndpointUuid")}
               </DropdownMenuItem>

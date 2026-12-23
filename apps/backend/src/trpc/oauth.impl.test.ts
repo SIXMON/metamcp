@@ -13,7 +13,7 @@ vi.mock("../db/repositories", () => ({
   oauthSessionsRepository: {
     findByMcpServerUuid: vi.fn(),
     upsert: vi.fn(),
-    clearExpectedState: vi.fn(),
+    clearAuthorizationRequest: vi.fn(),
   },
   mcpServersRepository: {
     findByUuid: vi.fn(),
@@ -87,8 +87,8 @@ describe("oauthImplementations.exchangeToken", () => {
       findByMcpServerUuid: repos.oauthSessionsRepository
         .findByMcpServerUuid as ReturnType<typeof vi.fn>,
       upsert: repos.oauthSessionsRepository.upsert as ReturnType<typeof vi.fn>,
-      clearExpectedState: repos.oauthSessionsRepository
-        .clearExpectedState as ReturnType<typeof vi.fn>,
+      clearAuthorizationRequest: repos.oauthSessionsRepository
+        .clearAuthorizationRequest as ReturnType<typeof vi.fn>,
       findServerByUuid: repos.mcpServersRepository.findByUuid as ReturnType<
         typeof vi.fn
       >,
@@ -131,6 +131,7 @@ describe("oauthImplementations.exchangeToken", () => {
       uuid: "sess",
       mcp_server_uuid: SERVER_UUID,
       code_verifier: "PKCE_VERIFIER",
+      expected_state: "state-1",
       client_information: {
         client_id: "3MVG9.Salesforce",
         token_endpoint: "https://login.salesforce.com/services/oauth2/token",
@@ -166,7 +167,11 @@ describe("oauthImplementations.exchangeToken", () => {
       });
 
     const result = await oauthImplementations.exchangeToken(
-      { mcp_server_uuid: SERVER_UUID, code: "CODE_FROM_REDIRECT" },
+      {
+        mcp_server_uuid: SERVER_UUID,
+        code: "CODE_FROM_REDIRECT",
+        state: "state-1",
+      },
       principalFor(USER_ID),
     );
 
@@ -180,8 +185,98 @@ describe("oauthImplementations.exchangeToken", () => {
         expires_in: 3600,
         refresh_token: "RT_abc",
       }),
+      token_endpoint: expect.any(String),
     });
     fetchSpy.mockRestore();
+  });
+
+  describe("with an authorization server on another host", () => {
+    const ISSUER = "https://auth.example.com/";
+
+    const exchange = async (
+      iss: string | undefined,
+      metadata: Record<string, unknown> = {},
+    ) => {
+      const { oauthImplementations, findByMcpServerUuid, findServerByUuid } =
+        await loadModule();
+      findServerByUuid.mockResolvedValue(
+        ownedServer(SERVER_UUID, "https://mcp.example.com/mcp"),
+      );
+      findByMcpServerUuid.mockResolvedValue({
+        mcp_server_uuid: SERVER_UUID,
+        code_verifier: "PKCE_VERIFIER",
+        expected_state: "state-1",
+        // As the SDK stores it when the flow starts
+        client_information: { client_id: "c", issuer: ISSUER },
+        tokens: null,
+      });
+      const tokenRequests: string[] = [];
+      const fetchSpy = vi
+        .spyOn(globalThis, "fetch")
+        .mockImplementation(async (input, init) => {
+          const url = String(input);
+          if (init?.method === "POST") {
+            tokenRequests.push(url);
+            return jsonResponse(200, {
+              access_token: "AT",
+              token_type: "Bearer",
+            });
+          }
+          return url ===
+            "https://auth.example.com/.well-known/oauth-authorization-server"
+            ? jsonResponse(200, {
+                issuer: "https://auth.example.com",
+                authorization_endpoint: "https://auth.example.com/authorize",
+                token_endpoint: "https://auth.example.com/oauth/token",
+                response_types_supported: ["code"],
+                ...metadata,
+              })
+            : new Response("not found", { status: 404 });
+        });
+      const result = await oauthImplementations.exchangeToken(
+        {
+          mcp_server_uuid: SERVER_UUID,
+          code: "CODE",
+          state: "state-1",
+          iss,
+        },
+        principalFor(USER_ID),
+      );
+      fetchSpy.mockRestore();
+      return { result, tokenRequests };
+    };
+
+    it("asks that server for the tokens", async () => {
+      const { result, tokenRequests } = await exchange(
+        "https://auth.example.com",
+      );
+      expect(result.success).toBe(true);
+      expect(tokenRequests).toEqual(["https://auth.example.com/oauth/token"]);
+    });
+
+    it("accepts servers that do not say who they are", async () => {
+      expect((await exchange(undefined)).result.success).toBe(true);
+    });
+
+    it("sends the code nowhere when another server answered", async () => {
+      for (const attempt of [
+        await exchange("https://evil.example.com"),
+        // Whatever the metadata declare
+        await exchange("https://evil.example.com", {
+          issuer: "https://evil.example.com",
+        }),
+        // It said it would tell
+        await exchange(undefined, {
+          authorization_response_iss_parameter_supported: true,
+        }),
+      ]) {
+        expect(attempt.result).toMatchObject({
+          success: false,
+          error: "invalid_issuer",
+        });
+        expect(attempt.tokenRequests).toEqual([]);
+      }
+    });
   });
 
   it("returns the upstream OAuth error envelope on 400 instead of throwing", async () => {
@@ -198,6 +293,7 @@ describe("oauthImplementations.exchangeToken", () => {
     findByMcpServerUuid.mockResolvedValue({
       mcp_server_uuid: SERVER_UUID,
       code_verifier: "PKCE_VERIFIER",
+      expected_state: "state-1",
       client_information: {
         client_id: "3MVG9",
         token_endpoint: "https://login.salesforce.com/services/oauth2/token",
@@ -219,7 +315,7 @@ describe("oauthImplementations.exchangeToken", () => {
       });
 
     const result = await oauthImplementations.exchangeToken(
-      { mcp_server_uuid: SERVER_UUID, code: "BAD" },
+      { mcp_server_uuid: SERVER_UUID, code: "BAD", state: "state-1" },
       principalFor(USER_ID),
     );
 
@@ -237,7 +333,7 @@ describe("oauthImplementations.exchangeToken", () => {
     const { oauthImplementations, findServerByUuid } = await loadModule();
     findServerByUuid.mockResolvedValue(undefined);
     const result = await oauthImplementations.exchangeToken(
-      { mcp_server_uuid: SERVER_UUID, code: "C" },
+      { mcp_server_uuid: SERVER_UUID, code: "C", state: "state-1" },
       principalFor(USER_ID),
     );
     expect(result.success).toBe(false);
@@ -250,7 +346,7 @@ describe("oauthImplementations.exchangeToken", () => {
       ownedServer(SERVER_UUID, "https://api.example.com/mcp", "other-user"),
     );
     const result = await oauthImplementations.exchangeToken(
-      { mcp_server_uuid: SERVER_UUID, code: "C" },
+      { mcp_server_uuid: SERVER_UUID, code: "C", state: "state-1" },
       principalFor(USER_ID),
     );
     expect(result.success).toBe(false);
@@ -265,7 +361,7 @@ describe("oauthImplementations.exchangeToken", () => {
     testShares.push({ userId: USER_ID, groupUuid: null, level: "use" });
     try {
       const result = await oauthImplementations.exchangeToken(
-        { mcp_server_uuid: SERVER_UUID, code: "C" },
+        { mcp_server_uuid: SERVER_UUID, code: "C", state: "state-1" },
         principalFor(USER_ID),
       );
       expect(result.success).toBe(false);
@@ -284,7 +380,7 @@ describe("oauthImplementations.exchangeToken", () => {
     findByMcpServerUuid.mockResolvedValue(undefined);
 
     const result = await oauthImplementations.exchangeToken(
-      { mcp_server_uuid: SERVER_UUID, code: "C" },
+      { mcp_server_uuid: SERVER_UUID, code: "C", state: "state-1" },
       principalFor(USER_ID),
     );
     expect(result.success).toBe(false);
@@ -305,7 +401,7 @@ describe("oauthImplementations.exchangeToken", () => {
     });
 
     const result = await oauthImplementations.exchangeToken(
-      { mcp_server_uuid: SERVER_UUID, code: "C" },
+      { mcp_server_uuid: SERVER_UUID, code: "C", state: "state-1" },
       principalFor(USER_ID),
     );
     expect(result.success).toBe(false);
@@ -321,12 +417,13 @@ describe("oauthImplementations.exchangeToken", () => {
     findByMcpServerUuid.mockResolvedValue({
       mcp_server_uuid: SERVER_UUID,
       code_verifier: "verifier",
+      expected_state: "state-1",
       client_information: {},
       tokens: null,
     });
 
     const result = await oauthImplementations.exchangeToken(
-      { mcp_server_uuid: SERVER_UUID, code: "C" },
+      { mcp_server_uuid: SERVER_UUID, code: "C", state: "state-1" },
       principalFor(USER_ID),
     );
     expect(result.success).toBe(false);
@@ -357,8 +454,8 @@ describe("exchangeToken redirect_uri byte-match", () => {
       findByMcpServerUuid: repos.oauthSessionsRepository
         .findByMcpServerUuid as ReturnType<typeof vi.fn>,
       upsert: repos.oauthSessionsRepository.upsert as ReturnType<typeof vi.fn>,
-      clearExpectedState: repos.oauthSessionsRepository
-        .clearExpectedState as ReturnType<typeof vi.fn>,
+      clearAuthorizationRequest: repos.oauthSessionsRepository
+        .clearAuthorizationRequest as ReturnType<typeof vi.fn>,
       findServerByUuid: repos.mcpServersRepository.findByUuid as ReturnType<
         typeof vi.fn
       >,
@@ -413,6 +510,7 @@ describe("exchangeToken redirect_uri byte-match", () => {
     findByMcpServerUuid.mockResolvedValue({
       mcp_server_uuid: "00000000-0000-0000-0000-000000000fff",
       code_verifier: "v",
+      expected_state: "state-1",
       client_information: {
         client_id: "c",
         token_endpoint: "https://upstream/token",
@@ -441,6 +539,7 @@ describe("exchangeToken redirect_uri byte-match", () => {
       {
         mcp_server_uuid: "00000000-0000-0000-0000-000000000fff",
         code: "C",
+        state: "state-1",
       },
       principalFor(USER_ID),
     );
@@ -467,8 +566,8 @@ describe("oauthImplementations.refreshToken", () => {
       findByMcpServerUuid: repos.oauthSessionsRepository
         .findByMcpServerUuid as ReturnType<typeof vi.fn>,
       upsert: repos.oauthSessionsRepository.upsert as ReturnType<typeof vi.fn>,
-      clearExpectedState: repos.oauthSessionsRepository
-        .clearExpectedState as ReturnType<typeof vi.fn>,
+      clearAuthorizationRequest: repos.oauthSessionsRepository
+        .clearAuthorizationRequest as ReturnType<typeof vi.fn>,
       findServerByUuid: repos.mcpServersRepository.findByUuid as ReturnType<
         typeof vi.fn
       >,
@@ -550,6 +649,7 @@ describe("oauthImplementations.refreshToken", () => {
         access_token: "AT_new",
         refresh_token: "RT_original",
       }),
+      token_endpoint: expect.any(String),
     });
     fetchSpy.mockRestore();
   });
@@ -603,8 +703,8 @@ describe("exchangeToken state CSRF validation", () => {
       findByMcpServerUuid: repos.oauthSessionsRepository
         .findByMcpServerUuid as ReturnType<typeof vi.fn>,
       upsert: repos.oauthSessionsRepository.upsert as ReturnType<typeof vi.fn>,
-      clearExpectedState: repos.oauthSessionsRepository
-        .clearExpectedState as ReturnType<typeof vi.fn>,
+      clearAuthorizationRequest: repos.oauthSessionsRepository
+        .clearAuthorizationRequest as ReturnType<typeof vi.fn>,
       findServerByUuid: repos.mcpServersRepository.findByUuid as ReturnType<
         typeof vi.fn
       >,
@@ -646,12 +746,12 @@ describe("exchangeToken state CSRF validation", () => {
     );
   });
 
-  it("expected_state null in DB → exchange proceeds (back-compat for in-flight pre-fix flows)", async () => {
+  it("no flow in progress (expected_state null) → returns invalid_state, no upstream POST", async () => {
     const {
       oauthImplementations,
       findByMcpServerUuid,
       upsert,
-      clearExpectedState,
+      clearAuthorizationRequest,
       findServerByUuid,
     } = await loadModule();
     findServerByUuid.mockResolvedValue(
@@ -669,7 +769,7 @@ describe("exchangeToken state CSRF validation", () => {
       expected_state: null,
     });
     upsert.mockResolvedValue({});
-    clearExpectedState.mockResolvedValue({});
+    clearAuthorizationRequest.mockResolvedValue({});
 
     const fetchSpy = vi
       .spyOn(globalThis, "fetch")
@@ -680,20 +780,18 @@ describe("exchangeToken state CSRF validation", () => {
       principalFor(USER_ID),
     );
 
-    expect(result.success).toBe(true);
-    expect(upsert).toHaveBeenCalledTimes(1);
-    // Clear still runs to belt-and-braces against a future authorize seeding
-    // expected_state on this row.
-    expect(clearExpectedState).toHaveBeenCalledTimes(1);
+    expect(result).toMatchObject({ success: false, error: "invalid_state" });
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(upsert).not.toHaveBeenCalled();
     fetchSpy.mockRestore();
   });
 
-  it("expected_state matches input.state → exchange proceeds, clearExpectedState called once", async () => {
+  it("expected_state matches input.state → exchange proceeds, clearAuthorizationRequest called once", async () => {
     const {
       oauthImplementations,
       findByMcpServerUuid,
       upsert,
-      clearExpectedState,
+      clearAuthorizationRequest,
       findServerByUuid,
     } = await loadModule();
     findServerByUuid.mockResolvedValue(
@@ -710,7 +808,7 @@ describe("exchangeToken state CSRF validation", () => {
       expected_state: "the-nonce",
     });
     upsert.mockResolvedValue({});
-    clearExpectedState.mockResolvedValue({});
+    clearAuthorizationRequest.mockResolvedValue({});
 
     const fetchSpy = vi
       .spyOn(globalThis, "fetch")
@@ -722,8 +820,8 @@ describe("exchangeToken state CSRF validation", () => {
     );
 
     expect(result.success).toBe(true);
-    expect(clearExpectedState).toHaveBeenCalledWith(SERVER_UUID);
-    expect(clearExpectedState).toHaveBeenCalledTimes(1);
+    expect(clearAuthorizationRequest).toHaveBeenCalledWith(SERVER_UUID);
+    expect(clearAuthorizationRequest).toHaveBeenCalledTimes(1);
     fetchSpy.mockRestore();
   });
 
@@ -732,7 +830,7 @@ describe("exchangeToken state CSRF validation", () => {
       oauthImplementations,
       findByMcpServerUuid,
       upsert,
-      clearExpectedState,
+      clearAuthorizationRequest,
       findServerByUuid,
     } = await loadModule();
     findServerByUuid.mockResolvedValue(
@@ -759,7 +857,7 @@ describe("exchangeToken state CSRF validation", () => {
     }
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(upsert).not.toHaveBeenCalled();
-    expect(clearExpectedState).not.toHaveBeenCalled();
+    expect(clearAuthorizationRequest).not.toHaveBeenCalled();
     fetchSpy.mockRestore();
   });
 
@@ -768,7 +866,7 @@ describe("exchangeToken state CSRF validation", () => {
       oauthImplementations,
       findByMcpServerUuid,
       upsert,
-      clearExpectedState,
+      clearAuthorizationRequest,
       findServerByUuid,
     } = await loadModule();
     findServerByUuid.mockResolvedValue(
@@ -795,7 +893,7 @@ describe("exchangeToken state CSRF validation", () => {
     }
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(upsert).not.toHaveBeenCalled();
-    expect(clearExpectedState).not.toHaveBeenCalled();
+    expect(clearAuthorizationRequest).not.toHaveBeenCalled();
     fetchSpy.mockRestore();
   });
 
@@ -804,7 +902,7 @@ describe("exchangeToken state CSRF validation", () => {
       oauthImplementations,
       findByMcpServerUuid,
       upsert,
-      clearExpectedState,
+      clearAuthorizationRequest,
       findServerByUuid,
     } = await loadModule();
     findServerByUuid.mockResolvedValue(
@@ -849,7 +947,7 @@ describe("exchangeToken state CSRF validation", () => {
     expect(upsert).not.toHaveBeenCalled();
     // Crucial: on upstream error the state nonce is NOT cleared so the user
     // can retry the exchange without re-running the authorize flow.
-    expect(clearExpectedState).not.toHaveBeenCalled();
+    expect(clearAuthorizationRequest).not.toHaveBeenCalled();
     fetchSpy.mockRestore();
   });
 

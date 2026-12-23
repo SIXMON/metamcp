@@ -198,6 +198,38 @@ export class McpServersRepository {
     }
   }
 
+  /**
+   * Replaces the arguments of a STDIO server, unless what it runs changed
+   * since `expected` was read (undefined then). They are encrypted: only the
+   * application can compare them.
+   */
+  async replaceArgs(
+    expected: Pick<DatabaseMcpServer, "uuid" | "command" | "args">,
+    args: string[],
+  ): Promise<DatabaseMcpServer | undefined> {
+    return db.transaction(async (tx) => {
+      const [current] = await tx
+        .select()
+        .from(mcpServersTable)
+        .where(eq(mcpServersTable.uuid, expected.uuid))
+        .for("update");
+      if (
+        !current ||
+        current.type !== "STDIO" ||
+        current.command !== expected.command ||
+        JSON.stringify(current.args) !== JSON.stringify(expected.args)
+      ) {
+        return undefined;
+      }
+      const [updated] = await tx
+        .update(mcpServersTable)
+        .set({ args })
+        .where(eq(mcpServersTable.uuid, expected.uuid))
+        .returning();
+      return updated;
+    });
+  }
+
   async bulkCreate(
     servers: McpServerCreateInput[],
   ): Promise<DatabaseMcpServer[]> {

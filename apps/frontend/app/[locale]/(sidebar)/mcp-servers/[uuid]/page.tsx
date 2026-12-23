@@ -25,8 +25,10 @@ import { OwnerLabel } from "@/components/access/owner-label";
 import { ReadOnlyBanner } from "@/components/access/read-only-banner";
 import { ShareDialog } from "@/components/access/share-dialog";
 import { EditMcpServer } from "@/components/edit-mcp-server";
+import { VersionCard } from "@/components/mcp-updates/version-card";
 import { ServerDetailsSkeleton } from "@/components/skeletons/server-details-skeleton";
 import { ToolManagementSkeleton } from "@/components/skeletons/tool-management-skeleton";
+import { FollowedTemplate } from "@/components/templates/followed-template";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -121,6 +123,7 @@ export default function McpServerDetailPage({
       if (result.success) {
         // Invalidate the list cache since server was deleted
         utils.frontend.mcpServers.list.invalidate();
+        utils.frontend.namespaces.invalidate();
         toast.success(t("mcp-servers:list.deleteServerSuccess"));
         // Navigate back to the servers list
         router.push("/mcp-servers");
@@ -209,7 +212,7 @@ export default function McpServerDetailPage({
       return;
     }
     if (connection.connectionStatus === "connected") {
-      connection.disconnect();
+      connection.disconnect().then(() => connection.connect());
     } else {
       connection.connect();
     }
@@ -346,14 +349,14 @@ export default function McpServerDetailPage({
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <Link href="/mcp-servers">
           <Button variant="ghost" size="sm">
             <ArrowLeft className="h-4 w-4 mr-2" />
             {t("mcp-servers:detail.backToServers")}
           </Button>
         </Link>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {can("inspector.use") && (
             <Button
               variant="outline"
@@ -516,6 +519,10 @@ export default function McpServerDetailPage({
             )}
           </div>
         </div>
+
+        <FollowedTemplate server={server} />
+
+        <VersionCard uuid={server.uuid} />
 
         {/* Server Details */}
         {server ? (

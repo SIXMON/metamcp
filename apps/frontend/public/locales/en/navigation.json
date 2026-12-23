@@ -16,5 +16,7 @@
   "groups": "Groups",
   "roles": "Roles & permissions",
   "sso": "Single sign-on",
-  "activity": "Activity log"
+  "activity": "Activity log",
+  "updates": "Updates",
+  "usage": "Usage"
 }

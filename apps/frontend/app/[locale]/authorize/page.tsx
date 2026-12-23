@@ -65,6 +65,11 @@ function ConsentForm() {
   }
 
   const busy = decide.isPending || decision !== null;
+  const warning = client.redirectsToOwnComputer
+    ? t("auth:consent.warningOwnComputer")
+    : client.publishedBy
+      ? t("auth:consent.warningPublished", { host: client.publishedBy })
+      : t("auth:consent.warning");
 
   return (
     <div className="space-y-6">
@@ -106,17 +111,29 @@ function ConsentForm() {
           <dt className="text-muted-foreground">{t("auth:consent.access")}</dt>
           <dd>{t("auth:consent.accessDescription")}</dd>
         </div>
-        <div className="flex items-baseline justify-between gap-4">
-          <dt className="text-muted-foreground">
-            {t("auth:consent.registered")}
-          </dt>
-          <dd>
-            {formatDistanceToNow(new Date(client.registeredAt), {
-              addSuffix: true,
-              locale: dateLocale(locale),
-            })}
-          </dd>
-        </div>
+        {client.publishedBy && (
+          <div className="flex items-baseline justify-between gap-4">
+            <dt className="shrink-0 text-muted-foreground">
+              {t("auth:consent.publishedBy")}
+            </dt>
+            <dd className="break-all text-right font-medium">
+              {client.publishedBy}
+            </dd>
+          </div>
+        )}
+        {client.registeredAt && (
+          <div className="flex items-baseline justify-between gap-4">
+            <dt className="text-muted-foreground">
+              {t("auth:consent.registered")}
+            </dt>
+            <dd>
+              {formatDistanceToNow(new Date(client.registeredAt), {
+                addSuffix: true,
+                locale: dateLocale(locale),
+              })}
+            </dd>
+          </div>
+        )}
       </dl>
 
       <div
@@ -124,7 +141,7 @@ function ConsentForm() {
         className="flex gap-3 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-900 dark:text-amber-200"
       >
         <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-        <p>{t("auth:consent.warning")}</p>
+        <p>{warning}</p>
       </div>
 
       {decide.isError && (

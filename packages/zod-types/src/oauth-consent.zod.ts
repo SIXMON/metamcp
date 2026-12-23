@@ -15,8 +15,13 @@ export const OAuthConsentDescriptionSchema = z.object({
   redirectUri: z.string(),
   /** Where the code is sent: shown prominently to the user. */
   redirectOrigin: z.string(),
+  /** That is a program running on the user's own computer. */
+  redirectsToOwnComputer: z.boolean(),
   scope: z.string(),
-  registeredAt: z.string(),
+  /** Host that vouches for the client; null when it registered itself. */
+  publishedBy: z.string().nullable(),
+  /** When the client registered itself; null when a host vouches for it. */
+  registeredAt: z.string().nullable(),
 });
 export type OAuthConsentDescription = z.infer<
   typeof OAuthConsentDescriptionSchema

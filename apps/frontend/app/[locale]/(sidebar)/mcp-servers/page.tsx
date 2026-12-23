@@ -6,7 +6,8 @@ import {
   createServerFormSchema,
   McpServerTypeEnum,
 } from "@repo/zod-types";
-import { ChevronDown, Plus, Server } from "lucide-react";
+import { ChevronDown, LayoutTemplate, Plus, Server } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -40,7 +41,12 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useAccess } from "@/hooks/useAccess";
 import { useTranslations } from "@/hooks/useTranslations";
-import { parseArgs, parseKeyValueLines } from "@/lib/server-config-text";
+import { getLocalizedPath } from "@/lib/i18n";
+import {
+  parseArgs,
+  parseForwardHeaders,
+  parseKeyValueLines,
+} from "@/lib/server-config-text";
 import { trpc } from "@/lib/trpc";
 import { createTranslatedZodResolver } from "@/lib/zod-resolver";
 
@@ -48,7 +54,7 @@ import { ExportImportButtons } from "./export-import-buttons";
 import { McpServersList } from "./mcp-servers-list";
 
 export default function McpServersPage() {
-  const { t } = useTranslations();
+  const { t, locale } = useTranslations();
   const { isAdmin, can } = useAccess();
   const canCreate = can("mcp_servers.create");
   const canCreateStdio = can("mcp_servers.create_stdio");
@@ -85,6 +91,7 @@ export default function McpServersPage() {
       if (data.success) {
         // Invalidate and refetch the server list
         utils.frontend.mcpServers.list.invalidate();
+        utils.frontend.mcpUpdates.invalidate();
         setIsDialogOpen(false);
         form.reset();
         toast.success(t("mcp-servers:serverCreated"));
@@ -107,30 +114,6 @@ export default function McpServersPage() {
 
     // KEY=VALUE lines, values kept as typed
     const headersObject = parseKeyValueLines(data.headers ?? "");
-
-    // Parse forward_headers string into record
-    // Each line is either "HeaderName" (1:1) or "ClientHeader=ServerHeader" (rename)
-    const forwardHeadersRecord: Record<string, string> = {};
-    if (data.forward_headers) {
-      const lines = data.forward_headers
-        .trim()
-        .split("\n")
-        .map((h) => h.trim())
-        .filter((h) => h.length > 0);
-      for (const line of lines) {
-        const eqIdx = line.indexOf("=");
-        if (eqIdx === -1) {
-          // Bare name: 1:1 mapping
-          forwardHeadersRecord[line] = line;
-        } else {
-          const clientName = line.slice(0, eqIdx).trim();
-          const serverName = line.slice(eqIdx + 1).trim();
-          if (clientName && serverName) {
-            forwardHeadersRecord[clientName] = serverName;
-          }
-        }
-      }
-    }
 
     // Only attach the pre-registered OAuth payload for HTTP-style servers,
     // and only when the user actually filled in client_id.
@@ -161,7 +144,7 @@ export default function McpServersPage() {
       url: data.url,
       bearerToken: data.bearerToken,
       headers: headersObject,
-      forward_headers: forwardHeadersRecord,
+      forward_headers: parseForwardHeaders(data.forward_headers ?? ""),
       user_id: data.user_id,
       oauth_client_info: oauthClientInfo,
     };
@@ -171,7 +154,7 @@ export default function McpServersPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex items-center gap-3">
           <Server className="h-8 w-8 text-primary" />
           <div>
@@ -183,7 +166,13 @@ export default function McpServersPage() {
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" asChild>
+            <Link href={getLocalizedPath("/mcp-servers/templates", locale)}>
+              <LayoutTemplate aria-hidden />
+              {t("templates:title")}
+            </Link>
+          </Button>
           <ExportImportButtons canImport={canCreate} />
           {canCreate && (
             <Dialog
@@ -216,7 +205,7 @@ export default function McpServersPage() {
                 <Form {...form}>
                   <form
                     onSubmit={form.handleSubmit(onSubmit)}
-                    className="space-y-4"
+                    className="min-w-0 space-y-4"
                   >
                     <FormField
                       control={form.control}

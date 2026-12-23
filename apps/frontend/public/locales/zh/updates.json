@@ -1,0 +1,181 @@
+{
+  "title": "MCP 服务器更新",
+  "description": "每个服务器运行的版本、之后发布的新版本，以及 MetaMCP 的处理方式。",
+  "checkAll": "立即检查",
+  "checkOne": "立即检查",
+  "checking": "正在检查…",
+  "checked": "已检查 {{count}} 个服务器",
+  "checkedWithFailures": "已检查 {{count}} 个服务器，{{failed}} 个失败",
+  "checkFailed": "检查失败",
+  "neverChecked": "尚未检查",
+  "filterLabel": "显示",
+  "filters": {
+    "all": "所有服务器",
+    "update": "待更新",
+    "attention": "需要关注",
+    "unpinned": "未锁定版本",
+    "untracked": "未跟踪"
+  },
+  "columns": {
+    "server": "服务器",
+    "version": "版本",
+    "status": "状态",
+    "policy": "有更新时",
+    "checked": "上次检查",
+    "actions": "操作"
+  },
+  "empty": {
+    "title": "还没有服务器",
+    "description": "您添加的或与您共享的服务器会连同其版本显示在这里。",
+    "filtered": "没有符合此筛选条件的服务器。"
+  },
+  "loadError": "无法加载版本信息",
+  "retry": "重试",
+  "status": {
+    "up_to_date": "已是最新",
+    "update_available": "有可用更新",
+    "unknown": "版本未知",
+    "unchecked": "尚未检查",
+    "check_failed": "检查失败",
+    "untracked": "未跟踪",
+    "held": "等待您审核",
+    "skipped": "已跳过该版本",
+    "running_trial": "正在测试 {{version}}…",
+    "running_update": "正在更新到 {{version}}…"
+  },
+  "change": {
+    "patch": "修订",
+    "minor": "次要",
+    "major": "主要"
+  },
+  "untracked": {
+    "remote": "托管在别处：由其运营者更新。MetaMCP 会记录其变化。",
+    "container": "从容器镜像运行：更改镜像标签即可更新。",
+    "not_from_registry": "来自代码仓库、网址或文件夹，没有可比较的已发布版本。",
+    "custom_registry": "指定了自己的软件包注册表，MetaMCP 不会访问它。",
+    "command": "运行的程序无法与已发布的软件包对应。"
+  },
+  "pin": {
+    "none": "未锁定版本：较新的版本随时可能未经测试就启动。更新会锁定版本。",
+    "tag": "跟随标签：较新的版本随时可能未经测试就启动。更新会锁定版本。",
+    "range": "跟随版本范围：较新的版本随时可能未经测试就启动。更新会锁定版本。"
+  },
+  "notPinned": "未锁定",
+  "card": {
+    "title": "版本",
+    "current": "运行中",
+    "latest": "最新",
+    "reported": "服务器自报",
+    "package": "软件包",
+    "unknown": "未知",
+    "published": "发布于 {{when}}",
+    "source": "源代码",
+    "unknownHelp": "服务器在此启动后，MetaMCP 即可得知运行的版本。"
+  },
+  "actions": {
+    "update": "更新",
+    "review": "审核",
+    "chooseVersion": "选择版本",
+    "skip": "跳过此版本",
+    "unskip": "取消跳过",
+    "policyFailed": "无法保存设置",
+    "pin": "锁定版本"
+  },
+  "policy": {
+    "label": "有更新时",
+    "notify": "通知我",
+    "notifyHelp": "显示在此处和活动日志中，不会安装任何内容。",
+    "auto": "自动安装",
+    "autoHelp": "先进行测试。若无法启动，或对工具的更改超出设置允许的范围，则保留待您审核。",
+    "ignore": "不处理",
+    "ignoreHelp": "不再检查此服务器。",
+    "level": "最多到",
+    "levels": {
+      "patch": "仅修复",
+      "minor": "新功能",
+      "major": "任何版本"
+    }
+  },
+  "deprecated": "版本已撤回",
+  "advisories": {
+    "title": "当前运行的版本有 {{count}} 个已知漏洞",
+    "short": "{{count}} 个已知漏洞"
+  },
+  "dialog": {
+    "title": "更改 {{name}} 的版本",
+    "version": "要安装的版本",
+    "prerelease": "预发布",
+    "withdrawn": "已撤回",
+    "current": "运行中",
+    "recent": "发布于 {{when}}。恶意版本通常会在几天内被发现，建议稍作等待。",
+    "test": "测试",
+    "testing": "正在当前版本旁启动 {{version}}。首次启动需要下载，可能需要几分钟。",
+    "updating": "正在安装 {{version}}…",
+    "testHelp": "测试会单独启动此版本并比较其工具，当前版本继续运行。",
+    "update": "安装 {{version}}",
+    "updateAnyway": "仍然安装",
+    "close": "关闭",
+    "testPassed": "可以启动，提供 {{count}} 个工具。",
+    "testFailed": "此版本在这里无法工作。当前版本未受影响。",
+    "updateFailed": "更新失败。当前版本未受影响。",
+    "updated": "{{name}} 现在运行 {{version}}",
+    "startFailed": "无法开始此操作",
+    "releasesFailed": "无法加载已发布的版本"
+  },
+  "diff": {
+    "same": "工具没有变化。",
+    "unknown": "无法读取当前版本的工具，因此未进行比较。",
+    "added": "新增",
+    "removed": "移除",
+    "changed": "更改",
+    "breaking": "可能破坏现有调用",
+    "fields": {
+      "title": "标题",
+      "description": "描述",
+      "inputSchema": "参数",
+      "outputSchema": "结果",
+      "annotations": "提示"
+    },
+    "summary": "新增 {{added}}，移除 {{removed}}，更改 {{changed}}",
+    "details": "查看工具",
+    "risk": "按现有方式调用这些工具的客户端可能会失败。",
+    "label": "工具变更"
+  },
+  "history": {
+    "title": "历史记录",
+    "empty": "暂无内容。更新和变化会显示在这里。",
+    "updated": "已更新",
+    "update_failed": "更新失败",
+    "update_held": "更新已保留",
+    "changed_upstream": "自行发生变化",
+    "automatic": "自动",
+    "by": "由 {{name}}",
+    "rollback": "回到 {{version}}",
+    "output": "查看错误"
+  },
+  "settings": {
+    "title": "MCP 服务器更新",
+    "description": "MetaMCP 如何查找新版本，以及自动更新可以做什么。",
+    "interval": "检查间隔",
+    "intervalHelp": "MetaMCP 会向 npm 和 PyPI 注册表查询您的服务器所运行的软件包。",
+    "intervals": {
+      "0": "仅按需",
+      "6": "6 小时",
+      "12": "12 小时",
+      "24": "每天",
+      "168": "每周"
+    },
+    "minAge": "自动更新的最短发布时间",
+    "minAgeHelp": "以天为单位。恶意版本通常会在发布后几天内被发现并撤回。",
+    "holdOn": "在以下情况保留自动更新",
+    "holdOnHelp": "随后等待有人审核更改内容。",
+    "breaking": "移除或破坏某个工具",
+    "any": "更改任何工具，包括其描述",
+    "vulnerabilities": "查找已知漏洞",
+    "vulnerabilitiesHelp": "将所用软件包的名称和版本发送到 osv.dev。",
+    "save": "保存",
+    "saved": "更新设置已保存",
+    "saveFailed": "无法保存更新设置",
+    "hours": "{{count}} 小时"
+  }
+}

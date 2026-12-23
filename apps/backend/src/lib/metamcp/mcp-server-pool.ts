@@ -1,3 +1,4 @@
+import { ErrorCode, McpError } from "@modelcontextprotocol/sdk/types.js";
 import { ServerParameters } from "@repo/zod-types";
 
 import logger from "@/utils/logger";
@@ -52,6 +53,24 @@ export function poolOptionsFromEnv(
   };
 }
 
+/** What a connection was opened with. */
+interface ConnectionOrigin {
+  /** Configuration of the server at that time (see configGenerations) */
+  generation: number;
+  /** It carries the headers, hence the credentials, of one client */
+  carriesClientHeaders: boolean;
+  openedAt: number;
+}
+
+/** A connection being opened for a client session. */
+interface Opening {
+  sessionId: string;
+  serverUuid: string;
+  /** The session ended meanwhile: do not give it the connection */
+  abandoned: boolean;
+  promise: Promise<ConnectedClient | undefined>;
+}
+
 export class McpServerPool {
   // Singleton instance
   private static instance: McpServerPool | null = null;
@@ -88,15 +107,24 @@ export class McpServerPool {
   // stale generation knows to discard its result instead of storing it.
   private idleSessionGenerations: Record<string, number> = {};
 
+  // Connections being opened for sessions: they count towards the caps
+  private openings: Set<Opening> = new Set();
+
+  // Incremented when a server is changed or deleted: connections opened
+  // before (another command, another version, a rotated token) serve the
+  // requests they are running, then get closed.
+  private configGenerations: Record<string, number> = {};
+  private origins: WeakMap<ConnectedClient, ConnectionOrigin> = new WeakMap();
+
+  // Outdated connections a session stopped using, closed as soon as it has
+  // no request in flight: sessionId -> connections
+  private retired: Map<string, Set<ConnectedClient>> = new Map();
+
   // Session cleanup timer
   private cleanupTimer: NodeJS.Timeout | null = null;
 
   // Health check timer for idle sessions
   private healthCheckTimer: NodeJS.Timeout | null = null;
-
-  // Background idle sessions by namespace: namespaceUuid -> any
-  private backgroundIdleSessionsByNamespace: Map<string, Map<string, unknown>> =
-    new Map();
 
   // Keep a spare connection per server, replaced as soon as it is taken
   private readonly warmPool: boolean;
@@ -168,7 +196,71 @@ export class McpServerPool {
       count += 1;
     }
 
+    // Count connections being opened for sessions
+    for (const opening of this.openings) {
+      if (opening.serverUuid === serverUuid) {
+        count += 1;
+      }
+    }
+
     return count;
+  }
+
+  /** Whether the server's configuration changed since this was opened. */
+  private isOutdated(serverUuid: string, client: ConnectedClient): boolean {
+    const origin = this.origins.get(client);
+    return (
+      origin !== undefined &&
+      origin.generation !== (this.configGenerations[serverUuid] ?? 0)
+    );
+  }
+
+  /** Closes a connection unless a session still holds or uses it. */
+  private async closeUnlessUsed(client: ConnectedClient): Promise<void> {
+    if (
+      this.isHeldBySession(client) ||
+      [...this.retired.values()].some((clients) => clients.has(client))
+    ) {
+      return;
+    }
+    try {
+      await client.cleanup();
+    } catch (error) {
+      logger.error("Error closing an MCP server connection:", error);
+    }
+  }
+
+  /** Takes an outdated connection away from a session, then closes it. */
+  private retire(sessionId: string, serverUuid: string): void {
+    const client = this.activeSessions[sessionId]?.[serverUuid];
+    if (!client) {
+      return;
+    }
+    this.detach(sessionId, serverUuid);
+    if (this.sessionRequests.has(sessionId)) {
+      // Closed by trackRequest once the session's requests are done
+      const clients = this.retired.get(sessionId) ?? new Set();
+      clients.add(client);
+      this.retired.set(sessionId, clients);
+      return;
+    }
+    void this.closeUnlessUsed(client);
+  }
+
+  /** Retires the outdated connections of sessions that are not busy. */
+  private retireOutdated(serverUuid: string): void {
+    for (const [sessionId, sessionServers] of Object.entries(
+      this.activeSessions,
+    )) {
+      const client = sessionServers[serverUuid];
+      if (
+        client &&
+        !this.sessionRequests.has(sessionId) &&
+        this.isOutdated(serverUuid, client)
+      ) {
+        this.retire(sessionId, serverUuid);
+      }
+    }
   }
 
   /** Whether an active session still holds this client. */
@@ -244,12 +336,13 @@ export class McpServerPool {
     }
 
     // A connection opened with a client's forwarded headers carries that
-    // client's credentials: it never serves anybody else.
-    const params = this.serverParamsCache[serverUuid];
-    const carriesClientHeaders =
-      params !== undefined && serverRequiresForwardedHeaders(params);
-
-    if (!this.idleSessions[serverUuid] && !carriesClientHeaders) {
+    // client's credentials: it never serves anybody else. Nor does one of an
+    // older configuration of the server.
+    if (
+      !this.idleSessions[serverUuid] &&
+      !this.origins.get(client)?.carriesClientHeaders &&
+      !this.isOutdated(serverUuid, client)
+    ) {
       this.setIdle(serverUuid, client);
       return "recycled";
     }
@@ -330,7 +423,8 @@ export class McpServerPool {
     for (const [sessionId, sessionServers] of Object.entries(
       this.activeSessions,
     )) {
-      if (sessionServers[serverUuid]) {
+      const client = sessionServers[serverUuid];
+      if (client && !this.isOutdated(serverUuid, client)) {
         const timestamp = this.sessionTimestamps[sessionId] || Infinity;
         if (timestamp < oldestTimestamp) {
           oldestTimestamp = timestamp;
@@ -356,36 +450,64 @@ export class McpServerPool {
   ): Promise<ConnectedClient | undefined> {
     // Update server params cache
     this.serverParamsCache[serverUuid] = params;
+    const carriesClientHeaders = serverRequiresForwardedHeaders(params);
 
-    // Check if we already have an active session for this sessionId and server
-    const existing = this.getActiveConnection(sessionId, serverUuid);
-    if (existing) {
-      return existing;
-    }
-
-    // Check if we have an idle session for this server that we can convert.
-    // Skip idle reuse for servers with forward_headers since each client may
-    // need unique credentials forwarded to the backend MCP server.
-    if (!serverRequiresForwardedHeaders(params)) {
-      const idleClient = this.takeIdle(serverUuid);
-      if (idleClient) {
-        this.attach(sessionId, serverUuid, idleClient);
-
-        logger.info(
-          `Converted idle session to active for server ${serverUuid}, session ${sessionId}`,
-        );
-
-        // Warm pool: start the replacement spare right away (non-blocking)
-        if (this.warmPool) {
-          this.createIdleSessionAsync(serverUuid, params, namespaceUuid);
-        }
-
-        return idleClient;
+    for (;;) {
+      // Check if we already have an active session for this sessionId and server
+      const existing = this.getActiveConnection(sessionId, serverUuid);
+      if (existing) {
+        return existing;
       }
-    }
 
-    // No idle session available — check per-server cap before spawning
-    if (!this.canCreateConnectionForServer(serverUuid)) {
+      // Another request of this session is opening it: share the outcome
+      const opening = [...this.openings].find(
+        (candidate) =>
+          candidate.sessionId === sessionId &&
+          candidate.serverUuid === serverUuid &&
+          !candidate.abandoned,
+      );
+      if (opening) {
+        return opening.promise;
+      }
+
+      // Check if we have an idle session for this server that we can convert.
+      // Skip idle reuse for servers with forward_headers since each client may
+      // need unique credentials forwarded to the backend MCP server.
+      if (!carriesClientHeaders) {
+        const idleClient = this.takeIdle(serverUuid);
+        if (idleClient) {
+          this.attach(sessionId, serverUuid, idleClient);
+
+          logger.info(
+            `Converted idle session to active for server ${serverUuid}, session ${sessionId}`,
+          );
+
+          // Warm pool: start the replacement spare right away (non-blocking)
+          if (this.warmPool) {
+            this.createIdleSessionAsync(serverUuid, params, namespaceUuid);
+          }
+
+          return idleClient;
+        }
+      }
+
+      // No idle session available — check per-server cap before spawning
+      if (this.canCreateConnectionForServer(serverUuid)) {
+        break;
+      }
+
+      if (carriesClientHeaders) {
+        // Its connections carry the credentials of the client they were
+        // opened for: never hand one over or share it. Close the least
+        // recently used one to make room; when all are busy, go over the
+        // per-server cap (the total cap still applies).
+        const evicted = this.takeOverConnection(serverUuid, sessionId);
+        if (evicted) {
+          void this.closeUnlessUsed(evicted);
+        }
+        break;
+      }
+
       // At cap: take the connection of a session that is not using it,
       // and only share one when every holder has a request in flight.
       const takenOver = this.takeOverConnection(serverUuid, sessionId);
@@ -402,25 +524,56 @@ export class McpServerPool {
         this.attach(sessionId, serverUuid, reusable);
         return reusable;
       }
+
+      // Every slot is taken by a connection still being opened (all clients
+      // reconnect at once after a restart): wait for one of them.
+      const pending = [...this.openings]
+        .filter((candidate) => candidate.serverUuid === serverUuid)
+        .map((candidate) => candidate.promise.catch(() => undefined));
+      if (pending.length === 0) {
+        break;
+      }
+      await Promise.race(pending);
     }
 
-    const newClient = await this.createNewConnection(params, namespaceUuid);
+    if (!this.makeRoom(params)) {
+      return undefined;
+    }
+
+    const opening: Opening = {
+      sessionId,
+      serverUuid,
+      abandoned: false,
+      promise: Promise.resolve(undefined),
+    };
+    // Runs synchronously up to its first await: the slot is reserved before
+    // any other getSession() call can look for one.
+    opening.promise = this.openForSession(opening, params, namespaceUuid);
+    return opening.promise;
+  }
+
+  /** Opens a connection for a session, holding its slot meanwhile. */
+  private async openForSession(
+    opening: Opening,
+    params: ServerParameters,
+    namespaceUuid?: string,
+  ): Promise<ConnectedClient | undefined> {
+    const { sessionId, serverUuid } = opening;
+    this.openings.add(opening);
+    let newClient: ConnectedClient | undefined;
+    try {
+      newClient = await this.createNewConnection(params, namespaceUuid);
+    } finally {
+      this.openings.delete(opening);
+    }
     if (!newClient) {
       return undefined;
     }
 
-    // Re-check after the async gap: a concurrent getSession() call for the same
-    // (sessionId, serverUuid) pair may have stored a connection while we were awaiting
-    // createNewConnection(). If so, discard ours to avoid leaking the spawned process.
-    const concurrent = this.getActiveConnection(sessionId, serverUuid);
-    if (concurrent) {
-      newClient.cleanup().catch((error) => {
-        logger.error(
-          `Error cleaning up duplicate connection for server ${params.uuid}:`,
-          error,
-        );
-      });
-      return concurrent;
+    // The session ended while its connection was opening
+    if (opening.abandoned) {
+      await this.release(serverUuid, newClient);
+      return undefined;
     }
 
     this.attach(sessionId, serverUuid, newClient);
@@ -441,18 +594,52 @@ export class McpServerPool {
   }
 
   /**
+   * Whether one more connection fits under the total cap. Spare connections
+   * nobody uses make way for the ones a client is asking for.
+   */
+  private makeRoom(params: ServerParameters): boolean {
+    while (!this.canCreateConnection()) {
+      const [spare] = Object.entries(this.idleSessions).sort(
+        ([, a], [, b]) =>
+          (this.idleSince.get(a) ?? 0) - (this.idleSince.get(b) ?? 0),
+      );
+      if (!spare) {
+        logger.warn(
+          `Skipping connection for server ${params.name} (${params.uuid}) - connection limit reached`,
+        );
+        return false;
+      }
+      const [spareUuid] = spare;
+      const client = this.takeIdle(spareUuid);
+      if (client) {
+        logger.info(
+          `Closing the idle connection of server ${spareUuid} to make room for ${params.uuid}`,
+        );
+        void this.closeUnlessUsed(client);
+      }
+    }
+    return true;
+  }
+
+  /**
    * The connection `sessionId` holds to `serverUuid`, marked as used.
-   * Undefined once idle reaping released it: getSession() opens a new one.
+   * Undefined once idle reaping released it, or when the server's
+   * configuration changed: getSession() opens a new one.
    */
   getActiveConnection(
     sessionId: string,
     serverUuid: string,
   ): ConnectedClient | undefined {
     const client = this.activeSessions[sessionId]?.[serverUuid];
-    if (client) {
-      // Touch on every access so idle timeouts count from the last use
-      this.markUsed(sessionId, serverUuid);
+    if (!client) {
+      return undefined;
     }
+    if (this.isOutdated(serverUuid, client)) {
+      this.retire(sessionId, serverUuid);
+      return undefined;
+    }
+    // Touch on every access so idle timeouts count from the last use
+    this.markUsed(sessionId, serverUuid);
     return client;
   }
 
@@ -487,7 +674,24 @@ export class McpServerPool {
         this.sessionRequests.set(sessionId, open);
       } else {
         this.sessionRequests.delete(sessionId);
+        this.closeOutdatedOf(sessionId);
       }
+    }
+  }
+
+  /** The session has no request left: closes its outdated connections. */
+  private closeOutdatedOf(sessionId: string): void {
+    for (const [serverUuid, client] of Object.entries(
+      this.activeSessions[sessionId] ?? {},
+    )) {
+      if (this.isOutdated(serverUuid, client)) {
+        this.retire(sessionId, serverUuid);
+      }
+    }
+    const clients = this.retired.get(sessionId);
+    this.retired.delete(sessionId);
+    for (const client of clients ?? []) {
+      void this.closeUnlessUsed(client);
     }
   }
 
@@ -498,14 +702,6 @@ export class McpServerPool {
     params: ServerParameters,
     namespaceUuid?: string,
   ): Promise<ConnectedClient | undefined> {
-    // Check connection limit before attempting to create
-    if (!this.canCreateConnection()) {
-      logger.warn(
-        `Skipping connection for server ${params.name} (${params.uuid}) - connection limit reached`,
-      );
-      return undefined;
-    }
-
     logger.info(
       `Creating new connection for server ${params.name} (${params.uuid}) with namespace: ${namespaceUuid || "none"}`,
     );
@@ -515,45 +711,34 @@ export class McpServerPool {
       `Creating new connection for namespace ${namespaceUuid || "none"}`,
     );
 
+    const generation = this.configGenerations[params.uuid] ?? 0;
+    // Filled once connected: the server can crash before that
+    const opened: { client?: ConnectedClient } = {};
     const connectedClient = await connectMetaMcpClient(
       params,
       (exitCode, signal) => {
-        logger.info(
-          `Crash handler callback called for server ${params.name} (${params.uuid}) with namespace: ${namespaceUuid || "none"}`,
-        );
-
-        // Handle process crash - always set up crash handler
-        if (namespaceUuid) {
-          // If we have a namespace context, use it
-          this.handleServerCrash(
-            params.uuid,
-            namespaceUuid,
-            exitCode,
-            signal,
-          ).catch((error) => {
-            logger.error(
-              `Error handling server crash for ${params.uuid} in ${namespaceUuid}:`,
-              error,
-            );
-          });
-        } else {
-          // If no namespace context, still track the crash globally
-          this.handleServerCrashWithoutNamespace(
-            params.uuid,
-            exitCode,
-            signal,
-          ).catch((error) => {
-            logger.error(
-              `Error handling server crash for ${params.uuid} (no namespace):`,
-              error,
-            );
-          });
-        }
+        this.handleServerCrash(
+          params.uuid,
+          exitCode,
+          signal,
+          opened.client,
+        ).catch((error) => {
+          logger.error(
+            `Error handling server crash for ${params.uuid}:`,
+            error,
+          );
+        });
       },
     );
+    opened.client = connectedClient;
     if (!connectedClient) {
       return undefined;
     }
+    this.origins.set(connectedClient, {
+      generation,
+      carriesClientHeaders: serverRequiresForwardedHeaders(params),
+      openedAt: Date.now(),
+    });
 
     return connectedClient;
   }
@@ -576,8 +761,11 @@ export class McpServerPool {
       return;
     }
 
-    // Don't create if at per-server cap
-    if (!this.canCreateConnectionForServer(serverUuid)) {
+    // Don't create if at a cap
+    if (
+      !this.canCreateConnectionForServer(serverUuid) ||
+      !this.canCreateConnection()
+    ) {
       return;
     }
 
@@ -638,8 +826,11 @@ export class McpServerPool {
       return;
     }
 
-    // Check per-server cap before spawning a background idle
-    if (!this.canCreateConnectionForServer(serverUuid)) {
+    // Check the caps before spawning a background idle
+    if (
+      !this.canCreateConnectionForServer(serverUuid) ||
+      !this.canCreateConnection()
+    ) {
       return;
     }
 
@@ -665,12 +856,6 @@ export class McpServerPool {
             "info",
             `Created background idle session for server ${serverUuid}`,
           );
-          if (namespaceUuid) {
-            this.setBackgroundIdleSessionsByNamespace(
-              namespaceUuid,
-              new Map().set("status", "created"),
-            );
-          }
         } else if (newClient) {
           // Either we already have an idle session, or invalidateIdleSession()
           // bumped the generation while we were awaiting (stale result). Discard it.
@@ -726,6 +911,12 @@ export class McpServerPool {
    * Recycles healthy connections back to the idle pool instead of destroying them.
    */
   async cleanupSession(sessionId: string): Promise<void> {
+    for (const opening of this.openings) {
+      if (opening.sessionId === sessionId) {
+        opening.abandoned = true;
+      }
+    }
+
     const activeSession = this.activeSessions[sessionId];
     if (!activeSession) {
       return;
@@ -924,7 +1115,7 @@ export class McpServerPool {
         Object.values(sessionServers),
       ),
     ).size;
-    const pending = this.creatingIdleSessions.size;
+    const pending = this.creatingIdleSessions.size + this.openings.size;
     return idle + active + pending;
   }
 
@@ -959,23 +1150,6 @@ export class McpServerPool {
   }
 
   /**
-   * Get background idle sessions by namespace
-   */
-  getBackgroundIdleSessionsByNamespace(): Map<string, Map<string, unknown>> {
-    return this.backgroundIdleSessionsByNamespace;
-  }
-
-  /**
-   * Set background idle sessions by namespace
-   */
-  setBackgroundIdleSessionsByNamespace(
-    namespaceUuid: string,
-    options: Map<string, unknown>,
-  ): void {
-    this.backgroundIdleSessionsByNamespace.set(namespaceUuid, options);
-  }
-
-  /**
    * Drop the pooled backend connection(s) for a given serverUuid.
    *
    * Used when a backend MCP server reports our Mcp-Session-Id is unknown
@@ -985,84 +1159,83 @@ export class McpServerPool {
    * establishes a fresh connection (and therefore a fresh backend session)
    * on demand.
    *
-   * The invalidation CASCADES across every session's slot for the affected
-   * serverUuid, not just the triggering session's slot, plus the idle slot.
-   * When a backend container restarts, EVERY cached ConnectedClient for that
-   * serverUuid is dead — stale clients left in sibling sessions' slots for
-   * the same backend would defeat a single-slot invalidation: a later
-   * `getSession` for one of those siblings would hand back a dead client and
-   * the retry would fail with the same envelope that triggered recovery. So
-   * we drop them all.
+   * When the server restarted, the connections of the other sessions are
+   * dead too, and a retry that takes one over would fail again: they are
+   * dropped as well, with the idle slot. Except those of sessions with a
+   * request in flight, which may be fine (only our session expired): if they
+   * are dead, that request finds out by itself. A STDIO server has one
+   * process per connection, so the others are not affected.
    */
   async invalidateServerConnection(
     sessionId: string,
     serverUuid: string,
   ): Promise<void> {
-    // Collect every doomed ConnectedClient across all active sessions plus
-    // the idle slot, dropping the map entries as we go.
-    const cleanupPromises: Promise<void>[] = [];
-
-    for (const [sid, sessionServers] of Object.entries(this.activeSessions)) {
-      const cachedClient = sessionServers[serverUuid];
-      if (!cachedClient) {
-        continue;
-      }
-      // Each cleanup is wrapped so one failure can't strand the rest — we
-      // WANT every stale slot dropped from the map regardless.
-      cleanupPromises.push(
-        (async () => {
-          try {
-            await cachedClient.cleanup();
-          } catch (error) {
-            logger.error(
-              `Error cleaning up invalidated active session ${sid}/${serverUuid}:`,
-              error,
-            );
-          }
-        })(),
-      );
-      delete sessionServers[serverUuid];
-      this.sessionToServers[sid]?.delete(serverUuid);
+    const doomed = new Set<ConnectedClient>();
+    const own = this.activeSessions[sessionId]?.[serverUuid];
+    if (own) {
+      doomed.add(own);
     }
-
-    const idleClient = this.idleSessions[serverUuid];
-    if (idleClient) {
-      cleanupPromises.push(
-        (async () => {
-          try {
-            await idleClient.cleanup();
-          } catch (error) {
-            logger.error(
-              `Error cleaning up invalidated idle session for ${serverUuid}:`,
-              error,
-            );
-          }
-        })(),
-      );
-      delete this.idleSessions[serverUuid];
+    const idle = this.takeIdle(serverUuid);
+    if (idle) {
+      doomed.add(idle);
+    }
+    if (this.serverParamsCache[serverUuid]?.type !== "STDIO") {
+      const busy = new Set<ConnectedClient>();
+      for (const [sid, sessionServers] of Object.entries(this.activeSessions)) {
+        const client = sessionServers[serverUuid];
+        if (client && sid !== sessionId && this.sessionRequests.has(sid)) {
+          busy.add(client);
+        }
+      }
+      for (const client of this.activeClientsForServer(serverUuid)) {
+        if (!busy.has(client)) {
+          doomed.add(client);
+        }
+      }
     }
 
     // Drop the in-flight idle-creation guard so the recovery's getSession
     // call isn't blocked from spawning a fresh connection.
     this.creatingIdleSessions.delete(serverUuid);
 
-    await Promise.all(cleanupPromises);
+    await Promise.all(
+      [...doomed].map((client) => this.dropConnection(serverUuid, client)),
+    );
 
-    if (cleanupPromises.length > 0) {
-      logger.warn(
-        `Invalidated ${cleanupPromises.length} pooled backend connection(s) for server ${serverUuid} ` +
-          `(triggered by session ${sessionId}; cascaded across every active + idle slot for this serverUuid)`,
-      );
-    } else {
-      logger.warn(
-        `Invalidated pooled backend connection for server ${serverUuid} (session ${sessionId}) — no clients were cached`,
+    logger.warn(
+      `Dropped ${doomed.size} connection(s) to server ${serverUuid} (session ${sessionId} found its own dead)`,
+    );
+  }
+
+  /** Takes a dead connection away from whoever holds it, and closes it. */
+  private async dropConnection(
+    serverUuid: string,
+    client: ConnectedClient,
+  ): Promise<void> {
+    if (this.idleSessions[serverUuid] === client) {
+      this.takeIdle(serverUuid);
+    }
+    for (const [sessionId, sessionServers] of Object.entries(
+      this.activeSessions,
+    )) {
+      if (sessionServers[serverUuid] === client) {
+        this.detach(sessionId, serverUuid);
+      }
+    }
+    try {
+      await client.cleanup();
+    } catch (error) {
+      logger.error(
+        `Error closing a dead connection to server ${serverUuid}:`,
+        error,
       );
     }
   }
 
   /**
-   * Invalidate and refresh idle session for a specific server
-   * This should be called when a server's parameters (command, args, etc.) change
+   * A server's parameters (command, args, version, token...) changed: from now
+   * on every session gets connections opened with the new ones. Connections
+   * opened before finish the requests they are running, then close.
    */
   async invalidateIdleSession(
     serverUuid: string,
@@ -1073,6 +1246,8 @@ export class McpServerPool {
 
     // Update server params cache
     this.serverParamsCache[serverUuid] = params;
+
+    this.outdateConnections(serverUuid);
 
     // Cleanup existing idle session if it exists. Taken out of the slot
     // first, so that no client picks it up while it closes.
@@ -1105,6 +1280,13 @@ export class McpServerPool {
     }
   }
 
+  /** Marks the connections opened so far as outdated (see isOutdated). */
+  private outdateConnections(serverUuid: string): void {
+    this.configGenerations[serverUuid] =
+      (this.configGenerations[serverUuid] ?? 0) + 1;
+    this.retireOutdated(serverUuid);
+  }
+
   /**
    * Invalidate and refresh idle sessions for multiple servers
    */
@@ -1125,6 +1307,8 @@ export class McpServerPool {
    */
   async cleanupIdleSession(serverUuid: string): Promise<void> {
     logger.info(`Cleaning up idle session for server ${serverUuid}`);
+
+    this.outdateConnections(serverUuid);
 
     // Cleanup existing idle session if it exists
     const existingIdleSession = this.takeIdle(serverUuid);
@@ -1182,93 +1366,28 @@ export class McpServerPool {
   }
 
   /**
-   * Handle server process crash
+   * A server process crashed: counts it, and drops the connection it was
+   * behind. The other sessions have processes of their own.
    */
   async handleServerCrash(
     serverUuid: string,
-    namespaceUuid: string,
     exitCode: number | null,
     signal: string | null,
+    client?: ConnectedClient,
   ): Promise<void> {
-    logger.warn(
-      `Handling server crash for ${serverUuid} in namespace ${namespaceUuid}`,
-    );
+    logger.warn(`Handling server crash for ${serverUuid}`);
 
-    // Record the crash in the error tracker
-    await serverErrorTracker.recordServerCrash(serverUuid, exitCode, signal);
-
-    // Clean up any existing sessions for this server
-    await this.cleanupServerSessions(serverUuid);
-  }
-
-  /**
-   * Handle server process crash without namespace context
-   * This is used when servers are created without a specific namespace
-   */
-  async handleServerCrashWithoutNamespace(
-    serverUuid: string,
-    exitCode: number | null,
-    signal: string | null,
-  ): Promise<void> {
-    logger.warn(
-      `Handling server crash for ${serverUuid} (no namespace context)`,
-    );
-
-    // Record the crash in the error tracker
-    logger.info(`Recording crash for server ${serverUuid}`);
-    await serverErrorTracker.recordServerCrash(serverUuid, exitCode, signal);
-
-    // Clean up any existing sessions for this server
-    await this.cleanupServerSessions(serverUuid);
-  }
-
-  /**
-   * Clean up all sessions for a specific server
-   */
-  private async cleanupServerSessions(serverUuid: string): Promise<void> {
-    // Bump generation and release the guard FIRST — before any await — so that
-    // an in-flight idle creation that resolves during the cleanup loop below
-    // (e.g. while we await an active-session cleanup) sees a stale generation
-    // and discards its result instead of storing it into the now-empty slot.
-    this.idleSessionGenerations[serverUuid] =
-      (this.idleSessionGenerations[serverUuid] ?? 0) + 1;
-    this.creatingIdleSessions.delete(serverUuid);
-
-    // Clean up idle session
-    const idleSession = this.idleSessions[serverUuid];
-    if (idleSession) {
-      try {
-        await idleSession.cleanup();
-        logger.info(`Cleaned up idle session for crashed server ${serverUuid}`);
-      } catch (error) {
-        logger.error(
-          `Error cleaning up idle session for crashed server ${serverUuid}:`,
-          error,
-        );
-      }
-      delete this.idleSessions[serverUuid];
+    if (client) {
+      await this.dropConnection(serverUuid, client);
     }
 
-    // Clean up active sessions that use this server
-    for (const [sessionId, sessionServers] of Object.entries(
-      this.activeSessions,
-    )) {
-      if (sessionServers[serverUuid]) {
-        try {
-          await sessionServers[serverUuid].cleanup();
-          logger.info(
-            `Cleaned up active session ${sessionId} for crashed server ${serverUuid}`,
-          );
-        } catch (error) {
-          logger.error(
-            `Error cleaning up active session ${sessionId} for crashed server ${serverUuid}:`,
-            error,
-          );
-        }
-        delete sessionServers[serverUuid];
-        this.sessionToServers[sessionId]?.delete(serverUuid);
-      }
-    }
+    const openedAt = client && this.origins.get(client)?.openedAt;
+    await serverErrorTracker.recordServerCrash(
+      serverUuid,
+      exitCode,
+      signal,
+      openedAt === undefined ? 0 : Date.now() - openedAt,
+    );
   }
 
   /**
@@ -1375,7 +1494,15 @@ export class McpServerPool {
       try {
         // Ping with a 5-second timeout
         await client.client.ping({ timeout: 5000 });
-      } catch {
+      } catch (error) {
+        // It answered: some servers do not implement ping
+        if (
+          error instanceof McpError &&
+          error.code === ErrorCode.MethodNotFound
+        ) {
+          continue;
+        }
+
         // A client took it during the ping: its requests recover by themselves
         if (this.idleSessions[serverUuid] !== client) {
           continue;

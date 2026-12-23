@@ -4,6 +4,7 @@
   "descriptionLabel": "설명",
   "addServer": "Server 추가",
   "addServerDescription": "새 MCP Server 구성 생성",
+  "editServerDescription": "이 MCP 서버를 변경합니다",
   "name": "이름",
   "namePlaceholder": "Server 이름 입력",
   "descriptionPlaceholder": "Server 설명 입력",

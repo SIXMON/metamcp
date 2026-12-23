@@ -2,11 +2,16 @@
 FROM ghcr.io/astral-sh/uv:debian AS base
 
 # Install Node.js and pnpm directly
-RUN apt-get update && apt-get install -y \
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates \
     curl \
     gnupg \
-    && curl -fsSL https://deb.nodesource.com/setup_24.x | bash - \
-    && apt-get install -y nodejs \
+    # Not piped into bash: a failed download would go unnoticed and the older
+    # Node.js of Debian would be installed instead
+    && curl -fsSL https://deb.nodesource.com/setup_24.x -o /tmp/nodesource.sh \
+    && bash /tmp/nodesource.sh \
+    && rm /tmp/nodesource.sh \
+    && apt-get install -y --no-install-recommends nodejs \
     && npm install -g pnpm@10.29.3 \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
@@ -46,10 +51,13 @@ COPY --from=deps /app/packages ./packages
 COPY . .
 
 # Build all packages and apps
-RUN pnpm build
+RUN pnpm build && rm -rf apps/frontend/.next/cache
 
-# (The Next.js proxy timeout is set by experimental.proxyTimeout in
-# next.config.js; patching node_modules is not needed.)
+# Library preloaded into MetaMCP's own processes (see the file); the base image
+# ships gcc
+FROM base AS hide-process
+COPY docker/hide-process.c /tmp/
+RUN gcc -Os -Wall -Werror -shared -fPIC -o /tmp/hide-process.so /tmp/hide-process.c
 
 # Production runner stage
 FROM base AS runner
@@ -63,7 +71,7 @@ LABEL org.opencontainers.image.title="MetaMCP"
 LABEL org.opencontainers.image.vendor="metatool-ai"
 
 # Install curl for health checks
-RUN apt-get update && apt-get install -y curl postgresql-client && apt-get clean && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends curl postgresql-client && apt-get clean && rm -rf /var/lib/apt/lists/*
 
 # Create non-root user with proper home directory
 RUN addgroup --system --gid 1001 nodejs
@@ -71,43 +79,63 @@ RUN adduser --system --uid 1001 --home /home/nextjs nextjs && \
     mkdir -p /home/nextjs/.cache/node/corepack /home/nextjs/.cache/uv /home/nextjs/.npm && \
     chown -R nextjs:nodejs /home/nextjs
 
-# Copy built applications
-COPY --from=builder --chown=nextjs:nodejs /app/apps/frontend/.next ./apps/frontend/.next
-COPY --from=builder --chown=nextjs:nodejs /app/apps/frontend/package.json ./apps/frontend/
-COPY --from=builder --chown=nextjs:nodejs /app/apps/frontend/forwarded-for.cjs ./apps/frontend/
-COPY --from=builder --chown=nextjs:nodejs /app/apps/backend/dist ./apps/backend/dist
-COPY --from=builder --chown=nextjs:nodejs /app/apps/backend/package.json ./apps/backend/
-COPY --from=builder --chown=nextjs:nodejs /app/apps/backend/drizzle ./apps/backend/drizzle
-COPY --from=builder --chown=nextjs:nodejs /app/apps/backend/drizzle.config.ts ./apps/backend/
+COPY --from=hide-process --chmod=755 /tmp/hide-process.so /usr/local/lib/metamcp/
 
-# Copy built packages
-COPY --from=builder --chown=nextjs:nodejs /app/packages ./packages
-COPY --from=builder --chown=nextjs:nodejs /app/node_modules ./node_modules
-COPY --from=builder --chown=nextjs:nodejs /app/package.json ./
-COPY --from=builder --chown=nextjs:nodejs /app/pnpm-workspace.yaml ./
-# Production dependencies are installed from the lockfile (reproducible,
-# pinned versions and integrity hashes)
-COPY --from=builder --chown=nextjs:nodejs /app/pnpm-lock.yaml ./
+# The health check starts with the container's whole environment. Its curl gets
+# a capability it never uses, since Linux keeps processes out of the ones that
+# have more privileges; where capabilities are not granted, a program that can
+# be executed but not read is protected too.
+RUN apt-get update && apt-get install -y --no-install-recommends libcap2-bin && \
+    install -m 0711 /usr/bin/curl /usr/local/lib/metamcp/curl && \
+    setcap cap_net_raw+p /usr/local/lib/metamcp/curl && \
+    apt-get purge -y libcap2-bin && apt-get clean && rm -rf /var/lib/apt/lists/*
 
-# Install production dependencies only (drizzle-kit, which runs the
-# migrations, is a backend dependency pinned by the lockfile)
+# /app stays owned by root: STDIO MCP servers run as nextjs too, and must not
+# be able to change MetaMCP's own code.
+
+# Production dependencies, installed from the lockfile (reproducible, pinned
+# versions and integrity hashes). drizzle-kit, which runs the migrations, is a
+# backend dependency pinned by the lockfile. They come before the application,
+# which changes more often, so that an upgrade only downloads the latter.
 ENV NODE_ENV=production
-# The node_modules copied from the builder include dev dependencies: let pnpm
-# replace them without asking (there is no terminal to confirm in a build)
-RUN pnpm install --prod --frozen-lockfile --config.confirmModulesPurge=false
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY apps/frontend/package.json ./apps/frontend/
+COPY apps/backend/package.json ./apps/backend/
+COPY packages/eslint-config/package.json ./packages/eslint-config/
+COPY packages/trpc/package.json ./packages/trpc/
+COPY packages/typescript-config/package.json ./packages/typescript-config/
+COPY packages/zod-types/package.json ./packages/zod-types/
+RUN pnpm install --prod --frozen-lockfile
 
-# Copy startup script
-COPY --chown=nextjs:nodejs docker-entrypoint.sh ./
-RUN chmod +x docker-entrypoint.sh
+# Built packages and applications
+COPY --from=builder /app/packages/trpc/dist ./packages/trpc/dist
+COPY --from=builder /app/packages/zod-types/dist ./packages/zod-types/dist
+COPY --from=builder /app/apps/backend/dist ./apps/backend/dist
+COPY --from=builder /app/apps/backend/drizzle ./apps/backend/drizzle
+COPY --from=builder /app/apps/backend/drizzle.config.ts ./apps/backend/
+COPY --from=builder /app/apps/frontend/.next ./apps/frontend/.next
+# Read by `next start` (proxyTimeout): without it, requests proxied to the
+# backend are cut after 30 seconds
+COPY --from=builder /app/apps/frontend/next.config.js ./apps/frontend/
+COPY --from=builder /app/apps/frontend/forwarded-for.cjs ./apps/frontend/
+# The only part of /app that is written at run time
+RUN install -d -o nextjs -g nodejs ./apps/frontend/.next/cache
 
-USER nextjs
+COPY --chmod=755 docker-entrypoint.sh ./
+
+# Shown in the interface and to MCP clients
+ARG METAMCP_VERSION=
+ENV METAMCP_VERSION=$METAMCP_VERSION
+
+# nextjs:nodejs, as numbers: Kubernetes can then tell that it is not root
+USER 1001:1001
 
 # Expose frontend port (Next.js)
 EXPOSE 12008
 
 # Health check
 HEALTHCHECK --interval=30s --timeout=30s --start-period=5s --retries=3 \
-    CMD curl -f http://localhost:12008/health || exit 1
+    CMD ["/usr/local/lib/metamcp/curl", "-fsS", "http://localhost:12008/health"]
 
 # Start both backend and frontend
-CMD ["./docker-entrypoint.sh"] 
+CMD ["./docker-entrypoint.sh"]

@@ -1,7 +1,6 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { SSEClientTransport } from "@modelcontextprotocol/sdk/client/sse.js";
 import { StdioServerParameters } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import { ServerParameters } from "@repo/zod-types";
 
@@ -17,6 +16,11 @@ import {
   launcherBypass,
 } from "../stdio-transport/launcher-bypass";
 import { ProcessManagedStdioTransport } from "../stdio-transport/process-managed-transport";
+import { VERSION } from "../version";
+import {
+  EitherProtocolTransport,
+  processOf,
+} from "./either-protocol-transport";
 import { metamcpLogStore } from "./log-store";
 import { serverErrorTracker } from "./server-error-tracker";
 import { resolveEnvVariables } from "./utils";
@@ -81,11 +85,14 @@ export const createMetaMcpClient = (
     if (isLauncherCommand(stdioParams.command)) {
       launch = { params: stdioParams, direct: direct !== undefined };
     }
-    transport = new ProcessManagedStdioTransport(direct ?? stdioParams);
+    const serverProcess = new ProcessManagedStdioTransport(
+      direct ?? stdioParams,
+    );
+    transport = EitherProtocolTransport.stdio(serverProcess);
 
     // Handle stderr stream when set to "pipe"
-    if ((transport as ProcessManagedStdioTransport).stderr) {
-      const stderrStream = (transport as ProcessManagedStdioTransport).stderr;
+    if (serverProcess.stderr) {
+      const stderrStream = serverProcess.stderr;
 
       stderrStream?.on("data", (chunk: Buffer) => {
         metamcpLogStore.addLog(
@@ -157,11 +164,11 @@ export const createMetaMcpClient = (
     const hasHeaders = Object.keys(headers).length > 0;
 
     if (!hasHeaders) {
-      transport = new StreamableHTTPClientTransport(new URL(transformedUrl), {
+      transport = EitherProtocolTransport.http(new URL(transformedUrl), {
         fetch: guardedFetch,
       });
     } else {
-      transport = new StreamableHTTPClientTransport(new URL(transformedUrl), {
+      transport = EitherProtocolTransport.http(new URL(transformedUrl), {
         fetch: guardedFetch,
         requestInit: {
           headers,
@@ -180,7 +187,7 @@ export const createMetaMcpClient = (
   const client = new Client(
     {
       name: "metamcp-client",
-      version: "2.0.0",
+      version: VERSION,
     },
     {
       // MetaMCP connects to backend servers as a client; prompts/resources/tools
@@ -250,11 +257,12 @@ export const connectMetaMcpClient = async (
       }
 
       // Set up process crash detection for STDIO transports BEFORE connecting
-      if (transport instanceof ProcessManagedStdioTransport) {
+      const serverProcess = processOf(transport);
+      if (serverProcess) {
         logger.info(
           `Setting up crash handler for server ${serverParams.name} (${serverParams.uuid})`,
         );
-        transport.onprocesscrash = (exitCode, signal) => {
+        serverProcess.onprocesscrash = (exitCode, signal) => {
           // A recorded program that dies before answering is out of date,
           // not a crash of the server: the next attempt uses the launcher.
           if (launch?.direct && !connected) {
@@ -292,12 +300,8 @@ export const connectMetaMcpClient = async (
       );
 
       // Started through npx / uvx: next time, start their program directly
-      if (
-        launch &&
-        !launch.direct &&
-        transport instanceof ProcessManagedStdioTransport
-      ) {
-        launcherBypass.record(launch.params, transport.pid);
+      if (launch && !launch.direct && serverProcess) {
+        launcherBypass.record(launch.params, serverProcess.pid);
       }
 
       // Connection succeeded — self-heal any prior ERROR state so a recovered
@@ -360,6 +364,10 @@ export const connectMetaMcpClient = async (
     }
   };
 
+  // One refresh per connection: a server that also refuses the new token
+  // would otherwise be asked again and again, without any delay.
+  let tokenRefreshed = false;
+
   while (retry) {
     try {
       const connected = await attemptConnect();
@@ -421,9 +429,11 @@ export const connectMetaMcpClient = async (
       //    we fall through.
       if (
         isHttpServer &&
+        !tokenRefreshed &&
         serverParams.oauth_tokens?.refresh_token &&
         isUpstreamUnauthorizedError(error)
       ) {
+        tokenRefreshed = true;
         try {
           const refresh = await tryRefreshUpstreamTokens(serverParams);
           if (refresh.status === "refreshed" && refresh.tokens) {

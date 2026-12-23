@@ -5,7 +5,8 @@
  * space ("/data/My Files" became two arguments) and to trim values.
  */
 
-const PLAIN_ARG = /^[\w@%+=:,./-]+$/;
+// Braces too: {{NAME}} marks a value in a server template
+const PLAIN_ARG = /^[\w@%+=:,./{}-]+$/;
 
 /** Arguments as a shell-like line: arguments with spaces are quoted. */
 export function formatArgs(args: readonly string[]): string {
@@ -94,6 +95,29 @@ export function parseKeyValueLines(text: string): Record<string, string> {
     if (key) {
       result[key] = line.slice(separator + 1);
     }
+  }
+  return result;
+}
+
+/** Headers to forward: "Name", or "ClientName=ServerName" to rename one. */
+export function formatForwardHeaders(
+  record: Readonly<Record<string, string>>,
+): string {
+  return Object.entries(record)
+    .map(([client, server]) =>
+      client === server ? client : `${client}=${server}`,
+    )
+    .join("\n");
+}
+
+export function parseForwardHeaders(text: string): Record<string, string> {
+  const result: Record<string, string> = {};
+  for (const line of text.split("\n").map((part) => part.trim())) {
+    if (!line) continue;
+    const separator = line.indexOf("=");
+    const client = (separator === -1 ? line : line.slice(0, separator)).trim();
+    const server = separator === -1 ? line : line.slice(separator + 1).trim();
+    if (client && server) result[client] = server;
   }
   return result;
 }

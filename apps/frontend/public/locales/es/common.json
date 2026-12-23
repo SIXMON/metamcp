@@ -16,6 +16,8 @@
   "clear": "Limpiar",
   "refresh": "Actualizar",
   "copy": "Copiar",
+  "copied": "Copiado al portapapeles",
+  "copyFailed": "No se pudo copiar: el navegador denegó el acceso al portapapeles",
   "export": "Exportar",
   "import": "Importar",
   "download": "Descargar",

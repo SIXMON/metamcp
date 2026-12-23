@@ -16,6 +16,8 @@
   "clear": "Effacer",
   "refresh": "Actualiser",
   "copy": "Copier",
+  "copied": "Copié dans le presse-papiers",
+  "copyFailed": "Copie impossible : votre navigateur refuse l'accès au presse-papiers",
   "export": "Exporter",
   "import": "Importer",
   "download": "Télécharger",

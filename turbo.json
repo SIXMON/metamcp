@@ -70,6 +70,13 @@
     "VAULT_TOKEN_FILE",
     "ACTIVITY_LOG_RETENTION_DAYS",
     "ACTIVITY_LOG_STDOUT",
+    "AUDIT_LOG_RETENTION_DAYS",
+    "METAMCP_VERSION",
+    "METRICS_TOKEN",
+    "SMTP_FROM",
+    "SMTP_URL",
+    "MCP_PROCESS_ISOLATION",
+    "OAUTH_CLIENT_ID_DOCUMENTS",
     "TRUST_PROXY",
     "SESSION_IDLE_TIMEOUT",
     "MAX_SESSIONS_PER_CLIENT",
@@ -82,7 +89,11 @@
     "MAX_CONNECTIONS_PER_SERVER",
     "MCP_LAUNCHER_BYPASS",
     "MCP_TOOLS_CACHE_TTL",
-    "HTTP_RATE_LIMIT_PER_MINUTE"
+    "HTTP_RATE_LIMIT_PER_MINUTE",
+    "MCP_UPDATE_CHECK_INTERVAL_HOURS",
+    "MCP_NPM_REGISTRY_URL",
+    "MCP_PYPI_INDEX_URL",
+    "HOME"
   ],
   "tasks": {
     "build": {
@@ -114,6 +125,7 @@
         "^check-types"
       ]
     },
+    "test": {},
     "dev": {
       "cache": false,
       "persistent": true

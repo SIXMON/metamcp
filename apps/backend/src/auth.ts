@@ -11,8 +11,15 @@ import { accessSettings } from "./lib/access/access-settings";
 import { getAuthRequestStore } from "./lib/access/auth-request-context";
 import { extractGroupsFromClaims } from "./lib/access/oidc-groups";
 import { oidcSyncService } from "./lib/access/oidc-sync.service";
+import { ssoAccountId, ssoCallbackUrl } from "./lib/access/sso-compat";
 import { activityLog } from "./lib/activity/activity-log.service";
 import { configService } from "./lib/config.service";
+import { isMailConfigured, sendMail } from "./lib/mail/mailer";
+import {
+  languageOf,
+  passwordResetMail,
+  RESET_LINK_MINUTES,
+} from "./lib/mail/password-reset";
 import logger from "./utils/logger";
 
 // Provide default values for development
@@ -36,19 +43,28 @@ const PASSWORD_AUTH_PATHS = new Set([
   "/reset-password",
 ]);
 
+// Endpoints that also accept an ID token in place of the SSO round trip
+const ID_TOKEN_PATHS = new Set(["/sign-in/social", "/link-social"]);
+
 // OIDC Provider configuration - optional, only if environment variables are provided
 const oidcProviders: GenericOAuthConfig[] = [];
 
 // Add OIDC provider if configured
 if (process.env.OIDC_CLIENT_ID && process.env.OIDC_CLIENT_SECRET) {
+  const providerId = process.env.OIDC_PROVIDER_ID || "oidc";
   const oidcConfig: GenericOAuthConfig = {
-    providerId: process.env.OIDC_PROVIDER_ID || "oidc",
+    providerId,
+    // Existing deployments registered this address at their provider
+    redirectURI: ssoCallbackUrl(BETTER_AUTH_URL, providerId),
+    // Existing accounts are stored under this identifier
+    accountSubject: ({ profile }) => ssoAccountId(profile),
     clientId: process.env.OIDC_CLIENT_ID,
     clientSecret: process.env.OIDC_CLIENT_SECRET,
     scopes: (process.env.OIDC_SCOPES || "openid email profile").split(" "),
     pkce: process.env.OIDC_PKCE !== "false", // Enable PKCE by default for security
     discoveryUrl: process.env.OIDC_DISCOVERY_URL,
-    authorizationUrl: process.env.OIDC_AUTHORIZATION_URL, //this is required due to a bug in better-auth: https://github.com/better-auth/better-auth/issues/3278
+    // Optional: replaces the authorization endpoint found by discovery
+    authorizationUrl: process.env.OIDC_AUTHORIZATION_URL,
     // Called on every OIDC callback (sign-up and sign-in) with all ID token /
     // userinfo claims. Capture the groups claim for the database hooks below,
     // which apply role/group mappings once the user and session exist.
@@ -62,6 +78,11 @@ if (process.env.OIDC_CLIENT_ID && process.env.OIDC_CLIENT_SECRET) {
             claimName,
           ),
           email: typeof profile.email === "string" ? profile.email : null,
+          // Many providers leave the claim out; "false" (some send it as
+          // text) means the user typed any address they wanted
+          emailUnverified: ["false", false].includes(
+            profile.email_verified as string | boolean,
+          ),
         };
       }
       return {};
@@ -94,6 +115,24 @@ const extraTrustedOrigins = process.env.EXTRA_TRUSTED_ORIGINS
 
 const trustedOrigins = [...DEFAULT_TRUSTED_ORIGINS, ...extraTrustedOrigins];
 
+async function sendPasswordReset(
+  user: { id: string; email: string },
+  url: string,
+  token: string,
+): Promise<void> {
+  if ((await usersRepository.findById(user.id))?.disabled) return;
+  const methods = await usersRepository.getAuthMethods([user.id]);
+  await sendMail(
+    passwordResetMail({
+      to: user.email,
+      appUrl: BETTER_AUTH_URL,
+      language: languageOf(new URL(url).searchParams.get("callbackURL")),
+      // A mail must not add a password to an account that only uses SSO
+      token: methods.get(user.id)?.includes("credential") ? token : undefined,
+    }),
+  );
+}
+
 export const auth = betterAuth({
   secret: BETTER_AUTH_SECRET,
   baseURL: BETTER_AUTH_URL,
@@ -116,6 +155,26 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true, // This will be dynamically controlled by middleware
     requireEmailVerification: false, // Set to true if you want email verification
+    resetPasswordTokenExpiresIn: RESET_LINK_MINUTES * 60,
+    revokeSessionsOnPasswordReset: true,
+    // Without a mail server, administrators set passwords
+    sendResetPassword: isMailConfigured()
+      ? async ({ user, url, token }) => {
+          // Not awaited: the time taken would tell whether the account exists
+          void sendPasswordReset(user, url, token).catch((error) =>
+            logger.error(`Password reset mail to user ${user.id}:`, error),
+          );
+        }
+      : undefined,
+    onPasswordReset: async ({ user }) => {
+      logger.info(`User ${user.id} chose a new password from a mail`);
+      await activityLog.record({
+        actor: { kind: "user", userId: user.id },
+        action: "user.password_reset",
+        target: { type: "user", id: user.id, label: user.email },
+        details: { via: "mail" },
+      });
+    },
   },
   account: {
     // Tokens returned by the identity provider are stored encrypted.
@@ -219,8 +278,10 @@ export const auth = betterAuth({
             if (isSsoRegistration) {
               if (isSsoSignupDisabled) {
                 await refuse("sso_signup_disabled");
+                // The code is what the login page receives (?error=<code>)
                 throw new APIError("FORBIDDEN", {
-                  message: "sso_signup_disabled",
+                  code: "sso_signup_disabled",
+                  message: "Sign-up through SSO is currently disabled.",
                 });
               }
             } else {
@@ -237,7 +298,9 @@ export const auth = betterAuth({
           ) {
             await refuse("sso_no_matching_group");
             throw new APIError("FORBIDDEN", {
-              message: "sso_no_matching_group",
+              code: "sso_no_matching_group",
+              message:
+                "Your identity provider groups do not grant access to MetaMCP.",
             });
           }
 
@@ -249,7 +312,7 @@ export const auth = betterAuth({
           const email = String(user.email ?? "").toLowerCase();
           const isFirstUser = (await usersRepository.count()) === 0;
           const emailIsTrusted =
-            isOidcLogin ||
+            (isOidcLogin && !store?.oidc?.emailUnverified) ||
             Boolean(store?.bypassSignupRestrictions) ||
             user.emailVerified === true;
           const role =
@@ -348,7 +411,8 @@ export const auth = betterAuth({
             if (
               user &&
               user.role !== "admin" &&
-              (user.emailVerified || store?.oidc) &&
+              (user.emailVerified ||
+                (store?.oidc && !store.oidc.emailUnverified)) &&
               accessSettings.getAdminEmails().includes(user.email.toLowerCase())
             ) {
               await usersRepository.setRole(user.id, "admin");
@@ -387,6 +451,14 @@ export const auth = betterAuth({
         throw new APIError("FORBIDDEN", {
           message:
             "Basic email/password authentication is currently disabled. Please use SSO/OIDC authentication instead.",
+        });
+      }
+      // MetaMCP only signs people in through the browser round trip, which
+      // binds the ID token to a nonce of its own. Refuse tokens handed over
+      // directly: one found in a log or another application could be replayed.
+      if (ID_TOKEN_PATHS.has(ctx.path) && ctx.body?.idToken) {
+        throw new APIError("FORBIDDEN", {
+          message: "Signing in with an ID token is not supported.",
         });
       }
     }),

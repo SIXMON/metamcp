@@ -76,6 +76,9 @@ export function EditNamespace({
         utils.frontend.namespaces.list.invalidate();
         if (namespace) {
           utils.frontend.namespaces.get.invalidate({ uuid: namespace.uuid });
+          utils.frontend.namespaces.getTools.invalidate({
+            namespaceUuid: namespace.uuid,
+          });
         }
 
         toast.success(t("namespaces:edit.updateSuccess"), {

@@ -2,6 +2,11 @@ import express from "express";
 
 import logger from "@/utils/logger";
 
+import { clientDocumentsEnabled } from "../../lib/oauth/client-document";
+import {
+  OWN_CLIENT_DOCUMENT_PATH,
+  ownClientDocument,
+} from "../../lib/oauth/own-client-document";
 import { getBaseUrl } from "./utils";
 
 const metadataRouter = express.Router();
@@ -98,13 +103,11 @@ metadataRouter.get(
     try {
       const baseUrl = getBaseUrl(req);
 
-      // Ensure the issuer URL has a trailing slash for OAuth validation
-      // This is required by RFC 8414 and RFC 9728 for exact matching
-      const issuerUrl = baseUrl.endsWith("/") ? baseUrl : baseUrl + "/";
-
       const metadata = {
-        // Issuer identifier (required by RFC 8414)
-        issuer: issuerUrl,
+        // Issuer identifier. Clients compare it, character for character,
+        // with the authorization server advertised by the protected resource
+        // metadata above (RFC 8414 §3.3): same value, no trailing slash.
+        issuer: baseUrl,
 
         // MCP-compatible OAuth endpoints (proxied through frontend)
         authorization_endpoint: `${baseUrl}/oauth/authorize`,
@@ -134,6 +137,13 @@ metadataRouter.get(
         // Code challenge methods - PKCE support (OAuth 2.1 compliant)
         code_challenge_methods_supported: ["S256"],
 
+        // Clients may be named by the address of a document that describes
+        // them, instead of registering
+        client_id_metadata_document_supported: clientDocumentsEnabled(),
+
+        // Answers say which server they come from (RFC 9207)
+        authorization_response_iss_parameter_supported: true,
+
         // OAuth 2.1 compliance indicators
         require_pushed_authorization_requests: false,
         require_request_uri_registration: false,
@@ -160,5 +170,18 @@ metadataRouter.get(
     }
   },
 );
+
+/**
+ * MetaMCP as an OAuth client of the MCP servers it connects to: the document
+ * their authorization servers read when it does not register with them.
+ */
+metadataRouter.get(OWN_CLIENT_DOCUMENT_PATH, (_req, res) => {
+  const document = ownClientDocument();
+  if (!document) {
+    res.status(404).json({ error: "not_found" });
+    return;
+  }
+  res.set("Cache-Control", "public, max-age=3600").json(document);
+});
 
 export default metadataRouter;

@@ -13,9 +13,11 @@ import { endpointsImplementations } from "../trpc/endpoints.impl";
 import { logsImplementations } from "../trpc/logs.impl";
 import { mcpRequestAuditLogsImplementations } from "../trpc/mcp-request-audit-logs.impl";
 import { mcpServersImplementations } from "../trpc/mcp-servers.impl";
+import { mcpUpdatesImplementations } from "../trpc/mcp-updates.impl";
 import { namespacesImplementations } from "../trpc/namespaces.impl";
 import { oauthImplementations } from "../trpc/oauth.impl";
 import { oauthConsentImplementations } from "../trpc/oauth-consent.impl";
+import { serverTemplatesImplementations } from "../trpc/server-templates.impl";
 import { sharesImplementations } from "../trpc/shares.impl";
 import { toolsImplementations } from "../trpc/tools.impl";
 
@@ -23,6 +25,8 @@ import { toolsImplementations } from "../trpc/tools.impl";
 const appRouter = createAppRouter({
   frontend: {
     mcpServers: mcpServersImplementations,
+    mcpUpdates: mcpUpdatesImplementations,
+    serverTemplates: serverTemplatesImplementations,
     namespaces: namespacesImplementations,
     endpoints: endpointsImplementations,
     oauth: oauthImplementations,

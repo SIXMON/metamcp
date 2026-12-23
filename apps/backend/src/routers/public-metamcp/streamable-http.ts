@@ -20,27 +20,16 @@ import {
 import { buildAdminToolsOptions } from "../../lib/admin-mcp/build-admin-tools-options";
 import { publicErrorMessage, sendError } from "../../lib/errors";
 import { extractClientHeaders } from "../../lib/metamcp/header-forwarding";
-import { MetaMCPHandlerContext } from "../../lib/metamcp/metamcp-middleware/functional-middleware";
 import { metaMcpServerPool } from "../../lib/metamcp/metamcp-server-pool";
+import { SessionLifetimeManagerImpl } from "../../lib/session-lifetime-manager";
 import {
-  nonNegativeIntFromEnv,
-  SessionLifetimeManagerImpl,
-} from "../../lib/session-lifetime-manager";
+  callerContext,
+  MAX_SESSIONS_PER_CLIENT,
+  SESSION_IDLE_TIMEOUT_MS,
+} from "./caller-context";
+import { isStatelessRequest, serveStateless } from "./stateless-http";
 
 const streamableHttpRouter = express.Router();
-
-// Streamable HTTP sessions outlive the requests that use them, and most MCP
-// clients never send DELETE when they exit: without an idle timeout and a
-// per-client cap, abandoned sessions (and their MetaMCP server instances)
-// would pile up for the life of the process.
-const SESSION_IDLE_TIMEOUT_MS = nonNegativeIntFromEnv(
-  process.env.SESSION_IDLE_TIMEOUT,
-  24 * 60 * 60 * 1000,
-);
-const MAX_SESSIONS_PER_CLIENT = nonNegativeIntFromEnv(
-  process.env.MAX_SESSIONS_PER_CLIENT,
-  100,
-);
 
 // Session lifetime manager for StreamableHTTP sessions
 const sessionManager =
@@ -71,20 +60,6 @@ async function reserveSessionSlot(
   return true;
 }
 
-function getRequestContext(
-  req: ApiKeyAuthenticatedRequest,
-): Pick<MetaMCPHandlerContext, "endpointName" | "auth"> {
-  return {
-    endpointName: req.endpointName,
-    auth: {
-      method: req.authMethod || "none",
-      apiKeyUuid: req.apiKeyUuid,
-      apiKeyUserId: req.apiKeyUserId,
-      oauthUserId: req.oauthUserId,
-    },
-  };
-}
-
 function normalizeStreamableHttpAcceptHeader(req: express.Request) {
   const acceptHeader = req.headers.accept;
   const acceptsJson =
@@ -98,20 +73,6 @@ function normalizeStreamableHttpAcceptHeader(req: express.Request) {
   if (!acceptsJson || !acceptsEventStream) {
     req.headers.accept = "application/json, text/event-stream";
   }
-}
-
-function getSafeHeaders(req: express.Request): Record<string, unknown> {
-  const headers = { ...req.headers };
-  if (headers.authorization) {
-    headers.authorization = "<redacted>";
-  }
-  if (headers["x-api-key"]) {
-    headers["x-api-key"] = "<redacted>";
-  }
-  if (headers.cookie) {
-    headers.cookie = "<redacted>";
-  }
-  return headers;
 }
 
 // Cleanup function for a specific session
@@ -170,6 +131,16 @@ streamableHttpRouter.get("/health/sessions", (req, res) => {
   });
 });
 
+// Protocol 2026-07-28 and later: no session
+streamableHttpRouter.all(
+  "/:endpoint_name/mcp",
+  (req, _res, next) => next(isStatelessRequest(req) ? undefined : "route"),
+  lookupEndpoint,
+  authenticateApiKey,
+  rateLimitMiddleware,
+  serveStateless,
+);
+
 streamableHttpRouter.get(
   "/:endpoint_name/mcp",
   lookupEndpoint,
@@ -218,17 +189,12 @@ streamableHttpRouter.post(
     const { namespaceUuid, endpointName } = authReq;
     const sessionId = req.headers["mcp-session-id"] as string | undefined;
 
-    // Log authentication information for debugging
-    logger.info(`POST /mcp request for endpoint: ${endpointName}`);
-    logger.info(`Authentication method: ${authReq.authMethod || "none"}`);
-    logger.info(`Session ID: ${sessionId || "new session"}`);
-    logger.info("StreamableHTTP request headers:", getSafeHeaders(req));
-
+    // Never the headers: clients carry their own credentials in some of
+    // them (forward_headers), and the session id lets its holder in.
     res.on("finish", () => {
       logger.info(
-        `StreamableHTTP response finished with status ${res.statusCode}`,
+        `POST /mcp on endpoint ${endpointName} (${sessionId ? "existing" : "new"} session, authentication: ${authReq.authMethod || "none"}): ${res.statusCode}`,
       );
-      logger.info("StreamableHTTP response headers:", res.getHeaders());
     });
 
     if (!sessionId) {
@@ -273,7 +239,7 @@ streamableHttpRouter.post(
           false,
           clientRequestHeaders,
           adminTools,
-          getRequestContext(authReq),
+          callerContext(authReq),
         );
         if (!mcpServerInstance) {
           throw new Error("Failed to get MetaMCP server instance from pool");
@@ -314,8 +280,6 @@ streamableHttpRouter.post(
         logger.info(
           `Public Endpoint Client <-> Proxy sessionId: ${newSessionId} for endpoint ${endpointName} -> namespace ${namespaceUuid}`,
         );
-        logger.info(`Stored transport for sessionId: ${newSessionId}`);
-        logger.info(`Current stored sessions:`, sessionManager.getSessionIds());
         logger.info(
           `Total active sessions: ${sessionManager.getSessionCount()}`,
         );

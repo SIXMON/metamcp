@@ -31,6 +31,7 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { hasAccessLevel, useAccess } from "@/hooks/useAccess";
 import { useTranslations } from "@/hooks/useTranslations";
+import { optionalNumber } from "@/lib/form-numbers";
 import { trpc } from "@/lib/trpc";
 import { createTranslatedZodResolver } from "@/lib/zod-resolver";
 
@@ -363,7 +364,9 @@ export function EditEndpoint({
                     </label>
                     <Input
                       id="maxRate"
-                      {...editForm.register("maxRate", { valueAsNumber: true })}
+                      {...editForm.register("maxRate", {
+                        setValueAs: optionalNumber,
+                      })}
                       placeholder={t("endpoints:maxRatePlaceholder")}
                       type="number"
                     />
@@ -387,7 +390,7 @@ export function EditEndpoint({
                       id="maxRateSeconds"
                       type="number"
                       {...editForm.register("maxRateSeconds", {
-                        valueAsNumber: true,
+                        setValueAs: optionalNumber,
                       })}
                       placeholder={t("endpoints:maxRateSecondsPlaceholder")}
                     />
@@ -431,7 +434,7 @@ export function EditEndpoint({
                     <Input
                       id="clientMaxRate"
                       {...editForm.register("clientMaxRate", {
-                        valueAsNumber: true,
+                        setValueAs: optionalNumber,
                       })}
                       type="number"
                       placeholder={t("endpoints:clientMaxRatePlaceholder")}
@@ -455,7 +458,7 @@ export function EditEndpoint({
                     <Input
                       id="clientMaxRateSeconds"
                       {...editForm.register("clientMaxRateSeconds", {
-                        valueAsNumber: true,
+                        setValueAs: optionalNumber,
                       })}
                       placeholder={t(
                         "endpoints:clientMaxRateSecondsPlaceholder",

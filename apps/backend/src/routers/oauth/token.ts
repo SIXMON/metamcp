@@ -178,7 +178,7 @@ async function handleAuthorizationCodeGrant(
   const { code, redirect_uri, code_verifier } = req.body;
 
   // Validate authorization code
-  if (!code) {
+  if (typeof code !== "string" || !code) {
     return res.status(400).json({
       error: "invalid_request",
       error_description: "Missing authorization code",
@@ -196,7 +196,7 @@ async function handleAuthorizationCodeGrant(
 
   // Check if code has expired (10 minutes)
   if (Date.now() > codeData.expires_at.getTime()) {
-    await oauthRepository.deleteAuthCode(code);
+    await oauthRepository.consumeAuthCode(code);
     return res.status(400).json({
       error: "invalid_grant",
       error_description: "Authorization code has expired",
@@ -237,7 +237,7 @@ async function handleAuthorizationCodeGrant(
     });
   }
 
-  if (!code_verifier) {
+  if (typeof code_verifier !== "string" || !code_verifier) {
     return res.status(400).json({
       error: "invalid_request",
       error_description: "PKCE code verifier is required",
@@ -266,8 +266,14 @@ async function handleAuthorizationCodeGrant(
     });
   }
 
-  // Code is valid, delete it (authorization codes are single-use)
-  await oauthRepository.deleteAuthCode(code);
+  // Authorization codes are single-use: of two concurrent requests, only the
+  // one that deletes the code gets tokens
+  if (!(await oauthRepository.consumeAuthCode(code))) {
+    return res.status(400).json({
+      error: "invalid_grant",
+      error_description: "Invalid or expired authorization code",
+    });
+  }
 
   // Issue access token + refresh token
   const { accessToken, refreshToken } = await issueTokenPair(
@@ -293,9 +299,9 @@ async function handleRefreshTokenGrant(
   req: express.Request,
   res: express.Response,
 ) {
-  const { refresh_token, client_id } = req.body;
+  const { refresh_token } = req.body;
 
-  if (!refresh_token) {
+  if (typeof refresh_token !== "string" || !refresh_token) {
     return res.status(400).json({
       error: "invalid_request",
       error_description: "Missing refresh_token parameter",
@@ -323,37 +329,29 @@ async function handleRefreshTokenGrant(
     });
   }
 
-  // Validate client_id matches (if provided)
-  if (client_id && tokenData.client_id !== client_id) {
-    return res.status(400).json({
-      error: "invalid_client",
-      error_description: "Client ID does not match",
+  // Confidential clients authenticate, public ones identify themselves with
+  // client_id (RFC 6749 §6): the token was issued to one client only
+  const clientAuth = await authenticateClient(req);
+  if (!clientAuth.ok) {
+    return res.status(clientAuth.status).json({
+      error: clientAuth.error,
+      error_description: clientAuth.error_description,
     });
   }
-
-  // Confidential clients must authenticate to refresh (RFC 6749 §6)
-  const tokenClient = await oauthRepository.getClient(tokenData.client_id);
-  if (!tokenClient) {
+  if (clientAuth.client.client_id !== tokenData.client_id) {
     return res.status(400).json({
       error: "invalid_grant",
-      error_description: "The client of this refresh token no longer exists",
+      error_description: "The refresh token was issued to another client",
     });
   }
-  if (tokenClient.token_endpoint_auth_method !== "none") {
-    const clientAuth = await authenticateClient(req);
-    if (
-      !clientAuth.ok ||
-      clientAuth.client.client_id !== tokenClient.client_id
-    ) {
-      return res.status(401).json({
-        error: "invalid_client",
-        error_description: "Client authentication required",
-      });
-    }
-  }
 
-  // Delete old token row (rotation: old refresh token is single-use)
-  await oauthRepository.deleteAccessTokenByHash(tokenData.access_token);
+  // Rotation: a refresh token is single-use, even for concurrent requests
+  if (!(await oauthRepository.consumeRefreshToken(refresh_token))) {
+    return res.status(400).json({
+      error: "invalid_grant",
+      error_description: "Invalid refresh token",
+    });
+  }
 
   // Issue new access token + refresh token
   const { accessToken, refreshToken } = await issueTokenPair(

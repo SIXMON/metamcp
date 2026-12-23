@@ -41,7 +41,26 @@ The [inspector](/en/concepts/inspector) keeps at most 20 sessions per user. The 
 
 MetaMCP connects to the URLs configured in MCP servers and upstream OAuth settings. Private networks stay reachable (internal MCP servers are a normal use), but **link-local and cloud metadata addresses** (`169.254.0.0/16` such as `169.254.169.254`, `fe80::/10`, `fd00:ec2::254`, `100.100.100.200`) are refused, so that an editor cannot read the credentials of the machine through MetaMCP. `ALLOW_LINK_LOCAL_EGRESS=true` lifts the restriction.
 
+MetaMCP also asks the npm and PyPI registries, once a day, about the packages the MCP servers run, and `api.osv.dev` about their vulnerabilities: see [versions and updates](/en/concepts/mcp-updates#outgoing-connections) to use mirrors or turn it off.
+
 This is a safeguard, not an egress firewall: restrict outbound traffic at the network level for a strict policy. STDIO servers run commands and are therefore reserved to people with the *STDIO servers* permission.
+
+## STDIO servers
+
+A STDIO server is a program, usually a package downloaded from npm or PyPI, that MetaMCP runs in its own container and as its own user. Two protections limit what a malicious or compromised package can reach. Neither needs any privilege, and both also work with the restricted settings of the Kubernetes manifests (`deploy/kubernetes`).
+
+- **MetaMCP's processes are hidden.** Without this, a program could read the encryption key and the database password from the environment of the backend. This is done by the Docker image, on every kernel. The image also keeps MetaMCP's code read-only.
+- **Servers are isolated from each other** (Landlock). A server cannot read the credentials given to another one, nor the secrets mounted in `/run/secrets` or named by variables such as `SECRETS_ENCRYPTION_KEY_FILE`. This needs Linux 5.19 or later. MetaMCP says at startup whether it is active.
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `MCP_PROCESS_ISOLATION` | `true` | `false` stops isolating servers from each other, for a server that must look into other processes or gain privileges (`sudo`) |
+
+What remains shared:
+
+- **The npm and uv caches.** A malicious package could change the cached code of another server. Give servers you do not trust an instance of their own.
+- **Command lines**, which every process can read: put credentials in environment variables rather than in arguments.
+- **The network**: a server reaches whatever the container can reach.
 
 ## API keys in URLs
 
@@ -49,11 +68,12 @@ An endpoint can accept its API key in the URL (`?api_key=...`, off by default), 
 
 ## Rate limits
 
-Every route accepts at most `HTTP_RATE_LIMIT_PER_MINUTE` requests per minute from one client address (default `3000`, `0` = no limit), far above normal use; the OAuth endpoints (authorization, token, registration, revocation) accept 20 per minute. The client address follows `TRUST_PROXY`: behind a proxy that is not trusted, every client shares the proxy's address and its limit. Endpoints can also set their own limits.
+Every route accepts at most `HTTP_RATE_LIMIT_PER_MINUTE` requests per minute from one client address (default `3000`, `0` = no limit), far above normal use; the OAuth endpoints (authorization, token, registration, revocation) accept 20 per minute. The client address follows `TRUST_PROXY`: behind a proxy that is not trusted, every client shares the proxy's address and its limit. Endpoints can also set their own limits, for all their clients and for each one: a client over the limit receives a `429` with `Retry-After`.
 
 ## Credentials sent to MCP servers
 
 - On endpoints that require authentication, the caller's MetaMCP credentials (`Authorization`, `X-API-Key`) are never passed on through *forwarded headers*: an upstream server could otherwise act as the caller.
+- The OAuth tokens of a server are only refreshed at the token endpoint that issued them. Pointing a server at another origin forgets its tokens: sign in to it again.
 - A stored server's own credentials are only used when it is reached by its identifier, after an access check. Connecting the inspector to a URL never borrows the credentials of another server with the same URL.
 
 ## OAuth server
@@ -61,8 +81,11 @@ Every route accepts at most `HTTP_RATE_LIMIT_PER_MINUTE` requests per minute fro
 MetaMCP is an OAuth 2.1 authorization server for MCP clients:
 
 - A signed-in user **approves every authorization** on a consent page showing the client name and, prominently, the address the code is sent to. Dynamic client registration is open (as MCP clients require), so any application can register under any name: the consent page is what protects users from one-click token theft.
+- Clients may also present the address of a **document that describes them** instead of registering ([client ID metadata documents](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization)), as recent MCP clients prefer. The consent page then shows the host that publishes the document: unlike a name, it cannot be made up. A program on the user's own computer can still borrow the document of another one, and the page says so.
+- MetaMCP reads these documents itself, before anyone has signed in. It only connects to public addresses over HTTPS, follows no redirect, and gives up after 5 seconds or 10 KB. An installation that cannot or must not reach the internet turns this off with `OAUTH_CLIENT_ID_DOCUMENTS=false`: clients then register as before.
+- Every answer names the server it comes from (`iss`, RFC 9207), which protects clients that use several authorization servers.
 - PKCE is mandatory, with `S256` only.
-- Redirect URIs must be HTTPS, or HTTP on the loopback interface (`localhost`, `127.0.0.1`, `[::1]`) for native clients; no fragments nor credentials. Other HTTP URLs are only accepted outside production.
+- Redirect URIs must be HTTPS, or HTTP on the loopback interface (`localhost`, `127.0.0.1`, `[::1]`) for native clients, on any port; no fragments nor credentials. Other HTTP URLs are only accepted outside production.
 - Confidential clients authenticate on the token, refresh, introspection and revocation endpoints; a client can only introspect or revoke its own tokens.
 - Revoking a user's sessions (**Administration → Users**) also revokes the tokens MetaMCP issued to their MCP clients.
 

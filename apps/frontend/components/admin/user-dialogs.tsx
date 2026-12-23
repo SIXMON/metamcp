@@ -1,7 +1,7 @@
 "use client";
 
 import type { Role } from "@repo/zod-types";
-import { Building2, Eye, EyeOff, Trash2, UserRound } from "lucide-react";
+import { Building2, Trash2, UserRound } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NewPasswordInput } from "@/components/ui/new-password-input";
 import {
   Select,
   SelectContent,
@@ -65,47 +66,6 @@ export function RoleSelect({
         ))}
       </SelectContent>
     </Select>
-  );
-}
-
-function PasswordInput({
-  id,
-  value,
-  onChange,
-}: {
-  id: string;
-  value: string;
-  onChange: (value: string) => void;
-}) {
-  const { t } = useTranslations();
-  const [visible, setVisible] = useState(false);
-  return (
-    <div className="relative">
-      <Input
-        id={id}
-        type={visible ? "text" : "password"}
-        autoComplete="new-password"
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        className="pr-10"
-        minLength={8}
-        required
-      />
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        className="absolute right-0.5 top-0.5 size-8 text-muted-foreground"
-        onClick={() => setVisible((current) => !current)}
-        aria-label={
-          visible
-            ? t("admin:users.hidePassword")
-            : t("admin:users.showPassword")
-        }
-      >
-        {visible ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-      </Button>
-    </div>
   );
 }
 
@@ -207,7 +167,7 @@ export function AddUserDialog({
             <Label htmlFor="new-user-password">
               {t("admin:users.initialPassword")}
             </Label>
-            <PasswordInput
+            <NewPasswordInput
               id="new-user-password"
               value={password}
               onChange={setPassword}
@@ -326,7 +286,7 @@ export function ResetPasswordDialog({
             <Label htmlFor="reset-password">
               {t("admin:users.newPassword")}
             </Label>
-            <PasswordInput
+            <NewPasswordInput
               id="reset-password"
               value={password}
               onChange={setPassword}

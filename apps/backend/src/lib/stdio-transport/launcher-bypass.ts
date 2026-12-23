@@ -5,6 +5,7 @@ import path from "node:path";
 import logger from "@/utils/logger";
 
 import type { StdioServerParameters } from "./process-managed-transport";
+import { resolveExecutable } from "./resolve-executable";
 
 /**
  * npx and uvx stay alive next to the server they start: npm exec holds
@@ -58,31 +59,6 @@ function readNulList(file: string): string[] {
     items.pop();
   }
   return items;
-}
-
-/** An executable named like a shell would find it. */
-function resolveExecutable(
-  command: string,
-  pathVariable: string | undefined,
-  cwd: string,
-): string | undefined {
-  const isFile = (candidate: string) => {
-    try {
-      return fs.statSync(candidate).isFile();
-    } catch {
-      return false;
-    }
-  };
-  if (command.includes("/")) {
-    const candidate = path.resolve(cwd, command);
-    return isFile(candidate) ? candidate : undefined;
-  }
-  for (const dir of (pathVariable ?? "").split(":")) {
-    if (!dir) continue;
-    const candidate = path.resolve(cwd, dir, command);
-    if (isFile(candidate)) return candidate;
-  }
-  return undefined;
 }
 
 export class LauncherBypass {
@@ -213,10 +189,10 @@ export class LauncherBypass {
         SHELLS.has(path.basename(argv[0])) &&
         argv[1] === "-c";
       if (!isShell) {
-        // It must talk over MetaMCP's pipes, not through the launcher
-        return this.fd(pid, 0) === stdin && this.fd(pid, 1) === stdout
-          ? pid
-          : undefined;
+        // It must talk over MetaMCP's pipes, not through the launcher. The
+        // Python SDK moves them to other descriptors when it starts.
+        const open = this.openFiles(pid);
+        return open.includes(stdin) && open.includes(stdout) ? pid : undefined;
       }
     }
     return undefined;
@@ -253,6 +229,14 @@ export class LauncherBypass {
     } catch {
       return undefined;
     }
+  }
+
+  private openFiles(pid: number): string[] {
+    const directory = path.join(this.options.procRoot, String(pid), "fd");
+    return fs.readdirSync(directory).flatMap((name) => {
+      const file = this.fd(pid, Number(name));
+      return file ? [file] : [];
+    });
   }
 
   /**

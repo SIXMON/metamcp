@@ -1,3 +1,5 @@
+import { randomBytes } from "node:crypto";
+
 import { ListToolsRequest } from "@modelcontextprotocol/sdk/types.js";
 import express from "express";
 
@@ -19,6 +21,20 @@ import { ToolExecutionRequest } from "./types";
 
 const openApiRouter = express.Router();
 
+// Swagger UI renders what upstream servers write (tool names, descriptions):
+// exact files only, and nothing else may run or be contacted from the page.
+const SWAGGER_UI = "https://unpkg.com/swagger-ui-dist@5.36.0";
+const SWAGGER_UI_INTEGRITY = {
+  "swagger-ui.css":
+    "sha384-z/AtSaOHGn5MJ5auAHXUypohywlIWLBZo1jeGmhdpVIbCnFhxAH92cwdV41oyINc",
+  "swagger-ui-bundle.js":
+    "sha384-fUpRgC19yPykTqzdrUbdAg8NTiu16NEKf9U12J+IJWCg8/1mEI8f2+PEIz60Wyd+",
+  "swagger-ui-standalone-preset.js":
+    "sha384-My2aDM4r2Mbm3ybHcubKm9O9U8FEjvF/O5nGvE9YK5dzqOTbWEKa79RPJ1krdMaF",
+};
+const swaggerUiFile = (file: keyof typeof SWAGGER_UI_INTEGRITY): string =>
+  `"${SWAGGER_UI}/${file}" integrity="${SWAGGER_UI_INTEGRITY[file]}" crossorigin="anonymous"`;
+
 // Generic API endpoint that serves the OpenAPI docs UI
 openApiRouter.get(
   "/:endpoint_name/api",
@@ -31,13 +47,15 @@ openApiRouter.get(
       `/metamcp/${encodeURIComponent(endpoint.name)}/api/openapi.json`,
     );
 
+    const nonce = randomBytes(16).toString("base64");
+
     // Return a simple HTML page with Swagger UI
     const html = `
 <!DOCTYPE html>
 <html>
 <head>
     <title>${title} API Documentation</title>
-    <link rel="stylesheet" type="text/css" href="https://unpkg.com/swagger-ui-dist@5.10.3/swagger-ui.css" />
+    <link rel="stylesheet" type="text/css" href=${swaggerUiFile("swagger-ui.css")} />
     <style>
         html {
             box-sizing: border-box;
@@ -55,9 +73,9 @@ openApiRouter.get(
 </head>
 <body>
     <div id="swagger-ui" data-spec-url="${specUrl}"></div>
-    <script src="https://unpkg.com/swagger-ui-dist@5.10.3/swagger-ui-bundle.js"></script>
-    <script src="https://unpkg.com/swagger-ui-dist@5.10.3/swagger-ui-standalone-preset.js"></script>
-    <script>
+    <script src=${swaggerUiFile("swagger-ui-bundle.js")}></script>
+    <script src=${swaggerUiFile("swagger-ui-standalone-preset.js")}></script>
+    <script nonce="${nonce}">
         window.onload = function() {
             const ui = SwaggerUIBundle({
                 url: document.getElementById("swagger-ui").dataset.specUrl,
@@ -79,6 +97,19 @@ openApiRouter.get(
 
     res.setHeader("Content-Type", "text/html; charset=utf-8");
     res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader(
+      "Content-Security-Policy",
+      [
+        "default-src 'none'",
+        `script-src ${SWAGGER_UI}/ 'nonce-${nonce}'`,
+        `style-src ${SWAGGER_UI}/ 'unsafe-inline'`,
+        "img-src 'self' data:",
+        "connect-src 'self'",
+        "base-uri 'none'",
+        "form-action 'none'",
+        "frame-ancestors 'none'",
+      ].join("; "),
+    );
     res.send(html);
   },
 );
@@ -139,7 +170,7 @@ openApiRouter.post(
   lookupEndpoint,
   authenticateApiKey,
   rateLimitMiddleware,
-  express.json(),
+  express.json({ limit: "10mb" }),
   async (req, res) => {
     await executeToolWithMiddleware(
       req as ToolExecutionRequest,

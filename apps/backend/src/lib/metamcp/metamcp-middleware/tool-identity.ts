@@ -1,29 +1,21 @@
-import { eq } from "drizzle-orm";
-
-import { db } from "@/db";
-import { mcpServersTable } from "@/db/schema";
-
 import { parseToolName } from "../tool-name-parser";
+import type { AuditToolIdentity } from "./audit-requests.functional";
+import { getNamespaceToolMappings } from "./namespace-tool-mappings";
 
-export async function resolveToolIdentity(toolName: string): Promise<{
-  mcpServerUuid?: string;
-  mcpServerName?: string;
-}> {
+/** The server behind a tool name, among those of the namespace. */
+export async function resolveToolIdentity(
+  toolName: string,
+  namespaceUuid: string,
+): Promise<AuditToolIdentity> {
   const parsed = parseToolName(toolName);
   if (!parsed) {
     return {};
   }
-
-  const [server] = await db
-    .select({
-      uuid: mcpServersTable.uuid,
-      name: mcpServersTable.name,
-    })
-    .from(mcpServersTable)
-    .where(eq(mcpServersTable.name, parsed.serverName));
-
+  const mappings = await getNamespaceToolMappings(namespaceUuid);
+  const server = mappings.serverOf(toolName, parsed.serverName);
   return {
     mcpServerUuid: server?.uuid,
     mcpServerName: server?.name ?? parsed.serverName,
+    toolName: mappings.tool(mappings.originalName(toolName))?.toolName,
   };
 }

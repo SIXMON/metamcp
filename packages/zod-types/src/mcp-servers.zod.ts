@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { ResourceAccessSchema, ResourceOwnerSchema } from "./access.zod";
+import { ServerTemplateLinkSchema } from "./template-variables.zod";
 
 export const McpServerTypeEnum = z.enum(["STDIO", "SSE", "STREAMABLE_HTTP"]);
 export const McpServerStatusEnum = z.enum(["ACTIVE", "INACTIVE"]);
@@ -377,6 +378,8 @@ export const EditServerFormSchema = z
 
 export type EditServerFormData = z.infer<typeof EditServerFormSchema>;
 
+const TemplateValuesSchema = z.record(z.string(), z.string().max(20_000));
+
 export const CreateMcpServerRequestSchema = z
   .object({
     name: z
@@ -401,9 +404,15 @@ export const CreateMcpServerRequestSchema = z
     forward_headers: ForwardHeadersRecordSchema,
     user_id: z.string().nullable().optional(),
     oauth_client_info: OAuthClientInfoRequestSchema.optional(),
+    // The server follows this template: what it defines comes from there and
+    // from the values, whatever else was sent
+    template_uuid: z.string().uuid().optional(),
+    template_values: TemplateValuesSchema.optional(),
   })
   .refine(
     (data) => {
+      if (data.template_uuid) return true;
+
       // For stdio type, command is required and URL should be empty
       if (data.type === "STDIO") {
         return data.command && data.command.trim() !== "";
@@ -448,6 +457,9 @@ export const McpServerSchema = z.object({
   owner: ResourceOwnerSchema.nullable().optional(),
   shareCount: z.number().optional(),
   secretsRedacted: z.boolean().optional(),
+  // The template it follows, and its own values
+  template: ServerTemplateLinkSchema.nullable().optional(),
+  template_values: z.record(z.string(), z.string()).optional(),
 });
 
 export const CreateMcpServerResponseSchema = z.object({
@@ -484,6 +496,7 @@ export const BulkImportMcpServerSchema = z
     args: z.array(z.string()).optional(),
     env: z.record(z.string(), z.string()).optional(),
     url: z.string().optional(),
+    bearerToken: z.string().optional(),
     headers: z.record(z.string(), z.string()).optional(),
     forward_headers: ForwardHeadersRecordSchema,
     description: z.string().optional(),
@@ -507,33 +520,35 @@ export const BulkImportMcpServerSchema = z
       })
       .pipe(McpServerTypeEnum.optional()),
   })
-  .refine(
-    (data) => {
-      const serverType = data.type || McpServerTypeEnum.enum.STDIO;
-
-      // For STDIO type, URL can be empty
-      if (serverType === McpServerTypeEnum.enum.STDIO) {
-        return true;
+  // Most MCP clients write remote servers as { "url": "…" }, without a type
+  .transform((server) => ({
+    ...server,
+    type:
+      server.type ??
+      (server.url && !server.command
+        ? McpServerTypeEnum.enum.STREAMABLE_HTTP
+        : McpServerTypeEnum.enum.STDIO),
+  }))
+  .superRefine((server, ctx) => {
+    if (server.type === McpServerTypeEnum.enum.STDIO) {
+      if (!server.command?.trim()) {
+        ctx.addIssue({
+          code: "custom",
+          message: "Command is required for stdio servers",
+          path: ["command"],
+        });
       }
-
-      // For other types, URL should be provided and valid
-      if (!data.url || data.url.trim() === "") {
-        return false;
-      }
-
-      try {
-        new URL(data.url);
-        return true;
-      } catch {
-        return false;
-      }
-    },
-    {
-      message:
-        "URL is required and must be valid for sse and streamable_http server types",
-      path: ["url"],
-    },
-  );
+      return;
+    }
+    if (!server.url || !URL.canParse(server.url)) {
+      ctx.addIssue({
+        code: "custom",
+        message:
+          "URL is required and must be valid for sse and streamable_http server types",
+        path: ["url"],
+      });
+    }
+  });
 
 export const BulkImportMcpServersRequestSchema = z.object({
   mcpServers: z.record(z.string(), BulkImportMcpServerSchema),
@@ -602,6 +617,9 @@ export const UpdateMcpServerRequestSchema = z
     forward_headers: ForwardHeadersRecordSchema,
     user_id: z.string().nullable().optional(),
     oauth_client_info: OAuthClientInfoRequestSchema.optional(),
+    // For a server that follows a template: it defines the rest of the
+    // configuration, whatever was sent
+    template_values: TemplateValuesSchema.optional(),
   })
   .refine(
     (data) => {
@@ -673,6 +691,8 @@ export const McpServerCreateInputSchema = z.object({
   headers: z.record(z.string(), z.string()).optional(),
   forward_headers: ForwardHeadersRecordSchema,
   user_id: z.string().nullable().optional(),
+  template_uuid: z.string().nullable().optional(),
+  template_values: z.record(z.string(), z.string()).optional(),
 });
 
 export const McpServerUpdateInputSchema = z.object({
@@ -698,6 +718,8 @@ export const McpServerUpdateInputSchema = z.object({
   headers: z.record(z.string(), z.string()).optional(),
   forward_headers: ForwardHeadersRecordSchema,
   user_id: z.string().nullable().optional(),
+  template_uuid: z.string().nullable().optional(),
+  template_values: z.record(z.string(), z.string()).optional(),
 });
 
 export type McpServerCreateInput = z.infer<typeof McpServerCreateInputSchema>;
@@ -719,6 +741,8 @@ export const DatabaseMcpServerSchema = z.object({
   headers: z.record(z.string(), z.string()),
   forward_headers: z.record(z.string(), z.string()),
   user_id: z.string().nullable(),
+  template_uuid: z.string().nullable(),
+  template_values: z.record(z.string(), z.string()),
 });
 
 export type DatabaseMcpServer = z.infer<typeof DatabaseMcpServerSchema>;

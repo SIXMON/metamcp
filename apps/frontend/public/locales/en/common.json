@@ -16,6 +16,8 @@
   "clear": "Clear",
   "refresh": "Refresh",
   "copy": "Copy",
+  "copied": "Copied to clipboard",
+  "copyFailed": "Could not copy: your browser refused access to the clipboard",
   "export": "Export",
   "import": "Import",
   "download": "Download",

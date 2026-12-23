@@ -1,4 +1,4 @@
-import { and, count, desc, eq, or } from "drizzle-orm";
+import { and, count, desc, eq, inArray, lt, or } from "drizzle-orm";
 
 import logger from "@/utils/logger";
 
@@ -38,6 +38,23 @@ export interface McpRequestAuditLogListInput {
   status?: "SUCCESS" | "ERROR";
 }
 
+/**
+ * Administrators see every call; other users only the calls made with their
+ * own API keys or OAuth tokens (anonymous/organisation-key calls included
+ * nobody's identity and are therefore admin-only).
+ */
+export function visibleCalls(userId: string, includeAll: boolean) {
+  if (includeAll) {
+    return [];
+  }
+  return [
+    or(
+      eq(mcpRequestAuditLogsTable.api_key_user_id, userId),
+      eq(mcpRequestAuditLogsTable.oauth_user_id, userId),
+    ),
+  ];
+}
+
 export class McpRequestAuditLogsRepository {
   async create(input: McpRequestAuditLogCreateInput): Promise<void> {
     try {
@@ -61,27 +78,30 @@ export class McpRequestAuditLogsRepository {
     }
   }
 
-  // Administrators see every call; other users only the calls made with their
-  // own API keys or OAuth tokens (anonymous/organisation-key calls included
-  // nobody's identity and are therefore admin-only).
-  private getAccessibleWhereConditions(userId: string, includeAll: boolean) {
-    if (includeAll) {
-      return [];
+  /**
+   * Retention: removes entries older than `cutoff`, returns how many. In
+   * batches, since a busy instance may have millions of them.
+   */
+  async deleteOlderThan(cutoff: Date, batchSize = 10_000): Promise<number> {
+    let removed = 0;
+    for (;;) {
+      const batch = db
+        .select({ uuid: mcpRequestAuditLogsTable.uuid })
+        .from(mcpRequestAuditLogsTable)
+        .where(lt(mcpRequestAuditLogsTable.created_at, cutoff))
+        .orderBy(mcpRequestAuditLogsTable.created_at)
+        .limit(batchSize);
+      const { rowCount } = await db
+        .delete(mcpRequestAuditLogsTable)
+        .where(inArray(mcpRequestAuditLogsTable.uuid, batch));
+      removed += rowCount ?? 0;
+      if ((rowCount ?? 0) < batchSize) return removed;
     }
-    return [
-      or(
-        eq(mcpRequestAuditLogsTable.api_key_user_id, userId),
-        eq(mcpRequestAuditLogsTable.oauth_user_id, userId),
-      ),
-    ];
   }
 
   private getListWhereConditions(input: McpRequestAuditLogListInput) {
     const whereConditions = [
-      ...this.getAccessibleWhereConditions(
-        input.userId,
-        input.includeAll ?? false,
-      ),
+      ...visibleCalls(input.userId, input.includeAll ?? false),
     ];
 
     if (input.endpointName) {

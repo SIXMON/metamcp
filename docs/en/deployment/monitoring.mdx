@@ -1,0 +1,81 @@
+---
+title: "Monitoring"
+description: "Follow MetaMCP with Prometheus and Grafana"
+---
+
+MetaMCP serves metrics for Prometheus on `/metrics`, on the same port as the web application, once `METRICS_TOKEN` is set. Without it, the address answers `404`.
+
+## Setup
+
+<Steps>
+  <Step title="Choose a token">
+    ```bash
+    openssl rand -hex 32
+    ```
+
+    Set it as `METRICS_TOKEN` in the environment of MetaMCP and restart. The metrics name every MCP server and tool, personal ones included: keep the token for your monitoring.
+  </Step>
+  <Step title="Add MetaMCP to Prometheus">
+    ```yaml
+    scrape_configs:
+      - job_name: metamcp
+        scheme: https
+        authorization:
+          credentials_file: /etc/prometheus/metamcp-token
+        static_configs:
+          - targets: ["metamcp.example.com"]
+    ```
+  </Step>
+</Steps>
+
+With several replicas of MetaMCP, scrape each of them rather than the load balancer: every process counts its own calls.
+
+## Metrics
+
+| Metric | Labels | Description |
+|--------|--------|-------------|
+| `metamcp_tool_calls_total` | `server`, `tool`, `status` | Tool calls. `status` is `success` or `error` |
+| `metamcp_tool_call_duration_seconds` | `server` | Histogram of the durations |
+| `metamcp_client_sessions` | | Sessions MCP clients have open |
+| `metamcp_server_connections` | `server` | Connections to each MCP server, those kept ready included |
+| `metamcp_server_error` | `server` | `1` when the server was disabled after repeated crashes |
+| `metamcp_server_update_available` | `server` | `1` when a newer version exists and was not skipped |
+| `metamcp_build_info` | `version` | Always `1` |
+
+The usual metrics of a Node.js process (`process_*`, `nodejs_*`) are there too. Names that match no registered server or tool are counted as `other`. When two users each have a server of the same name, their values add up.
+
+## Queries
+
+Calls per minute, by server:
+
+```promql
+sum by (server) (rate(metamcp_tool_calls_total[5m])) * 60
+```
+
+Error rate of each server:
+
+```promql
+sum by (server) (rate(metamcp_tool_calls_total{status="error"}[15m]))
+  / sum by (server) (rate(metamcp_tool_calls_total[15m]))
+```
+
+95th percentile of the durations:
+
+```promql
+histogram_quantile(0.95, sum by (server, le) (rate(metamcp_tool_call_duration_seconds_bucket[15m])))
+```
+
+An alert for a server that stopped working:
+
+```yaml
+groups:
+  - name: metamcp
+    rules:
+      - alert: McpServerDown
+        expr: metamcp_server_error > 0
+        for: 5m
+        annotations:
+          summary: "The MCP server {{ $labels.server }} was disabled after repeated crashes"
+```
+
+To look at the calls one by one, use the [audit logs](/en/concepts/audit-logs); for a summary without Prometheus, the [Usage](/en/concepts/usage) page.

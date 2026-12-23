@@ -76,6 +76,7 @@ export default function NamespaceDetailPage({
       if (result.success) {
         // Invalidate the list cache since namespace was deleted
         utils.frontend.namespaces.list.invalidate();
+        utils.frontend.endpoints.list.invalidate();
         toast.success(t("namespaces:namespaceDeletedSuccess"));
         // Navigate back to the namespaces list
         router.push("/namespaces");
@@ -155,7 +156,7 @@ export default function NamespaceDetailPage({
   // Handle manual connect/disconnect
   const handleConnectionToggle = () => {
     if (connection.connectionStatus === "connected") {
-      connection.disconnect();
+      connection.disconnect().then(() => connection.connect());
     } else {
       connection.connect();
     }
@@ -360,14 +361,14 @@ export default function NamespaceDetailPage({
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <Link href="/namespaces">
           <Button variant="ghost" size="sm">
             <ArrowLeft className="h-4 w-4 mr-2" />
             {t("namespaces:detail.backToNamespaces")}
           </Button>
         </Link>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {hasAccessLevel(namespace.access, "manage") &&
             can("resources.share") && (
               <Button

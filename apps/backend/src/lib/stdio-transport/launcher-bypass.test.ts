@@ -28,7 +28,8 @@ function processEntry(
     env?: Record<string, string>;
     cwd?: string;
     exe?: string;
-    stdio?: [string, string];
+    /** What its descriptors 0, 1, 2... refer to */
+    files?: string[];
   },
 ) {
   const dir = path.join(procRoot, String(pid));
@@ -45,9 +46,10 @@ function processEntry(
     options.exe ?? path.join(binDir, "node"),
     path.join(dir, "exe"),
   );
-  const [stdin, stdout] = options.stdio ?? ["socket:[11]", "socket:[12]"];
-  fs.symlinkSync(stdin, path.join(dir, "fd", "0"));
-  fs.symlinkSync(stdout, path.join(dir, "fd", "1"));
+  const files = options.files ?? ["socket:[11]", "socket:[12]"];
+  files.forEach((file, fd) =>
+    fs.symlinkSync(file, path.join(dir, "fd", String(fd))),
+  );
 }
 
 /** npm exec (100) -> sh -c (101) -> node <entry point> (102) */
@@ -199,8 +201,17 @@ describe("LauncherBypass", () => {
     expect(bypass.directLaunchFor(npxParams())).toBeUndefined();
   });
 
+  it("finds a server that moved its pipes (Python SDK)", () => {
+    npxTree({
+      files: ["/dev/null", "pipe:[99]", "socket:[11]", "socket:[12]"],
+    });
+    const bypass = makeBypass();
+    bypass.record(npxParams(), 100);
+    expect(bypass.directLaunchFor(npxParams())?.command).toBe("node");
+  });
+
   it("ignores a server that does not use the launcher's pipes", () => {
-    npxTree({ stdio: ["socket:[98]", "socket:[99]"] });
+    npxTree({ files: ["socket:[98]", "socket:[99]"] });
     const bypass = makeBypass();
     bypass.record(npxParams(), 100);
     expect(bypass.directLaunchFor(npxParams())).toBeUndefined();

@@ -16,5 +16,7 @@
   "groups": "Groupes",
   "roles": "Rôles et permissions",
   "sso": "Authentification unique",
-  "activity": "Journal d'activité"
+  "activity": "Journal d'activité",
+  "updates": "Mises à jour",
+  "usage": "Statistiques d'usage"
 }

@@ -119,7 +119,7 @@ http {
 
         location / {
             proxy_pass http://localhost:12008;  # Your backend/frontend
-            # The configured name, not the client's Host header ($host), so a
+            # The configured name, not the Host header of the client, so a
             # forged Host cannot reach the application.
             proxy_set_header Host $server_name;
             proxy_set_header X-Real-IP $remote_addr;

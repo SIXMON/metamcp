@@ -22,6 +22,7 @@ import {
   groupMembersTable,
   groupsTable,
   mcpServersTable,
+  mcpServerTemplatesTable,
   namespacesTable,
   oauthAccessTokensTable,
   oauthAuthorizationCodesTable,
@@ -332,6 +333,27 @@ export class UsersRepository {
     await db.transaction(async (tx) => {
       if (transferTo.mode === "owner") {
         const ownerId = transferTo.ownerId;
+        if (ownerId) {
+          await tx
+            .update(mcpServerTemplatesTable)
+            .set({ user_id: ownerId })
+            .where(eq(mcpServerTemplatesTable.user_id, id));
+        } else {
+          // One person's templates do not become everyone's: they go with
+          // them, and the servers keep the configuration they have
+          await tx
+            .update(mcpServersTable)
+            .set({ template_uuid: null, template_values: {} })
+            .where(
+              inArray(
+                mcpServersTable.template_uuid,
+                tx
+                  .select({ uuid: mcpServerTemplatesTable.uuid })
+                  .from(mcpServerTemplatesTable)
+                  .where(eq(mcpServerTemplatesTable.user_id, id)),
+              ),
+            );
+        }
         await tx
           .update(mcpServersTable)
           .set({ user_id: ownerId })

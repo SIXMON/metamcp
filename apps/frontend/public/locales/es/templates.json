@@ -1,0 +1,118 @@
+{
+  "title": "Plantillas de servidor",
+  "description": "Una configuración para varios servidores. Cada uno guarda solo sus propios valores y se actualizan juntos.",
+  "new": "Nueva plantilla",
+  "fromServers": "A partir de servidores",
+  "loadError": "No se pudieron cargar las plantillas",
+  "retry": "Reintentar",
+  "empty": {
+    "title": "Aún no hay plantillas",
+    "description": "Varios servidores que ejecutan lo mismo con otras direcciones o tokens pueden compartir una plantilla."
+  },
+  "suggestion": {
+    "title": {
+      "one": "{{count}} servidor ejecuta {{name}}",
+      "other": "{{count}} servidores ejecutan {{name}}, cada uno con su configuración"
+    },
+    "action": "Crear una plantilla"
+  },
+  "card": {
+    "more": "Acciones de {{name}}",
+    "edit": "Editar la plantilla",
+    "attach": "Añadir servidores existentes",
+    "delete": "Eliminar la plantilla",
+    "asks": "Pide",
+    "noServers": "Ningún servidor la sigue todavía",
+    "hidden": {
+      "one": "y {{count}} servidor que no puede ver",
+      "other": "y {{count}} servidores que no puede ver"
+    },
+    "waiting": "{{name}} conserva su configuración anterior mientras le falte {{values}}"
+  },
+  "editor": {
+    "createTitle": "Nueva plantilla",
+    "editTitle": "Editar {{name}}",
+    "help": "Escriba {{example}} donde cada servidor tiene su propio valor. Todo lo demás es común.",
+    "failed": "No se pudo guardar la plantilla",
+    "argsHelp": "Separados por espacios. Ponga entre comillas un argumento que los contenga.",
+    "linesHelp": "Uno por línea, con la forma NOMBRE=valor.",
+    "valuesTitle": "Valores que se piden a cada servidor",
+    "valuesEmpty": "Ninguno todavía. Escriba {{example}} en un campo de arriba y aparecerá aquí.",
+    "newValue": {
+      "one": "El servidor que sigue esta plantilla no lo tiene: conserva su configuración anterior hasta que lo rellene.",
+      "other": "Los {{count}} servidores que siguen esta plantilla no lo tienen: conservan su configuración anterior hasta que lo rellene."
+    },
+    "secret": "Secreto",
+    "optional": "Opcional",
+    "valueDescription": "Qué hay que introducir (opcional)",
+    "organisation": "Para toda la organización",
+    "organisationHelp": "Todos pueden añadir servidores a partir de ella. Solo los administradores pueden cambiarla.",
+    "organisationStdioHelp": "Todos pueden añadir servidores a partir de ella, incluso sin permiso para ejecutar comandos. Solo los administradores pueden cambiarla. Quienes añadan un servidor verán lo que escriba arriba.",
+    "willFollow": "Servidores que la seguirán",
+    "unchanged": "Configuración sin cambios",
+    "changes": "Cambia: {{fields}}",
+    "appliesTo": {
+      "one": "Se aplica a {{count}} servidor",
+      "other": "Se aplica a {{count}} servidores"
+    },
+    "save": "Guardar cambios",
+    "create": "Crear la plantilla",
+    "saving": "Guardando…"
+  },
+  "values": {
+    "title": "Valores de este servidor",
+    "optional": "Opcional",
+    "show": "Mostrar el valor"
+  },
+  "add": {
+    "title": "Añadir un servidor: {{name}}",
+    "description": "Su configuración viene de la plantilla.",
+    "nameHelp": "Letras, cifras, guiones y guiones bajos simples. Sus herramientas empiezan por este nombre."
+  },
+  "pick": {
+    "title": "Elegir servidores",
+    "description": "Lo que los diferencia se convierte en valores que guarda cada servidor.",
+    "attachDescription": "Toman la configuración de la plantilla y conservan sus propios valores.",
+    "none": "Ningún servidor se puede añadir aquí. Debe poder editarlo, ser del mismo tipo y comando, y no seguir ya una plantilla.",
+    "selected": {
+      "one": "{{count}} seleccionado",
+      "other": "{{count}} seleccionados"
+    },
+    "continue": "Continuar",
+    "attach": "Añadir a la plantilla"
+  },
+  "delete": {
+    "title": "¿Eliminar {{name}}?",
+    "description": "Los servidores que la siguen conservan su configuración actual. Después se modifican y actualizan uno a uno.",
+    "confirm": "Eliminar la plantilla",
+    "done": "Plantilla eliminada"
+  },
+  "result": {
+    "saved": "Plantilla guardada",
+    "created": "Plantilla creada",
+    "servers": {
+      "one": "{{count}} servidor modificado",
+      "other": "{{count}} servidores modificados"
+    },
+    "leftOut": "Sin modificar: {{servers}}"
+  },
+  "server": {
+    "badge": "Plantilla: {{name}}",
+    "incomplete": "Faltan valores",
+    "follows": "Sigue la plantilla {{name}}",
+    "followsHelp": "Su comando, su dirección y su versión vienen de la plantilla. Solo sus valores son propios.",
+    "see": "Ver las plantillas",
+    "detach": "Separar",
+    "detachTitle": "¿Separar {{name}} de su plantilla?",
+    "detachDescription": "Conserva su configuración actual. Los próximos cambios de la plantilla ya no le afectan.",
+    "detached": "Servidor separado de su plantilla",
+    "detachFailed": "No se pudo separar el servidor",
+    "missing": "Conserva su configuración anterior mientras le falte {{names}}.",
+    "create": "Crear una plantilla",
+    "editHelp": "El resto viene de la plantilla {{name}}.",
+    "updatesToo": {
+      "one": "Su versión viene de la plantilla {{name}}: {{count}} servidor más cambia con él.",
+      "other": "Su versión viene de la plantilla {{name}}: {{count}} servidores más cambian con él."
+    }
+  }
+}

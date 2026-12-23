@@ -66,13 +66,9 @@ OIDC_CLIENT_SECRET=your-oidc-client-secret
 OIDC_DISCOVERY_URL=https://your-provider.com/.well-known/openid-configuration
 ```
 
-For now full endpoints discovery is not supported, so you'll need to provide the authorization endpoint:
-```bash
-OIDC_AUTHORIZATION_URL=https://your-provider.com/auth/authorize
-```
-
 #### Optional Configuration
 ```bash
+OIDC_AUTHORIZATION_URL=https://your-provider.com/auth/authorize  # Default: the one of the discovery document
 OIDC_PROVIDER_ID=oidc                    # Default: "oidc"
 OIDC_SCOPES=openid email profile         # Default: "openid email profile"
 OIDC_PKCE=true                          # Default: true (recommended for security)
@@ -87,6 +83,7 @@ Once configured, users will see a "Login with OIDC" button on the login page. Th
 - PKCE (Proof Key for Code Exchange) is enabled by default for enhanced security
 - The redirect URI is automatically configured as `${APP_URL}/api/auth/oauth2/callback/oidc`
 - Ensure your OIDC provider is configured to allow this redirect URI
+- ID tokens are verified: signature (against the provider's JWKS), issuer, audience and nonce. The provider must sign them with a published key (RS256, ES256...), not with the client secret (HS256)
 
 ### Troubleshooting
 
@@ -95,10 +92,16 @@ Once configured, users will see a "Login with OIDC" button on the login page. Th
 1. **Invalid Redirect URI**: Ensure your OIDC provider allows `${APP_URL}/api/auth/oauth2/callback/oidc`
 2. **Scope Issues**: Some providers require specific scopes beyond the default `openid email profile`
 3. **User Creation**: Users are automatically created on first login. Ensure your provider returns email and name claims
+4. **`unable_to_get_user_info`**: The ID token was refused. Check that the provider signs with a key of its JWKS, and that the `issuer` of the discovery document is the `iss` of its tokens (use the public address in `OIDC_DISCOVERY_URL`)
+5. **"Provider not found"** on the login page: the discovery document could not be read. MetaMCP reads it at startup, and again at the next sign-in when that failed
 
 **Debug Mode:**
 
-Enable debug logging by setting the auth logger level in `apps/backend/src/auth.ts` to see detailed OIDC flow information.
+Set `LOG_LEVEL=all` to see detailed OIDC flow information.
+
+**Tests:**
+
+`apps/backend/src/routers/auth.integration.test.ts` signs in against a small OIDC provider (`apps/backend/src/test/fake-oidc-provider.ts`). Run it with `pnpm --filter backend test:integration`.
 
 ## How to Contribute
 

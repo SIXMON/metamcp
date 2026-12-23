@@ -3,6 +3,7 @@ import {
   CallToolResult,
   ListToolsRequest,
   ListToolsResult,
+  Progress,
 } from "@modelcontextprotocol/sdk/types.js";
 
 // Base context for all handlers
@@ -18,6 +19,10 @@ export interface MetaMCPHandlerContext {
     apiKeyUserId?: string;
     oauthUserId?: string;
   };
+  /** Aborted when the client cancels the request or disconnects */
+  signal?: AbortSignal;
+  /** Relays the progress of an upstream request to the client */
+  onProgress?: (progress: Progress) => void;
 }
 
 // Handler function types

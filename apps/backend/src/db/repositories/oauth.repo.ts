@@ -53,6 +53,18 @@ export class OAuthRepository {
       });
   }
 
+  /** Stores a client described by its own document, as it is today. */
+  async saveDocumentClient(client: OAuthClient): Promise<void> {
+    const { client_id, created_at: _createdAt, ...described } = client;
+    await db
+      .insert(oauthClientsTable)
+      .values({ client_id, ...described })
+      .onConflictDoUpdate({
+        target: oauthClientsTable.client_id,
+        set: { ...described, updated_at: new Date() },
+      });
+  }
+
   // ===== Authorization Codes =====
 
   async getAuthCode(code: string): Promise<OAuthAuthorizationCode | null> {
@@ -80,10 +92,16 @@ export class OAuthRepository {
     });
   }
 
-  async deleteAuthCode(code: string): Promise<void> {
-    await db
+  /**
+   * Deletes a code and tells whether it was still there: of two concurrent
+   * exchanges of the same code, only one gets true.
+   */
+  async consumeAuthCode(code: string): Promise<boolean> {
+    const deleted = await db
       .delete(oauthAuthorizationCodesTable)
-      .where(eq(oauthAuthorizationCodesTable.code, hashToken(code)));
+      .where(eq(oauthAuthorizationCodesTable.code, hashToken(code)))
+      .returning({ code: oauthAuthorizationCodesTable.code });
+    return deleted.length > 0;
   }
 
   // ===== Access Tokens =====
@@ -153,6 +171,18 @@ export class OAuthRepository {
       .where(eq(oauthAccessTokensTable.refresh_token, hashToken(refreshToken)))
       .limit(1);
     return result[0] || null;
+  }
+
+  /**
+   * Deletes the row of a refresh token and tells whether it was still there:
+   * of two concurrent refreshes with the same token, only one gets true.
+   */
+  async consumeRefreshToken(refreshToken: string): Promise<boolean> {
+    const deleted = await db
+      .delete(oauthAccessTokensTable)
+      .where(eq(oauthAccessTokensTable.refresh_token, hashToken(refreshToken)))
+      .returning({ refresh_token: oauthAccessTokensTable.refresh_token });
+    return deleted.length > 0;
   }
 
   // ===== Cleanup =====

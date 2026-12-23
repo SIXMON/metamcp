@@ -1,0 +1,74 @@
+{
+  "title": "Statistiques d'usage",
+  "description": "Les outils appelés, leur durée et ceux qui échouent.",
+  "descriptionOwn": "Les appels faits avec vos propres clés d'API et connexions.",
+  "period": "Période",
+  "namespace": "Namespace",
+  "allNamespaces": "Tous les namespaces",
+  "periods": {
+    "24h": "24 heures",
+    "7d": "7 jours",
+    "30d": "30 jours",
+    "90d": "90 jours"
+  },
+  "previous": {
+    "24h": "par rapport aux 24 heures précédentes",
+    "7d": "par rapport aux 7 jours précédents",
+    "30d": "par rapport aux 30 jours précédents",
+    "90d": "par rapport aux 90 jours précédents"
+  },
+  "summary": {
+    "title": "Résumé",
+    "calls": "Appels",
+    "errorRate": "Taux d'erreur",
+    "median": "Durée médiane",
+    "p95": "95e centile",
+    "medianHint": "La moitié des appels sont plus rapides",
+    "p95Hint": "1 appel sur 20 est plus lent",
+    "points": "{{points}} pts"
+  },
+  "recordedSince": "Les appels enregistrés commencent le {{date}}.",
+  "chart": {
+    "perHour": "Appels par heure",
+    "perDay": "Appels par jour",
+    "succeeded": "Réussis",
+    "failed": "Échoués",
+    "keyboard": "Graphique des appels. Utilisez les flèches gauche et droite pour lire chaque valeur.",
+    "asTable": "Afficher les valeurs",
+    "time": "Moment"
+  },
+  "tools": {
+    "title": "Outils appelés",
+    "unknownServer": "Serveur inconnu",
+    "sortable": "Triable",
+    "ascending": "Trié par {{column}}, ordre croissant",
+    "descending": "Trié par {{column}}, ordre décroissant",
+    "showAll": "Afficher les {{total}} outils",
+    "showLess": "Afficher moins",
+    "columns": {
+      "tool": "Outil",
+      "calls": "Appels",
+      "errors": "Erreurs",
+      "median": "Médiane",
+      "p95": "95e centile",
+      "lastCalled": "Dernier appel"
+    }
+  },
+  "unused": {
+    "title": "Outils que personne n'a appelés",
+    "titleOwn": "Outils que vous n'avez pas appelés",
+    "description": "La définition de chaque outil proposé par un namespace est envoyée au modèle, qu'il soit appelé ou non. Désactiver ceux dont vous n'avez pas besoin économise des tokens et aide le modèle à choisir.",
+    "count": {
+      "one": "{{count}} outil sur {{total}}",
+      "other": "{{count}} outils sur {{total}}"
+    },
+    "tokens": "≈ {{tokens}} tokens",
+    "manage": "Choisir les outils de ce namespace"
+  },
+  "empty": {
+    "title": "Aucun appel sur cette période",
+    "description": "Les appels apparaissent ici dès qu'un client MCP utilise un outil par l'un des endpoints."
+  },
+  "loadError": "Impossible de charger les statistiques",
+  "retry": "Réessayer"
+}

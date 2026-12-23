@@ -2,29 +2,14 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Suspense, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
-import { DomainWarningBanner } from "@/components/domain-warning-banner";
-import { LanguageSwitcher } from "@/components/language-switcher";
+import { AuthPage } from "@/components/auth-page";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { useTranslations } from "@/hooks/useTranslations";
 import { authClient } from "@/lib/auth-client";
 import { vanillaTrpcClient } from "@/lib/trpc";
-
-function LoadingFallback() {
-  const { t } = useTranslations();
-  return (
-    <div className="space-y-6">
-      <div className="space-y-2 text-center">
-        <h1 className="text-2xl font-semibold tracking-tight">
-          {t("common:loading")}
-        </h1>
-      </div>
-    </div>
-  );
-}
 
 function RegisterForm() {
   const { t } = useTranslations();
@@ -278,17 +263,8 @@ function RegisterForm() {
 
 export default function RegisterPage() {
   return (
-    <div className="relative min-h-screen flex items-center justify-center px-4">
-      <div className="absolute top-4 right-4 flex items-center gap-2">
-        <ThemeToggle />
-        <LanguageSwitcher />
-      </div>
-      <div className="w-full max-w-sm mx-auto flex flex-col justify-center space-y-6">
-        <DomainWarningBanner />
-        <Suspense fallback={<LoadingFallback />}>
-          <RegisterForm />
-        </Suspense>
-      </div>
-    </div>
+    <AuthPage>
+      <RegisterForm />
+    </AuthPage>
   );
 }

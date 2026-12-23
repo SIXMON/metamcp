@@ -3,6 +3,8 @@ import { TRPCError } from "@trpc/server";
 
 import { activityLog } from "../lib/activity/activity-log.service";
 import { configService } from "../lib/config.service";
+import { isMailConfigured } from "../lib/mail/mailer";
+import { VERSION } from "../lib/version";
 
 /** Keys the generic setConfig must not write (see setConfig). */
 const DEDICATED_SETTINGS: ReadonlySet<string> = new Set([
@@ -11,6 +13,7 @@ const DEDICATED_SETTINGS: ReadonlySet<string> = new Set([
   "OIDC_GROUPS_CLAIM",
   "OIDC_SYNC_GROUPS",
   "OIDC_REQUIRE_GROUP_MATCH",
+  "MCP_UPDATE_SETTINGS",
 ]);
 
 /** Records a settings change made by an administrator (UI or admin tools). */
@@ -220,4 +223,9 @@ export const configImplementations = {
   > => {
     return await configService.getAuthProviders();
   },
+
+  getPasswordResetEnabled: async (): Promise<boolean> =>
+    isMailConfigured() && !(await configService.isBasicAuthDisabled()),
+
+  getVersion: async (): Promise<string> => VERSION,
 };

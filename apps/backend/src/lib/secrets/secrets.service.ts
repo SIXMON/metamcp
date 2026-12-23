@@ -8,6 +8,7 @@ import { db } from "../../db/index";
 import {
   encryptionKeysTable,
   mcpServersTable,
+  mcpServerTemplatesTable,
   oauthSessionsTable,
 } from "../../db/schema";
 import { activityLog } from "../activity/activity-log.service";
@@ -104,6 +105,10 @@ type RawServerRow = {
   headers: Record<string, unknown> | null;
 };
 
+type RawMcpServerRow = RawServerRow & {
+  template_values: Record<string, unknown> | null;
+};
+
 type RawOAuthSessionRow = {
   uuid: string;
   client_information: unknown;
@@ -111,13 +116,14 @@ type RawOAuthSessionRow = {
   code_verifier: string | null;
 };
 
-function serverValues(row: RawServerRow): unknown[] {
+function serverValues(row: RawMcpServerRow): unknown[] {
   return [
     ...(row.args ?? []),
     ...Object.values(row.env ?? {}),
     row.url,
     row.bearer_token,
     ...Object.values(row.headers ?? {}),
+    ...Object.values(row.template_values ?? {}),
   ];
 }
 
@@ -135,6 +141,17 @@ function oauthSessionValues(row: RawOAuthSessionRow): unknown[] {
 }
 
 const SERVER_COLUMNS = sql`uuid, args, env, url, bearer_token, headers`;
+/** The two tables that hold the configuration of a server. */
+const CONFIGURATION_TABLES = [
+  {
+    table: "mcp_servers",
+    columns: sql`${SERVER_COLUMNS}, template_values`,
+  },
+  {
+    table: "mcp_server_templates",
+    columns: sql`${SERVER_COLUMNS}, '{}'::jsonb as template_values`,
+  },
+] as const;
 const OAUTH_SESSION_COLUMNS = sql`uuid, client_information, tokens, code_verifier`;
 
 export class SecretsService {
@@ -496,52 +513,67 @@ export class SecretsService {
       }
     };
 
-    const servers = await db.execute<RawServerRow>(
-      sql`select ${SERVER_COLUMNS} from mcp_servers`,
-    );
-    for (const row of servers.rows) {
-      scanned++;
-      if (!serverValues(row).some((value) => this.needsWork(value))) continue;
-      await attempt("mcp_servers", row.uuid, () =>
-        db.transaction(async (tx) => {
-          const fresh = await tx.execute<RawServerRow>(
-            sql`select ${SERVER_COLUMNS} from mcp_servers where uuid = ${row.uuid} for update`,
-          );
-          const current = fresh.rows[0];
-          if (
-            !current ||
-            !serverValues(current).some((value) => this.needsWork(value))
-          ) {
-            return false;
-          }
-          // Decrypted values are re-encrypted with the active key on write.
-          await tx
-            .update(mcpServersTable)
-            .set({
+    for (const { table, columns } of CONFIGURATION_TABLES) {
+      const from = sql`select ${columns} from ${sql.identifier(table)}`;
+      const { rows } = await db.execute<RawMcpServerRow>(from);
+      for (const row of rows) {
+        scanned++;
+        if (!serverValues(row).some((value) => this.needsWork(value))) continue;
+        await attempt(table, row.uuid, () =>
+          db.transaction(async (tx) => {
+            const fresh = await tx.execute<RawMcpServerRow>(
+              sql`${from} where uuid = ${row.uuid} for update`,
+            );
+            const current = fresh.rows[0];
+            if (
+              !current ||
+              !serverValues(current).some((value) => this.needsWork(value))
+            ) {
+              return false;
+            }
+            // Decrypted values are re-encrypted with the active key on write.
+            const decrypted = {
               args: (current.args ?? []).map((arg) =>
-                decryptSecret(arg, "mcp_servers.args"),
+                decryptSecret(arg, `${table}.args`),
               ),
-              env: decryptSecretMap(current.env ?? {}, "mcp_servers.env"),
+              env: decryptSecretMap(current.env ?? {}, `${table}.env`),
               url:
                 current.url === null
                   ? null
-                  : decryptSecret(current.url, "mcp_servers.url"),
+                  : decryptSecret(current.url, `${table}.url`),
               bearerToken:
                 current.bearer_token === null
                   ? null
                   : decryptSecret(
                       current.bearer_token,
-                      "mcp_servers.bearer_token",
+                      `${table}.bearer_token`,
                     ),
               headers: decryptSecretMap(
                 current.headers ?? {},
-                "mcp_servers.headers",
+                `${table}.headers`,
               ),
-            })
-            .where(eq(mcpServersTable.uuid, current.uuid));
-          return true;
-        }),
-      );
+            };
+            if (table === "mcp_servers") {
+              await tx
+                .update(mcpServersTable)
+                .set({
+                  ...decrypted,
+                  template_values: decryptSecretMap(
+                    current.template_values ?? {},
+                    "mcp_servers.template_values",
+                  ),
+                })
+                .where(eq(mcpServersTable.uuid, current.uuid));
+            } else {
+              await tx
+                .update(mcpServerTemplatesTable)
+                .set(decrypted)
+                .where(eq(mcpServerTemplatesTable.uuid, current.uuid));
+            }
+            return true;
+          }),
+        );
+      }
     }
 
     const sessions = await db.execute<RawOAuthSessionRow>(
@@ -605,10 +637,12 @@ export class SecretsService {
       else plaintext++;
     };
 
-    const servers = await db.execute<RawServerRow>(
-      sql`select ${SERVER_COLUMNS} from mcp_servers`,
-    );
-    servers.rows.forEach((row) => serverValues(row).forEach(count));
+    for (const { table, columns } of CONFIGURATION_TABLES) {
+      const { rows } = await db.execute<RawMcpServerRow>(
+        sql`select ${columns} from ${sql.identifier(table)}`,
+      );
+      rows.forEach((row) => serverValues(row).forEach(count));
+    }
     const sessions = await db.execute<RawOAuthSessionRow>(
       sql`select ${OAUTH_SESSION_COLUMNS} from oauth_sessions`,
     );

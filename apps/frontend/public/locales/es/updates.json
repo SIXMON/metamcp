@@ -1,0 +1,196 @@
+{
+  "title": "Actualizaciones de servidores MCP",
+  "description": "Qué ejecuta cada servidor, qué se ha publicado desde entonces y qué hace MetaMCP al respecto.",
+  "checkAll": "Comprobar ahora",
+  "checkOne": "Comprobar ahora",
+  "checking": "Comprobando…",
+  "checked": {
+    "one": "{{count}} servidor comprobado",
+    "other": "{{count}} servidores comprobados"
+  },
+  "checkedWithFailures": {
+    "one": "{{count}} servidor comprobado, {{failed}} con error",
+    "other": "{{count}} servidores comprobados, {{failed}} con error"
+  },
+  "checkFailed": "La comprobación falló",
+  "neverChecked": "Sin comprobar",
+  "filterLabel": "Mostrar",
+  "filters": {
+    "all": "Todos los servidores",
+    "update": "Por actualizar",
+    "attention": "Requieren atención",
+    "unpinned": "Sin fijar",
+    "untracked": "Sin seguimiento"
+  },
+  "columns": {
+    "server": "Servidor",
+    "version": "Versión",
+    "status": "Estado",
+    "policy": "Cuando sale una actualización",
+    "checked": "Última comprobación",
+    "actions": "Acciones"
+  },
+  "empty": {
+    "title": "Aún no hay servidores",
+    "description": "Los servidores que añadas o que compartan contigo aparecen aquí con su versión.",
+    "filtered": "Ningún servidor coincide con este filtro."
+  },
+  "loadError": "No se pudieron cargar las versiones",
+  "retry": "Reintentar",
+  "status": {
+    "up_to_date": "Al día",
+    "update_available": "Actualización disponible",
+    "unknown": "Versión desconocida",
+    "unchecked": "Sin comprobar",
+    "check_failed": "Comprobación fallida",
+    "untracked": "Sin seguimiento",
+    "held": "Pendiente de tu revisión",
+    "skipped": "Versión omitida",
+    "running_trial": "Probando {{version}}…",
+    "running_update": "Actualizando a {{version}}…"
+  },
+  "change": {
+    "patch": "corrección",
+    "minor": "menor",
+    "major": "mayor"
+  },
+  "untracked": {
+    "remote": "Alojado en otro lugar: lo actualiza su operador. MetaMCP registra cuándo cambia.",
+    "container": "Se ejecuta desde una imagen de contenedor: cambia la etiqueta de la imagen para actualizarlo.",
+    "not_from_registry": "Proviene de un repositorio, una dirección o una carpeta, sin versiones publicadas que comparar.",
+    "custom_registry": "Indica su propio registro de paquetes, que MetaMCP no contacta.",
+    "command": "Ejecuta un programa que MetaMCP no puede asociar a un paquete publicado."
+  },
+  "pin": {
+    "none": "Sin fijar: una versión más nueva puede iniciarse en cualquier momento, sin prueba. Al actualizar se fija la versión.",
+    "tag": "Sigue una etiqueta: una versión más nueva puede iniciarse en cualquier momento, sin prueba. Al actualizar se fija la versión.",
+    "range": "Sigue un rango de versiones: una más nueva puede iniciarse en cualquier momento, sin prueba. Al actualizar se fija la versión."
+  },
+  "notPinned": "Sin fijar",
+  "card": {
+    "title": "Versión",
+    "current": "En uso",
+    "latest": "Última",
+    "reported": "Indicada por el servidor",
+    "package": "Paquete",
+    "unknown": "desconocida",
+    "published": "publicada {{when}}",
+    "source": "Código fuente",
+    "unknownHelp": "MetaMCP sabrá qué versión se ejecuta cuando el servidor se haya iniciado aquí."
+  },
+  "actions": {
+    "update": "Actualizar",
+    "review": "Revisar",
+    "chooseVersion": "Elegir una versión",
+    "skip": "Omitir esta versión",
+    "unskip": "Dejar de omitirla",
+    "policyFailed": "No se pudo guardar el ajuste",
+    "pin": "Fijar una versión"
+  },
+  "policy": {
+    "label": "Cuando sale una actualización",
+    "notify": "Avisarme",
+    "notifyHelp": "Se muestra aquí y en el registro de actividad. No se instala nada.",
+    "auto": "Instalarla",
+    "autoHelp": "Se prueba primero. Queda pendiente de tu revisión si no arranca o cambia las herramientas más de lo permitido.",
+    "ignore": "No hacer nada",
+    "ignoreHelp": "Este servidor deja de comprobarse.",
+    "level": "Hasta",
+    "levels": {
+      "patch": "Solo correcciones",
+      "minor": "Funciones nuevas",
+      "major": "Cualquier versión"
+    }
+  },
+  "deprecated": "Versión retirada",
+  "advisories": {
+    "title": {
+      "one": "{{count}} vulnerabilidad conocida en la versión en uso",
+      "other": "{{count}} vulnerabilidades conocidas en la versión en uso"
+    },
+    "short": {
+      "one": "{{count}} vulnerabilidad conocida",
+      "other": "{{count}} vulnerabilidades conocidas"
+    }
+  },
+  "dialog": {
+    "title": "Cambiar la versión de {{name}}",
+    "version": "Versión a instalar",
+    "prerelease": "preliminar",
+    "withdrawn": "retirada",
+    "current": "en uso",
+    "recent": "Publicada {{when}}. Las versiones dañinas suelen detectarse en pocos días: quizá convenga esperar.",
+    "test": "Probar",
+    "testing": "Iniciando {{version}} junto a la versión en uso. El primer inicio puede tardar unos minutos mientras se descarga.",
+    "updating": "Instalando {{version}}…",
+    "testHelp": "La prueba inicia esta versión aparte y compara sus herramientas. La versión en uso sigue funcionando.",
+    "update": "Instalar {{version}}",
+    "updateAnyway": "Instalar de todos modos",
+    "close": "Cerrar",
+    "testPassed": {
+      "one": "Arranca y ofrece {{count}} herramienta.",
+      "other": "Arranca y ofrece {{count}} herramientas."
+    },
+    "testFailed": "Esta versión no funciona aquí. La versión en uso no se ha tocado.",
+    "updateFailed": "La actualización falló. La versión en uso no se ha tocado.",
+    "updated": "{{name}} ejecuta ahora {{version}}",
+    "startFailed": "No se pudo iniciar la operación",
+    "releasesFailed": "No se pudieron cargar las versiones publicadas"
+  },
+  "diff": {
+    "same": "Las herramientas son las mismas.",
+    "unknown": "No se pudieron leer las herramientas de la versión en uso, así que no se comparó nada.",
+    "added": "Añadidas",
+    "removed": "Eliminadas",
+    "changed": "Modificadas",
+    "breaking": "puede romper llamadas existentes",
+    "fields": {
+      "title": "título",
+      "description": "descripción",
+      "inputSchema": "argumentos",
+      "outputSchema": "resultado",
+      "annotations": "indicaciones"
+    },
+    "summary": "Añadidas: {{added}}, eliminadas: {{removed}}, modificadas: {{changed}}",
+    "details": "Ver las herramientas",
+    "risk": "Los clientes que llaman a estas herramientas tal como son hoy pueden fallar.",
+    "label": "Cambios en las herramientas"
+  },
+  "history": {
+    "title": "Historial",
+    "empty": "Nada por ahora. Las actualizaciones y los cambios aparecerán aquí.",
+    "updated": "Actualizado",
+    "update_failed": "Actualización fallida",
+    "update_held": "Actualización pendiente",
+    "changed_upstream": "Cambió por sí solo",
+    "automatic": "automáticamente",
+    "by": "por {{name}}",
+    "rollback": "Volver a {{version}}",
+    "output": "Ver el error"
+  },
+  "settings": {
+    "title": "Actualizaciones de servidores MCP",
+    "description": "Cómo busca MetaMCP nuevas versiones y qué pueden hacer las actualizaciones automáticas.",
+    "interval": "Comprobar cada",
+    "intervalHelp": "MetaMCP consulta los registros npm y PyPI sobre los paquetes que ejecutan tus servidores.",
+    "intervals": {
+      "0": "Solo a petición",
+      "6": "6 horas",
+      "12": "12 horas",
+      "24": "Día",
+      "168": "Semana"
+    },
+    "minAge": "Antigüedad mínima para actualizaciones automáticas",
+    "minAgeHelp": "En días. Las versiones dañinas suelen detectarse y retirarse a los pocos días de publicarse.",
+    "holdOn": "Dejar pendiente una actualización automática que",
+    "holdOnHelp": "Espera entonces a que alguien revise los cambios.",
+    "breaking": "elimina o rompe una herramienta",
+    "any": "cambia una herramienta, incluso su descripción",
+    "vulnerabilities": "Buscar vulnerabilidades conocidas",
+    "vulnerabilitiesHelp": "Envía el nombre y la versión de los paquetes en uso a osv.dev.",
+    "save": "Guardar",
+    "saved": "Ajustes de actualización guardados",
+    "saveFailed": "No se pudieron guardar los ajustes de actualización",
+    "hours": "{{count}} horas"
+  }
+}

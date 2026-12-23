@@ -4,6 +4,7 @@
   "descriptionLabel": "Descripción",
   "addServer": "Agregar Server",
   "addServerDescription": "Crear una nueva configuración de MCP server",
+  "editServerDescription": "Modifique este servidor MCP",
   "name": "Nombre",
   "namePlaceholder": "Ingrese el nombre del server",
   "descriptionPlaceholder": "Ingrese la descripción del server",

@@ -10,8 +10,6 @@
     "email": "Email",
     "initialPassword": "Initial password",
     "passwordHelp": "At least 8 characters. Share it securely: the user can change it after signing in.",
-    "showPassword": "Show password",
-    "hidePassword": "Hide password",
     "baseRole": "Base role",
     "groups": "Groups",
     "create": "Create user",
@@ -458,7 +456,18 @@
       "mcp_server": {
         "created": "MCP server added",
         "updated": "MCP server updated",
-        "deleted": "MCP server deleted"
+        "deleted": "MCP server deleted",
+        "update_available": "Update available",
+        "version_updated": "Version updated",
+        "version_update_failed": "Version update failed",
+        "version_update_held": "Version update kept back",
+        "version_changed": "Version or tools changed by themselves",
+        "update_policy_changed": "Update policy changed"
+      },
+      "server_template": {
+        "created": "Server template created",
+        "updated": "Server template updated",
+        "deleted": "Server template deleted"
       },
       "namespace": {
         "created": "Namespace created",

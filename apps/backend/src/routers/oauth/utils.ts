@@ -63,6 +63,36 @@ export function generateSecureClientSecret(): string {
 
 const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
+/** Whether a redirect URI leads to a program on the user's own computer. */
+export function isLoopbackRedirect(uri: string): boolean {
+  const { protocol, hostname } = new URL(uri);
+  return protocol === "http:" && LOOPBACK_HOSTS.has(hostname.toLowerCase());
+}
+
+/**
+ * Whether the client may be answered at `requested`: exactly one of its
+ * addresses, except that a program on the user's computer listens on the
+ * port it finds free (RFC 8252 §7.3).
+ */
+export function allowsRedirect(
+  registered: string[],
+  requested: string,
+): boolean {
+  if (registered.includes(requested)) return true;
+  if (!isLoopbackRedirect(requested)) return false;
+  const withoutPort = (uri: string) => {
+    const url = new URL(uri);
+    url.port = "";
+    return url.href;
+  };
+  return registered.some(
+    (uri) =>
+      URL.canParse(uri) &&
+      isLoopbackRedirect(uri) &&
+      withoutPort(uri) === withoutPort(requested),
+  );
+}
+
 /**
  * Redirect URIs a client may register (MCP authorization spec, RFC 8252):
  * HTTPS, or HTTP on the loopback interface for native clients (Claude Code,

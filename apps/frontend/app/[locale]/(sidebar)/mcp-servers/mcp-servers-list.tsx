@@ -1,10 +1,6 @@
 "use client";
 
-import {
-  McpServer,
-  McpServerErrorStatusEnum,
-  McpServerTypeEnum,
-} from "@repo/zod-types";
+import { McpServer, McpServerErrorStatusEnum } from "@repo/zod-types";
 import {
   ColumnDef,
   flexRender,
@@ -20,6 +16,7 @@ import {
   Edit,
   Eye,
   FileText,
+  LayoutTemplate,
   Lock,
   MoreHorizontal,
   Search,
@@ -36,6 +33,10 @@ import { AccessBadge } from "@/components/access/access-badges";
 import { OwnerLabel } from "@/components/access/owner-label";
 import { ShareDialog } from "@/components/access/share-dialog";
 import { EditMcpServer } from "@/components/edit-mcp-server";
+import {
+  VersionChange,
+  VersionStatusChip,
+} from "@/components/mcp-updates/version-status";
 import { McpServersListSkeleton } from "@/components/skeletons/mcp-servers-list-skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -65,7 +66,12 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { hasAccessLevel, useAccess } from "@/hooks/useAccess";
+import { useCopy } from "@/hooks/useCopy";
+import { useServerVersions } from "@/hooks/useServerVersions";
 import { useTranslations } from "@/hooks/useTranslations";
+import { serverToConfig } from "@/lib/server-export";
+import { canBecomeTemplate } from "@/lib/server-templates";
+import { hasUpdate, isWorking, needsAttention } from "@/lib/server-versions";
 import { trpc } from "@/lib/trpc";
 
 interface McpServersListProps {
@@ -74,6 +80,7 @@ interface McpServersListProps {
 
 export function McpServersList({ onRefresh }: McpServersListProps) {
   const { t } = useTranslations();
+  const copy = useCopy();
   const router = useRouter();
   const { me, can, isAdmin } = useAccess();
   const [serverToShare, setServerToShare] = useState<McpServer | null>(null);
@@ -113,6 +120,9 @@ export function McpServersList({ onRefresh }: McpServersListProps) {
       if (result.success) {
         // Invalidate and refetch the server list
         utils.frontend.mcpServers.list.invalidate();
+        utils.frontend.mcpUpdates.invalidate();
+        // It is gone from the namespaces too
+        utils.frontend.namespaces.invalidate();
         setDeleteDialogOpen(false);
         setServerToDelete(null);
         toast.success(t("mcp-servers:list.deleteServerSuccess"));
@@ -137,6 +147,10 @@ export function McpServersList({ onRefresh }: McpServersListProps) {
   });
 
   const servers = serversResponse?.success ? serversResponse.data : [];
+  const { data: serverVersions } = useServerVersions();
+  const versions = new Map(
+    serverVersions?.map((version) => [version.serverUuid, version]),
+  );
 
   // Handle delete server
   const handleDeleteServer = async (server: McpServer) => {
@@ -196,6 +210,27 @@ export function McpServersList({ onRefresh }: McpServersListProps) {
             >
               {server.name}
             </div>
+            {server.template && (
+              <div className="flex flex-wrap gap-1">
+                <Badge
+                  variant="outline"
+                  className="max-w-full shrink font-normal text-muted-foreground"
+                >
+                  <LayoutTemplate aria-hidden />
+                  <span className="truncate">{server.template.name}</span>
+                  <span className="sr-only">
+                    {t("templates:server.badge", {
+                      name: server.template.name,
+                    })}
+                  </span>
+                </Badge>
+                {server.template.missing.length > 0 && (
+                  <Badge variant="warning">
+                    {t("templates:server.incomplete")}
+                  </Badge>
+                )}
+              </div>
+            )}
           </div>
         );
       },
@@ -219,6 +254,29 @@ export function McpServersList({ onRefresh }: McpServersListProps) {
         return (
           <div className="px-3 py-2">
             <Badge variant="info">{type.toUpperCase()}</Badge>
+          </div>
+        );
+      },
+    },
+    {
+      id: "version",
+      accessorFn: (server) => versions.get(server.uuid)?.currentVersion ?? "",
+      size: 160,
+      header: t("updates:columns.version"),
+      cell: ({ row }) => {
+        const version = versions.get(row.original.uuid);
+        if (!version) return null;
+        const outdated = hasUpdate(version);
+        return (
+          <div className="flex flex-col items-start gap-1 px-3 py-2 text-sm">
+            <VersionChange
+              from={version.currentVersion ?? version.reportedVersion}
+              to={outdated ? version.latestVersion : null}
+              change={version.change}
+            />
+            {(outdated || needsAttention(version) || isWorking(version)) && (
+              <VersionStatusChip server={version} />
+            )}
           </div>
         );
       },
@@ -364,47 +422,14 @@ export function McpServersList({ onRefresh }: McpServersListProps) {
         }
 
         const copyServerJson = () => {
-          const config: Record<string, unknown> = {
-            type: server.type,
-          };
-
-          if (server.description) {
-            config.description = server.description;
-          }
-
-          if (server.type === McpServerTypeEnum.enum.STDIO) {
-            if (server.command) {
-              config.command = server.command;
-            }
-            if (server.args && server.args.length > 0) {
-              config.args = server.args;
-            }
-            if (server.env && Object.keys(server.env).length > 0) {
-              config.env = server.env;
-            }
-          } else if (
-            server.type === McpServerTypeEnum.enum.SSE ||
-            server.type === McpServerTypeEnum.enum.STREAMABLE_HTTP
-          ) {
-            if (server.url) {
-              config.url = server.url;
-            }
-            if (server.bearerToken) {
-              config.bearerToken = server.bearerToken;
-            }
-            if (server.headers && Object.keys(server.headers).length > 0) {
-              config.headers = server.headers;
-            }
-          }
-
           const exportFormat = {
             mcpServers: {
-              [server.name]: config,
+              [server.name]: serverToConfig(server),
             },
           };
 
           const serverJson = JSON.stringify(exportFormat, null, 2);
-          navigator.clipboard.writeText(serverJson);
+          copy(serverJson);
         };
 
         const handleInspect = () => {
@@ -436,9 +461,7 @@ export function McpServersList({ onRefresh }: McpServersListProps) {
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem
-                onClick={() => navigator.clipboard.writeText(server.uuid)}
-              >
+              <DropdownMenuItem onClick={() => copy(server.uuid)}>
                 <Copy className="mr-2 h-4 w-4" />
                 {t("mcp-servers:list.copyServerUuid")}
               </DropdownMenuItem>
@@ -467,6 +490,16 @@ export function McpServersList({ onRefresh }: McpServersListProps) {
                 <DropdownMenuItem onClick={handleEditClick}>
                   <Edit className="mr-2 h-4 w-4" />
                   {t("mcp-servers:editServer")}
+                </DropdownMenuItem>
+              )}
+              {can("mcp_servers.create") && canBecomeTemplate(server) && (
+                <DropdownMenuItem
+                  onClick={() =>
+                    router.push(`/mcp-servers/templates?from=${server.uuid}`)
+                  }
+                >
+                  <LayoutTemplate className="mr-2 h-4 w-4" />
+                  {t("templates:server.create")}
                 </DropdownMenuItem>
               )}
               {hasAccessLevel(server.access, "manage") && (

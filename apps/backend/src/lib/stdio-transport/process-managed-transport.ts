@@ -8,6 +8,7 @@ import spawn from "cross-spawn";
 
 import logger from "@/utils/logger";
 
+import { processIsolation } from "./process-isolation";
 import { ReadBuffer, serializeMessage } from "./shared";
 
 export type StdioServerParameters = {
@@ -149,23 +150,25 @@ export class ProcessManagedStdioTransport implements Transport {
     }
 
     return new Promise((resolve, reject) => {
-      this._process = spawn(
-        this._serverParams.command,
-        this._serverParams.args ?? [],
+      const { cwd } = this._serverParams;
+      // merge default env with server env because mcp server needs some env vars
+      const env = { ...getDefaultEnvironment(), ...this._serverParams.env };
+      const launch = processIsolation.wrap(
         {
-          // merge default env with server env because mcp server needs some env vars
-          env: {
-            ...getDefaultEnvironment(),
-            ...this._serverParams.env,
-          },
-          stdio: ["pipe", "pipe", this._serverParams.stderr ?? "inherit"],
-          shell: false,
-          signal: this._abortController.signal,
-          windowsHide: process.platform === "win32" && isElectron(),
-          cwd: this._serverParams.cwd,
-          detached: true,
+          command: this._serverParams.command,
+          args: this._serverParams.args ?? [],
         },
+        { path: env.PATH, cwd: cwd ?? process.cwd() },
       );
+      this._process = spawn(launch.command, launch.args, {
+        env,
+        stdio: ["pipe", "pipe", this._serverParams.stderr ?? "inherit"],
+        shell: false,
+        signal: this._abortController.signal,
+        windowsHide: process.platform === "win32" && isElectron(),
+        cwd,
+        detached: true,
+      });
 
       // Unref the child process so it doesn't keep the parent alive
       this._process.unref();

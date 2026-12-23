@@ -5,15 +5,16 @@ import type { ApiKeyAuthenticatedRequest } from "@/middleware/api-key-oauth.midd
  * the identity that created it. Session ids used to be accepted from anyone
  * on any endpoint, so a leaked id let another caller drive the session (and
  * the admin tools attached to it). Requests on a session now have to come
- * from the same endpoint and the same user / API key.
+ * from the same endpoint and the same credentials: a session keeps the
+ * rights it was opened with (admin tools), which another API key of the same
+ * user may not have.
  */
 type Binding = { endpointName: string; identity: string };
 
 const bindings = new Map<string, Binding>();
 
 export function requestIdentity(req: ApiKeyAuthenticatedRequest): string {
-  const userId = req.oauthUserId ?? req.apiKeyUserId;
-  if (userId) return `user:${userId}`;
+  if (req.oauthUserId) return `user:${req.oauthUserId}`;
   if (req.apiKeyUuid) return `key:${req.apiKeyUuid}`;
   return "anonymous";
 }

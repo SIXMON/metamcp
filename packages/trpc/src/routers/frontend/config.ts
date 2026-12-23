@@ -5,7 +5,12 @@ import {
 } from "@repo/zod-types";
 import { z } from "zod";
 
-import { adminProcedure, publicProcedure, router } from "../../trpc";
+import {
+  adminProcedure,
+  protectedProcedure,
+  publicProcedure,
+  router,
+} from "../../trpc";
 
 /** Settings setters receive the administrator, for the activity log. */
 type Setter<I> = (
@@ -37,6 +42,8 @@ export const createConfigRouter = (implementations: {
   getAuthProviders: () => Promise<
     Array<{ id: string; name: string; enabled: boolean }>
   >;
+  getPasswordResetEnabled: () => Promise<boolean>;
+  getVersion: () => Promise<string>;
 }) =>
   router({
     getSignupDisabled: publicProcedure.query(async () => {
@@ -138,6 +145,15 @@ export const createConfigRouter = (implementations: {
       .mutation(async ({ input, ctx }) => {
         return await implementations.setConfig(input, ctx.principal);
       }),
+
+    // Whether MetaMCP can send the mail that lets people choose a new password
+    getPasswordResetEnabled: publicProcedure.output(z.boolean()).query(() => {
+      return implementations.getPasswordResetEnabled();
+    }),
+
+    getVersion: protectedProcedure.output(z.string()).query(() => {
+      return implementations.getVersion();
+    }),
 
     getAuthProviders: publicProcedure.query(async () => {
       return await implementations.getAuthProviders();

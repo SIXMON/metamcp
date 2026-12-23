@@ -1,0 +1,118 @@
+{
+  "title": "Modelos de servidor",
+  "description": "Uma configuração para vários servidores. Cada um guarda apenas os seus próprios valores, e todos são atualizados juntos.",
+  "new": "Novo modelo",
+  "fromServers": "A partir de servidores",
+  "loadError": "Não foi possível carregar os modelos",
+  "retry": "Tentar novamente",
+  "empty": {
+    "title": "Nenhum modelo ainda",
+    "description": "Vários servidores que executam a mesma coisa com outros endereços ou tokens podem compartilhar um modelo."
+  },
+  "suggestion": {
+    "title": {
+      "one": "{{count}} servidor executa {{name}}",
+      "other": "{{count}} servidores executam {{name}}, cada um com a sua configuração"
+    },
+    "action": "Criar um modelo"
+  },
+  "card": {
+    "more": "Ações de {{name}}",
+    "edit": "Editar o modelo",
+    "attach": "Adicionar servidores existentes",
+    "delete": "Excluir o modelo",
+    "asks": "Pede",
+    "noServers": "Nenhum servidor o segue ainda",
+    "hidden": {
+      "one": "e {{count}} servidor que você não vê",
+      "other": "e {{count}} servidores que você não vê"
+    },
+    "waiting": "{{name}} mantém a configuração anterior enquanto faltar {{values}}"
+  },
+  "editor": {
+    "createTitle": "Novo modelo",
+    "editTitle": "Editar {{name}}",
+    "help": "Escreva {{example}} onde cada servidor tem o seu próprio valor. Todo o resto é comum.",
+    "failed": "Não foi possível salvar o modelo",
+    "argsHelp": "Separados por espaços. Coloque entre aspas um argumento que os contenha.",
+    "linesHelp": "Um por linha, no formato NOME=valor.",
+    "valuesTitle": "Valores pedidos a cada servidor",
+    "valuesEmpty": "Nenhum ainda. Escreva {{example}} em um campo acima e ele aparece aqui.",
+    "newValue": {
+      "one": "O servidor que segue este modelo não o tem: ele mantém a configuração anterior até você preenchê-lo.",
+      "other": "Os {{count}} servidores que seguem este modelo não o têm: eles mantêm a configuração anterior até você preenchê-lo."
+    },
+    "secret": "Secreto",
+    "optional": "Opcional",
+    "valueDescription": "O que preencher (opcional)",
+    "organisation": "Para toda a organização",
+    "organisationHelp": "Todos podem adicionar servidores a partir dele. Só os administradores podem alterá-lo.",
+    "organisationStdioHelp": "Todos podem adicionar servidores a partir dele, mesmo sem permissão para executar comandos. Só os administradores podem alterá-lo. Quem adicionar um servidor vê o que você escreve acima.",
+    "willFollow": "Servidores que vão segui-lo",
+    "unchanged": "Configuração inalterada",
+    "changes": "Muda: {{fields}}",
+    "appliesTo": {
+      "one": "Aplica-se a {{count}} servidor",
+      "other": "Aplica-se a {{count}} servidores"
+    },
+    "save": "Salvar alterações",
+    "create": "Criar o modelo",
+    "saving": "Salvando…"
+  },
+  "values": {
+    "title": "Valores deste servidor",
+    "optional": "Opcional",
+    "show": "Mostrar o valor"
+  },
+  "add": {
+    "title": "Adicionar um servidor: {{name}}",
+    "description": "A configuração vem do modelo.",
+    "nameHelp": "Letras, números, hifens e sublinhados simples. As ferramentas dele começam com este nome."
+  },
+  "pick": {
+    "title": "Escolher servidores",
+    "description": "O que difere entre eles vira valores que cada servidor guarda.",
+    "attachDescription": "Eles passam a usar a configuração do modelo e mantêm os próprios valores.",
+    "none": "Nenhum servidor pode ser adicionado aqui. Você precisa poder editá-lo, ele deve ter o mesmo tipo e comando e não seguir outro modelo.",
+    "selected": {
+      "one": "{{count}} selecionado",
+      "other": "{{count}} selecionados"
+    },
+    "continue": "Continuar",
+    "attach": "Adicionar ao modelo"
+  },
+  "delete": {
+    "title": "Excluir {{name}}?",
+    "description": "Os servidores que o seguem mantêm a configuração atual. Depois, são alterados e atualizados um a um.",
+    "confirm": "Excluir o modelo",
+    "done": "Modelo excluído"
+  },
+  "result": {
+    "saved": "Modelo salvo",
+    "created": "Modelo criado",
+    "servers": {
+      "one": "{{count}} servidor alterado",
+      "other": "{{count}} servidores alterados"
+    },
+    "leftOut": "Não alterados: {{servers}}"
+  },
+  "server": {
+    "badge": "Modelo: {{name}}",
+    "incomplete": "Faltam valores",
+    "follows": "Segue o modelo {{name}}",
+    "followsHelp": "O comando, o endereço e a versão vêm do modelo. Só os valores são dele.",
+    "see": "Ver os modelos",
+    "detach": "Desvincular",
+    "detachTitle": "Desvincular {{name}} do modelo?",
+    "detachDescription": "Ele mantém a configuração atual. As próximas alterações do modelo não o afetam mais.",
+    "detached": "Servidor desvinculado do modelo",
+    "detachFailed": "Não foi possível desvincular o servidor",
+    "missing": "Ele mantém a configuração anterior enquanto faltar {{names}}.",
+    "create": "Criar um modelo",
+    "editHelp": "O resto vem do modelo {{name}}.",
+    "updatesToo": {
+      "one": "A versão vem do modelo {{name}}: {{count}} outro servidor muda junto.",
+      "other": "A versão vem do modelo {{name}}: {{count}} outros servidores mudam junto."
+    }
+  }
+}

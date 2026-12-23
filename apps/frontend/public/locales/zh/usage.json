@@ -1,0 +1,73 @@
+{
+  "title": "使用统计",
+  "description": "哪些工具被调用、耗时多久以及哪些会失败。",
+  "descriptionOwn": "使用您自己的 API 密钥和登录进行的调用。",
+  "period": "时间段",
+  "namespace": "命名空间",
+  "allNamespaces": "所有命名空间",
+  "periods": {
+    "24h": "24 小时",
+    "7d": "7 天",
+    "30d": "30 天",
+    "90d": "90 天"
+  },
+  "previous": {
+    "24h": "与之前 24 小时相比",
+    "7d": "与之前 7 天相比",
+    "30d": "与之前 30 天相比",
+    "90d": "与之前 90 天相比"
+  },
+  "summary": {
+    "title": "概要",
+    "calls": "调用次数",
+    "errorRate": "错误率",
+    "median": "耗时中位数",
+    "p95": "第 95 百分位",
+    "medianHint": "一半的调用更快",
+    "p95Hint": "每 20 次调用中有 1 次更慢",
+    "points": "{{points}} 个百分点"
+  },
+  "recordedSince": "调用记录始于 {{date}}。",
+  "chart": {
+    "perHour": "每小时调用次数",
+    "perDay": "每天调用次数",
+    "succeeded": "成功",
+    "failed": "失败",
+    "keyboard": "调用图表。使用左右方向键读取每个数值。",
+    "asTable": "显示数值",
+    "time": "时间"
+  },
+  "tools": {
+    "title": "被调用的工具",
+    "unknownServer": "未知服务器",
+    "sortable": "可排序",
+    "ascending": "按{{column}}升序排列",
+    "descending": "按{{column}}降序排列",
+    "showAll": "显示全部 {{total}} 个工具",
+    "showLess": "收起",
+    "columns": {
+      "tool": "工具",
+      "calls": "调用次数",
+      "errors": "错误",
+      "median": "中位数",
+      "p95": "第 95 百分位",
+      "lastCalled": "最近调用"
+    }
+  },
+  "unused": {
+    "title": "无人调用的工具",
+    "titleOwn": "您没有调用的工具",
+    "description": "命名空间提供的每个工具的定义都会发送给模型，无论是否被调用。关闭不需要的工具可以节省 token，并帮助模型做出选择。",
+    "count": {
+      "other": "{{total}} 个工具中的 {{count}} 个"
+    },
+    "tokens": "≈ {{tokens}} token",
+    "manage": "选择此命名空间的工具"
+  },
+  "empty": {
+    "title": "此时间段内没有调用",
+    "description": "MCP 客户端通过端点使用工具后，调用会显示在这里。"
+  },
+  "loadError": "无法加载统计数据",
+  "retry": "重试"
+}
