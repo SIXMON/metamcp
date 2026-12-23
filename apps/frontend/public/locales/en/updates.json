@@ -40,6 +40,10 @@
   "status": {
     "up_to_date": "Up to date",
     "update_available": "Update available",
+    "commits_behind": {
+      "one": "{{count}} commit behind",
+      "other": "{{count}} commits behind"
+    },
     "unknown": "Version unknown",
     "unchecked": "Not checked yet",
     "check_failed": "Check failed",
@@ -57,13 +61,13 @@
   "untracked": {
     "remote": "Hosted elsewhere: its operator updates it. MetaMCP records when it changes.",
     "container": "Runs from a container image: change the image tag to update it.",
-    "not_from_registry": "Comes from a repository, an address or a folder, which have no published versions to compare.",
+    "not_from_registry": "Comes from an address or a folder, which have no published versions to compare.",
     "custom_registry": "Names its own package registry, which MetaMCP does not contact.",
     "command": "Runs a program MetaMCP cannot link to a published package."
   },
   "pin": {
     "none": "Not pinned: a newer version can start at any time, without a test. Updating pins the version.",
-    "tag": "Follows a tag: a newer version can start at any time, without a test. Updating pins the version.",
+    "tag": "Follows a tag or a branch: a newer version can start at any time, without a test. Updating pins the version.",
     "range": "Follows a range of versions: a newer one can start at any time, without a test. Updating pins the version."
   },
   "notPinned": "Not pinned",
@@ -172,7 +176,7 @@
     "title": "MCP server updates",
     "description": "How MetaMCP looks for new versions, and what automatic updates may do.",
     "interval": "Check every",
-    "intervalHelp": "MetaMCP asks the npm and PyPI registries about the packages your servers run.",
+    "intervalHelp": "MetaMCP asks the npm and PyPI registries about the packages your servers run, and the git repositories of those installed from git.",
     "intervals": {
       "0": "Only on demand",
       "6": "6 hours",
@@ -187,7 +191,7 @@
     "breaking": "removes or breaks a tool",
     "any": "changes any tool, even its description",
     "vulnerabilities": "Look for known vulnerabilities",
-    "vulnerabilitiesHelp": "Sends the name and version of the packages in use to osv.dev.",
+    "vulnerabilitiesHelp": "Sends the name and version of the packages in use to osv.dev. Those installed from git are not covered.",
     "save": "Save",
     "saved": "Update settings saved",
     "saveFailed": "The update settings could not be saved",

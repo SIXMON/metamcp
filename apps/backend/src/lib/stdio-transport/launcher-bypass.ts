@@ -4,6 +4,7 @@ import path from "node:path";
 
 import logger from "@/utils/logger";
 
+import { processIsolation } from "./process-isolation";
 import type { StdioServerParameters } from "./process-managed-transport";
 import { resolveExecutable } from "./resolve-executable";
 
@@ -34,27 +35,45 @@ export interface LauncherBypassOptions {
   enabled: boolean;
   procRoot: string;
   ttlMs: number;
+  /**
+   * Runs a program as the user of a server, the only one who may look into its
+   * processes; undefined when MetaMCP is that user.
+   */
+  runAs?: (
+    owner: string,
+    command: string,
+    args: string[],
+  ) => string | undefined;
 }
 
 export function isLauncherCommand(command: string): boolean {
   return LAUNCHERS.has(path.basename(command));
 }
 
-/** Identifies a launch: the same command, arguments, environment and cwd. */
+/**
+ * Identifies a launch: the same owner, command, arguments, environment and
+ * cwd.
+ */
 function launchKey(params: StdioServerParameters): string {
   const env = Object.entries(params.env ?? {}).sort(([a], [b]) =>
     a < b ? -1 : a > b ? 1 : 0,
   );
   return createHash("sha256")
     .update(
-      JSON.stringify([params.command, params.args ?? [], env, params.cwd]),
+      JSON.stringify([
+        params.owner,
+        params.command,
+        params.args ?? [],
+        env,
+        params.cwd,
+      ]),
     )
     .digest("hex");
 }
 
 /** A NUL-separated /proc list (cmdline, environ); empty items are kept. */
-function readNulList(file: string): string[] {
-  const items = fs.readFileSync(file, "utf8").split("\0");
+function parseNulList(content: string): string[] {
+  const items = content.split("\0");
   if (items[items.length - 1] === "") {
     items.pop();
   }
@@ -117,7 +136,8 @@ export class LauncherBypass {
     }
 
     try {
-      const serverPid = this.findServerProcess(launcherPid);
+      const { owner } = params;
+      const serverPid = this.findServerProcess(launcherPid, owner);
       if (!serverPid) {
         logger.debug(
           `Launcher bypass: no server process found under ${params.command} (PID ${launcherPid})`,
@@ -125,16 +145,18 @@ export class LauncherBypass {
         return;
       }
 
-      const proc = path.join(this.options.procRoot, String(serverPid));
-      const argv = readNulList(path.join(proc, "cmdline"));
+      const argv = this.commandLine(serverPid);
+      const links = this.links(serverPid, owner);
+      const cwd = links.get("cwd");
+      const program = links.get("exe");
+      if (!cwd || !program) return;
       const env: Record<string, string> = {};
-      for (const entry of readNulList(path.join(proc, "environ"))) {
+      for (const entry of this.environment(serverPid, owner)) {
         const separator = entry.indexOf("=");
         if (separator > 0) {
           env[entry.slice(0, separator)] = entry.slice(separator + 1);
         }
       }
-      const cwd = fs.readlinkSync(path.join(proc, "cwd"));
 
       // A program can rewrite its command line (process.title): replay it
       // only when it still names the executable that runs.
@@ -143,7 +165,7 @@ export class LauncherBypass {
         : undefined;
       if (
         !executable ||
-        fs.realpathSync(executable) !== fs.realpathSync(path.join(proc, "exe"))
+        fs.realpathSync(executable) !== fs.realpathSync(program)
       ) {
         logger.debug(
           `Launcher bypass: the command line of PID ${serverPid} does not name its executable`,
@@ -166,9 +188,13 @@ export class LauncherBypass {
     }
   }
 
-  private findServerProcess(launcherPid: number): number | undefined {
-    const stdin = this.fd(launcherPid, 0);
-    const stdout = this.fd(launcherPid, 1);
+  private findServerProcess(
+    launcherPid: number,
+    owner: string,
+  ): number | undefined {
+    const links = this.links(launcherPid, owner);
+    const stdin = links.get("fd/0");
+    const stdout = links.get("fd/1");
     if (!stdin || !stdout) {
       return undefined;
     }
@@ -181,9 +207,7 @@ export class LauncherBypass {
         return undefined;
       }
       pid = children[0];
-      const argv = readNulList(
-        path.join(this.options.procRoot, String(pid), "cmdline"),
-      );
+      const argv = this.commandLine(pid);
       const isShell =
         argv.length >= 2 &&
         SHELLS.has(path.basename(argv[0])) &&
@@ -191,8 +215,8 @@ export class LauncherBypass {
       if (!isShell) {
         // It must talk over MetaMCP's pipes, not through the launcher. The
         // Python SDK moves them to other descriptors when it starts.
-        const open = this.openFiles(pid);
-        return open.includes(stdin) && open.includes(stdout) ? pid : undefined;
+        const open = new Set(this.links(pid, owner).values());
+        return open.has(stdin) && open.has(stdout) ? pid : undefined;
       }
     }
     return undefined;
@@ -221,22 +245,43 @@ export class LauncherBypass {
     return children;
   }
 
-  private fd(pid: number, fd: number): string | undefined {
-    try {
-      return fs.readlinkSync(
-        path.join(this.options.procRoot, String(pid), "fd", String(fd)),
-      );
-    } catch {
-      return undefined;
-    }
+  private commandLine(pid: number): string[] {
+    const file = path.join(this.options.procRoot, String(pid), "cmdline");
+    return parseNulList(fs.readFileSync(file, "utf8"));
   }
 
-  private openFiles(pid: number): string[] {
-    const directory = path.join(this.options.procRoot, String(pid), "fd");
-    return fs.readdirSync(directory).flatMap((name) => {
-      const file = this.fd(pid, Number(name));
-      return file ? [file] : [];
-    });
+  private environment(pid: number, owner: string): string[] {
+    const file = path.join(this.options.procRoot, String(pid), "environ");
+    return parseNulList(
+      this.options.runAs?.(owner, "cat", [file]) ??
+        fs.readFileSync(file, "utf8"),
+    );
+  }
+
+  /** What "cwd", "exe" and "fd/<number>" of a process refer to. */
+  private links(pid: number, owner: string): Map<string, string> {
+    const root = path.join(this.options.procRoot, String(pid));
+    const found = this.options.runAs?.(owner, "find", [
+      ...[`${root}/cwd`, `${root}/exe`, `${root}/fd`],
+      ...["-maxdepth", "1", "-type", "l", "-printf", "%p\\0%l\\0"],
+    ]);
+    const links = new Map<string, string>();
+    if (found !== undefined) {
+      const items = parseNulList(found);
+      for (let index = 0; index + 1 < items.length; index += 2) {
+        links.set(path.relative(root, items[index]), items[index + 1]);
+      }
+      return links;
+    }
+    const descriptors = fs.readdirSync(path.join(root, "fd"));
+    for (const name of ["cwd", "exe", ...descriptors.map((fd) => `fd/${fd}`)]) {
+      try {
+        links.set(name, fs.readlinkSync(path.join(root, name)));
+      } catch {
+        // Closed meanwhile
+      }
+    }
+    return links;
   }
 
   /**
@@ -252,7 +297,15 @@ export class LauncherBypass {
     }
     return record.args
       .filter((arg) => path.isAbsolute(arg) && !configuredArgs.includes(arg))
-      .every((arg) => fs.existsSync(arg));
+      .every((arg) => {
+        try {
+          // Not existsSync: access(2) ignores the capability that lets
+          // MetaMCP look into the folders of the users of servers
+          return Boolean(fs.statSync(arg));
+        } catch {
+          return false;
+        }
+      });
   }
 }
 
@@ -263,4 +316,5 @@ export const launcherBypass = new LauncherBypass({
     fs.existsSync("/proc/self"),
   procRoot: "/proc",
   ttlMs: 24 * 60 * 60 * 1000,
+  runAs: (...program) => processIsolation.runAs(...program),
 });

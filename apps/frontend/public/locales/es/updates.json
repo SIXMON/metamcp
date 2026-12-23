@@ -40,6 +40,10 @@
   "status": {
     "up_to_date": "Al día",
     "update_available": "Actualización disponible",
+    "commits_behind": {
+      "one": "{{count}} commit por detrás",
+      "other": "{{count}} commits por detrás"
+    },
     "unknown": "Versión desconocida",
     "unchecked": "Sin comprobar",
     "check_failed": "Comprobación fallida",
@@ -57,13 +61,13 @@
   "untracked": {
     "remote": "Alojado en otro lugar: lo actualiza su operador. MetaMCP registra cuándo cambia.",
     "container": "Se ejecuta desde una imagen de contenedor: cambia la etiqueta de la imagen para actualizarlo.",
-    "not_from_registry": "Proviene de un repositorio, una dirección o una carpeta, sin versiones publicadas que comparar.",
+    "not_from_registry": "Proviene de una dirección o una carpeta, sin versiones publicadas que comparar.",
     "custom_registry": "Indica su propio registro de paquetes, que MetaMCP no contacta.",
     "command": "Ejecuta un programa que MetaMCP no puede asociar a un paquete publicado."
   },
   "pin": {
     "none": "Sin fijar: una versión más nueva puede iniciarse en cualquier momento, sin prueba. Al actualizar se fija la versión.",
-    "tag": "Sigue una etiqueta: una versión más nueva puede iniciarse en cualquier momento, sin prueba. Al actualizar se fija la versión.",
+    "tag": "Sigue una etiqueta o una rama: una versión más nueva puede iniciarse en cualquier momento, sin prueba. Al actualizar se fija la versión.",
     "range": "Sigue un rango de versiones: una más nueva puede iniciarse en cualquier momento, sin prueba. Al actualizar se fija la versión."
   },
   "notPinned": "Sin fijar",
@@ -172,7 +176,7 @@
     "title": "Actualizaciones de servidores MCP",
     "description": "Cómo busca MetaMCP nuevas versiones y qué pueden hacer las actualizaciones automáticas.",
     "interval": "Comprobar cada",
-    "intervalHelp": "MetaMCP consulta los registros npm y PyPI sobre los paquetes que ejecutan tus servidores.",
+    "intervalHelp": "MetaMCP consulta los registros npm y PyPI sobre los paquetes que ejecutan tus servidores, y los repositorios git de los instalados desde git.",
     "intervals": {
       "0": "Solo a petición",
       "6": "6 horas",
@@ -187,7 +191,7 @@
     "breaking": "elimina o rompe una herramienta",
     "any": "cambia una herramienta, incluso su descripción",
     "vulnerabilities": "Buscar vulnerabilidades conocidas",
-    "vulnerabilitiesHelp": "Envía el nombre y la versión de los paquetes en uso a osv.dev.",
+    "vulnerabilitiesHelp": "Envía el nombre y la versión de los paquetes en uso a osv.dev. Los instalados desde git no se incluyen.",
     "save": "Guardar",
     "saved": "Ajustes de actualización guardados",
     "saveFailed": "No se pudieron guardar los ajustes de actualización",

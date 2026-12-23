@@ -53,6 +53,10 @@ describe("splitVersionChange", () => {
     expect(splitVersionChange("1.4.2", "1.4.12")).toEqual(["1.4.", "12"]);
     expect(splitVersionChange(null, "2.0.0")).toEqual(["", "2.0.0"]);
     expect(splitVersionChange("2.0.0", "2.0.0")).toEqual(["2.0.0", ""]);
+    expect(splitVersionChange("2d4c236", "2d4c".repeat(10))).toEqual([
+      "",
+      "2d4c2d4",
+    ]);
   });
 });
 

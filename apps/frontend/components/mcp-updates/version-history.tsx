@@ -5,7 +5,7 @@ import { CircleAlert, CircleCheck, Hand, RefreshCw, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useTranslations } from "@/hooks/useTranslations";
 import { relativeTime } from "@/lib/relative-time";
-import type { ServerVersionDetails } from "@/lib/server-versions";
+import { type ServerVersionDetails, shortVersion } from "@/lib/server-versions";
 import { cn } from "@/lib/utils";
 
 import { ToolDiffSummary } from "./tool-diff";
@@ -94,7 +94,9 @@ export function VersionHistory({
                   onClick={() => onRollback(previous)}
                 >
                   <Undo2 aria-hidden />
-                  {t("updates:history.rollback", { version: previous })}
+                  {t("updates:history.rollback", {
+                    version: shortVersion(previous),
+                  })}
                 </Button>
               )}
             </div>

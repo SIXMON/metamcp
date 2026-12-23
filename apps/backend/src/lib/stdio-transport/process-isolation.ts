@@ -1,24 +1,41 @@
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { promisify } from "node:util";
 
 import { resolveExecutable } from "./resolve-executable";
+import { FIRST_SERVER_USER, SERVER_HOMES, ServerUsers } from "./server-users";
 
 /**
  * STDIO servers run third-party code as MetaMCP's own user, and Linux lets a
  * process read the environment (the credentials) and the memory of the others
- * of its user. Each server therefore starts in a Landlock domain of its own:
- * it can only look into the processes it started itself, and cannot open the
- * files that hold MetaMCP's secrets. No privilege is needed.
+ * of its user. Two ways to keep servers apart:
+ *
+ * - Landlock: each server starts in a domain of its own. It can only look into
+ *   the processes it started itself, and cannot open the files that hold
+ *   MetaMCP's secrets. No privilege is needed.
+ * - Users: each server runs as a Linux user of its own. For kernels without
+ *   Landlock, when the container is started as root: docker-entrypoint.sh then
+ *   gives the backend the few capabilities this takes, and says so with
+ *   METAMCP_SERVER_USERS. These capabilities pass on to every program the
+ *   backend starts, so nothing may start other than through wrap() or runAs().
  *
  * MetaMCP's own processes are also hidden by the image (docker/hide-process.c),
- * which holds on kernels without Landlock.
+ * which holds on every kernel.
  *
  * Linux only, through setpriv (util-linux 2.41). Disabled with
  * MCP_PROCESS_ISOLATION=false.
  */
 
 const SETPRIV = "/usr/bin/setpriv";
+const ENV = "/usr/bin/env";
+
+/**
+ * Variables that make the C library load or run something. In the environment
+ * of setpriv they would act before the server is confined.
+ */
+const LOADER_VARIABLE =
+  /^(LD_.*|MALLOC_.*|GLIBC_TUNABLES|GCONV_PATH|GETCONF_DIR|LOCPATH|NLSPATH)$/;
 
 /** Where Docker and Kubernetes mount secrets. */
 const SECRET_DIRECTORIES = ["/run/secrets", "/var/run/secrets"];
@@ -91,13 +108,53 @@ export function landlockOptions(readable: string[]): string[] {
   ];
 }
 
+/** The options that make a program run as the user of a server, and no more. */
+export function userOptions(uid: number): string[] {
+  return [
+    `--reuid=${uid}`,
+    `--regid=${uid}`,
+    // Those the operator gave the container (group_add)
+    "--keep-groups",
+    "--no-new-privs",
+    "--inh-caps=-all",
+    "--ambient-caps=-all",
+  ];
+}
+
 export interface Launch {
   command: string;
   args: string[];
+  env: Record<string, string>;
+  /** MetaMCP's own, or the folder of the server when it has one, by default. */
+  cwd?: string;
 }
 
+/** `launch` through setpriv, which sees none of what could make it misbehave. */
+function through(options: string[], launch: Launch): Launch {
+  const entries = Object.entries(launch.env);
+  const loader = entries.filter(([name]) => LOADER_VARIABLE.test(name));
+  return {
+    ...launch,
+    command: SETPRIV,
+    args: [
+      ...options,
+      "--",
+      ...(loader.length > 0
+        ? [ENV, ...loader.map(([name, value]) => `${name}=${value}`)]
+        : []),
+      launch.command,
+      ...launch.args,
+    ],
+    env: Object.fromEntries(
+      entries.filter(([name]) => !LOADER_VARIABLE.test(name)),
+    ),
+  };
+}
+
+export type IsolationMethod = "landlock" | "users";
+
 export class ProcessIsolation {
-  private available?: boolean;
+  private tried?: { method?: IsolationMethod };
   /** Why servers are not isolated although they should be. */
   failure?: string;
 
@@ -106,35 +163,85 @@ export class ProcessIsolation {
       enabled: boolean;
       env: NodeJS.ProcessEnv;
       /** Runs setpriv with these arguments; throws when it fails. */
-      run: (args: string[]) => void;
+      run: (args: string[]) => string;
       view?: FileSystemView;
+      /** Set when the backend was started to give each server a user. */
+      users?: ServerUsers;
     },
   ) {}
 
-  /** Whether servers can be isolated here; tried once. */
-  isAvailable(): boolean {
-    if (this.available === undefined) {
-      this.available = this.options.enabled && this.try();
-    }
-    return this.available;
+  /** How servers are isolated here; tried once. */
+  get method(): IsolationMethod | undefined {
+    this.tried ??= { method: this.try() };
+    return this.tried.method;
   }
 
-  /** The launch that starts the same program in a domain of its own. */
-  wrap(
-    launch: Launch,
-    context: { path: string | undefined; cwd: string },
-  ): Launch {
+  /**
+   * The launch that starts the same program isolated from those of the other
+   * owners: one per stored server.
+   */
+  wrap(launch: Launch, owner: string): Launch {
+    const { method } = this;
+    if (this.options.users) {
+      // Unconfined, the program would receive the capabilities of the backend
+      if (method !== "users") throw new Error(this.failure);
+      const { uid, home } = this.options.users.userOf(owner);
+      const env = this.environmentOf(launch.env, owner);
+      const cwd = launch.cwd ?? home;
+      if (!resolveExecutable(launch.command, env.PATH, cwd)) {
+        throw Object.assign(new Error(`spawn ${launch.command} ENOENT`), {
+          code: "ENOENT",
+        });
+      }
+      return through(userOptions(uid), { ...launch, env, cwd });
+    }
     if (
-      !this.isAvailable() ||
+      method !== "landlock" ||
       // Left to spawn(), whose error names the missing command
-      !resolveExecutable(launch.command, context.path, context.cwd)
+      !resolveExecutable(
+        launch.command,
+        launch.env.PATH,
+        launch.cwd ?? process.cwd(),
+      )
     ) {
       return launch;
     }
-    return {
-      command: SETPRIV,
-      args: [...this.domain(), "--", launch.command, ...launch.args],
-    };
+    return through(this.domain(), launch);
+  }
+
+  /** The variables a server starts with: its home is that of its user. */
+  environmentOf(
+    env: Record<string, string>,
+    owner: string,
+  ): Record<string, string> {
+    const { users, env: own } = this.options;
+    if (!users || (env.HOME !== undefined && env.HOME !== own.HOME)) return env;
+    return { ...env, HOME: users.userOf(owner).home };
+  }
+
+  /**
+   * Runs a program as the user of `owner` and returns what it prints: only
+   * this user may look into its processes. Undefined when MetaMCP runs the
+   * servers as its own user, and can look by itself.
+   */
+  runAs(owner: string, command: string, args: string[]): string | undefined {
+    if (this.method !== "users" || !this.options.users) return undefined;
+    const { uid } = this.options.users.userOf(owner);
+    return this.options.run([...userOptions(uid), "--", command, ...args]);
+  }
+
+  /** A mounted secret that the servers can read, although each has its user. */
+  readableSecret(): string | undefined {
+    if (this.method !== "users") return undefined;
+    const { env, view } = this.options;
+    const files = secretPaths(env, view);
+    if (files.length === 0) return undefined;
+    const print = 'find "$@" -type f -readable -print -quit 2>/dev/null; true';
+    const found = this.options.run([
+      ...userOptions(FIRST_SERVER_USER),
+      ...["--", "/bin/sh", "-c", print, "sh", ...files],
+    ]);
+    return found.trim() || undefined;
   }
 
   private domain(): string[] {
@@ -142,29 +249,70 @@ export class ProcessIsolation {
     return landlockOptions(readablePaths(secretPaths(env, view), view));
   }
 
-  private try(): boolean {
+  private try(): IsolationMethod | undefined {
+    if (!this.options.enabled) return undefined;
+    const method = this.options.users ? "users" : "landlock";
     try {
-      this.options.run([...this.domain(), "--", "true"]);
-      return true;
+      this.options.run([
+        ...(method === "users"
+          ? userOptions(FIRST_SERVER_USER)
+          : this.domain()),
+        "--",
+        "true",
+      ]);
+      return method;
     } catch (error) {
       this.failure = String(
         (error as { stderr?: Buffer }).stderr?.toString().trim() || error,
       );
-      return false;
+      return undefined;
     }
   }
 }
 
+const usesServerUsers =
+  process.platform === "linux" && process.env.METAMCP_SERVER_USERS === "true";
+
+const serverUsers = usesServerUsers
+  ? new ServerUsers({ directory: SERVER_HOMES })
+  : undefined;
+
+// Not MetaMCP's environment, which holds its secrets
+const SETPRIV_OPTIONS = {
+  env: { PATH: "/usr/local/bin:/usr/bin:/bin" },
+  cwd: "/",
+};
+
 export const processIsolation = new ProcessIsolation({
   enabled:
     process.platform === "linux" &&
-    process.env.MCP_PROCESS_ISOLATION !== "false",
+    (usesServerUsers || process.env.MCP_PROCESS_ISOLATION !== "false"),
   env: process.env,
-  run: (args) => {
-    // Not MetaMCP's environment, which holds its secrets
-    execFileSync(SETPRIV, args, { env: {}, stdio: "pipe", timeout: 10_000 });
-  },
+  run: (args) =>
+    execFileSync(SETPRIV, args, {
+      ...SETPRIV_OPTIONS,
+      stdio: "pipe",
+      timeout: 10_000,
+      encoding: "utf8",
+    }),
+  users: serverUsers,
 });
+
+/** Stops what is left of the servers that were deleted, and their files. */
+export async function forgetDeletedServers(
+  serverUuids: string[],
+): Promise<void> {
+  if (processIsolation.method !== "users") return;
+  // As the user itself: it can neither reach nor delete anything else
+  const clear = 'kill -KILL -1 2>/dev/null; find "$1" -mindepth 1 -delete';
+  await serverUsers?.retain(new Set(serverUuids), async ({ uid, home }) => {
+    await promisify(execFile)(
+      SETPRIV,
+      [...userOptions(uid), "--", "/bin/sh", "-c", clear, "sh", home],
+      { ...SETPRIV_OPTIONS, timeout: 120_000 },
+    );
+  });
+}
 
 /**
  * Whether the other processes of this user are kept out of this one, which
@@ -182,13 +330,31 @@ export function isOwnProcessHidden(): boolean | undefined {
   }
 }
 
-/** Tells the operator, at startup, what protects MetaMCP from its servers. */
+/**
+ * Tells the operator, at startup, what protects MetaMCP from its servers.
+ * Throws when MetaMCP holds capabilities it could not keep from them.
+ */
 export function reportProcessIsolation(): void {
-  if (processIsolation.isAvailable()) {
+  const { method, failure } = processIsolation;
+  if (method === "landlock") {
     console.log("STDIO servers are isolated from each other (Landlock)");
-  } else if (processIsolation.failure) {
+  } else if (method === "users") {
+    console.log(
+      "STDIO servers are isolated from each other (one Linux user per server)",
+    );
+    const secret = processIsolation.readableSecret();
+    if (secret) {
+      console.warn(
+        `⚠️ STDIO servers can read ${secret}. Make it readable by user 1001 only, or give its content in an environment variable.`,
+      );
+    }
+  } else if (usesServerUsers) {
+    throw new Error(
+      `STDIO servers cannot have a user of their own (${failure}). METAMCP_SERVER_USERS is set by docker-entrypoint.sh: do not set it yourself.`,
+    );
+  } else if (failure) {
     console.warn(
-      `⚠️ STDIO servers are not isolated from each other: this needs Linux 5.19 or later with Landlock, and setpriv from util-linux 2.41 (${processIsolation.failure})`,
+      `⚠️ STDIO servers are not isolated from each other: this needs Linux 5.19 or later with Landlock, and setpriv from util-linux 2.41 (${failure}). With the Docker image, starting the container as root (\`user: root\`) isolates them on this kernel: each server then runs as its own user.`,
     );
   }
   if (isOwnProcessHidden() === false && process.env.NODE_ENV === "production") {

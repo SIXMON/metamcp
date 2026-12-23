@@ -34,7 +34,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useServerVersion } from "@/hooks/useServerVersions";
 import { useTranslations } from "@/hooks/useTranslations";
 import { relativeTime } from "@/lib/relative-time";
-import type { ServerVersionDetails } from "@/lib/server-versions";
+import { type ServerVersionDetails, shortVersion } from "@/lib/server-versions";
 import { type RouterOutputs, trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
 
@@ -119,6 +119,15 @@ function UpdateForm({
   }
   if (!server) return <Skeleton className="h-40 w-full rounded-lg" />;
 
+  // A pin may name a commit by its first digits only
+  const current =
+    releases.data?.find(
+      ({ version }) =>
+        server.registry === "git" &&
+        server.currentVersion &&
+        /^[0-9a-f]{7,}$/i.test(server.currentVersion) &&
+        version.startsWith(server.currentVersion.toLowerCase()),
+    )?.version ?? server.currentVersion;
   const running = server.job?.state === "running" ? server.job : null;
   // While a version is tried or installed, the dialog is about that one
   const version =
@@ -128,12 +137,9 @@ function UpdateForm({
     (server.job?.kind === "trial" ? server.job.version : null) ??
     server.heldVersion ??
     server.latestVersion ??
-    server.currentVersion ??
+    current ??
     "";
-  const options = releaseOptions(releases.data, [
-    version,
-    server.currentVersion,
-  ]);
+  const options = releaseOptions(releases.data, [version, current]);
   const release = options.find((option) => option.version === version);
   const isRecent =
     release?.publishedAt &&
@@ -141,7 +147,7 @@ function UpdateForm({
 
   const job = server.job?.version === version ? server.job : null;
   const failed = job?.state === "failed";
-  const installed = version === server.currentVersion && server.pin === "exact";
+  const installed = version === current && server.pin === "exact";
   const isBusy =
     running !== null || trial.isPending || update.isPending || !version;
   const request = { uuid: target.uuid, version };
@@ -154,11 +160,11 @@ function UpdateForm({
             <Label htmlFor="update-version">
               {t("updates:dialog.version")}
             </Label>
-            {server.currentVersion && (
+            {current && (
               <span className="text-xs text-muted-foreground">
                 {t("updates:card.current")}{" "}
                 <span className="font-mono text-foreground">
-                  {server.currentVersion}
+                  {shortVersion(current)}
                 </span>
               </span>
             )}
@@ -167,14 +173,16 @@ function UpdateForm({
             <SelectTrigger id="update-version" className="w-full font-mono">
               <SelectValue placeholder={t("updates:card.unknown")} />
             </SelectTrigger>
-            <SelectContent className="max-h-72">
+            <SelectContent className="max-h-72 max-w-(--radix-select-trigger-width)">
               {options.map((option) => (
                 <SelectItem
                   key={option.version}
                   value={option.version}
-                  description={releaseNotes(option, server, t, locale)}
+                  description={releaseNotes(option, current, t, locale)}
                 >
-                  <span className="font-mono">{option.version}</span>
+                  <span className="font-mono">
+                    {shortVersion(option.version)}
+                  </span>
                 </SelectItem>
               ))}
             </SelectContent>
@@ -229,7 +237,9 @@ function UpdateForm({
               </Button>
             ) : (
               <Button onClick={() => update.mutate(request)} disabled={isBusy}>
-                {t("updates:dialog.update", { version })}
+                {t("updates:dialog.update", {
+                  version: shortVersion(version),
+                })}
               </Button>
             )}
           </>
@@ -261,7 +271,7 @@ function JobReport({
           job.kind === "trial"
             ? "updates:dialog.testing"
             : "updates:dialog.updating",
-          { version },
+          { version: shortVersion(version) },
         )}
       />
     );
@@ -290,7 +300,10 @@ function JobReport({
         icon={breaking || !compared ? TriangleAlert : CircleCheck}
         title={
           job.kind === "update"
-            ? t("updates:dialog.updated", { name: server.serverName, version })
+            ? t("updates:dialog.updated", {
+                name: server.serverName,
+                version: shortVersion(version),
+              })
             : t("updates:dialog.testPassed", { count: job.toolCount ?? 0 })
         }
       >
@@ -403,12 +416,14 @@ function releaseOptions(
 
 function releaseNotes(
   release: Release,
-  server: ServerVersionDetails,
+  current: string | null,
   t: ReturnType<typeof useTranslations>["t"],
   locale: string,
 ): string | undefined {
   const notes = [
-    release.version === server.currentVersion && t("updates:dialog.current"),
+    // What a commit does
+    release.title,
+    release.version === current && t("updates:dialog.current"),
     release.publishedAt &&
       t("updates:card.published", {
         when: relativeTime(release.publishedAt, locale),

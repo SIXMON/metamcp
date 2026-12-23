@@ -13,6 +13,12 @@ import { ReadBuffer, serializeMessage } from "./shared";
 
 export type StdioServerParameters = {
   /**
+   * Whose program it is: a stored server (its uuid), or the person who typed
+   * the command. The programs of different owners are kept apart.
+   */
+  owner: string;
+
+  /**
    * The executable to run to start the server.
    */
   command: string;
@@ -150,23 +156,23 @@ export class ProcessManagedStdioTransport implements Transport {
     }
 
     return new Promise((resolve, reject) => {
-      const { cwd } = this._serverParams;
-      // merge default env with server env because mcp server needs some env vars
-      const env = { ...getDefaultEnvironment(), ...this._serverParams.env };
       const launch = processIsolation.wrap(
         {
           command: this._serverParams.command,
           args: this._serverParams.args ?? [],
+          // merge default env with server env because mcp server needs some env vars
+          env: { ...getDefaultEnvironment(), ...this._serverParams.env },
+          cwd: this._serverParams.cwd,
         },
-        { path: env.PATH, cwd: cwd ?? process.cwd() },
+        this._serverParams.owner,
       );
       this._process = spawn(launch.command, launch.args, {
-        env,
+        env: launch.env,
         stdio: ["pipe", "pipe", this._serverParams.stderr ?? "inherit"],
         shell: false,
         signal: this._abortController.signal,
         windowsHide: process.platform === "win32" && isElectron(),
-        cwd,
+        cwd: launch.cwd,
         detached: true,
       });
 

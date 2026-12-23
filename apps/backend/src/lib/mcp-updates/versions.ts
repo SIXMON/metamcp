@@ -5,7 +5,14 @@ import type {
 } from "@repo/zod-types";
 import semver from "semver";
 
-/** Comparison of npm (semantic versioning) and PyPI (PEP 440) versions. */
+/**
+ * Comparison of npm (semantic versioning) and PyPI (PEP 440) versions. The
+ * release tags of git repositories are read like the latter.
+ */
+
+/** A version that is a commit: nothing in it tells which one is newer. */
+export const isCommit = (version: string): boolean =>
+  /^[0-9a-f]{40}$/.test(version);
 
 const PEP440 =
   /^v?(?:(\d+)!)?(\d+(?:\.\d+)*)(?:[._-]?(a|b|c|rc|alpha|beta|pre|preview)[._-]?(\d*))?(?:-(\d+)|[._-]?(post|rev|r)[._-]?(\d*))?(?:[._-]?(dev)[._-]?(\d*))?(?:\+([a-z0-9]+(?:[._-][a-z0-9]+)*))?$/i;
@@ -58,6 +65,10 @@ function parsePep440(version: string): Pep440Version | undefined {
   };
 }
 
+/** A git tag that names a version, such as "v1.2.0". */
+export const isReleaseTag = (tag: string): boolean =>
+  tag.length <= 100 && /^v?\d+\.\d/.test(tag) && parsePep440(tag) !== undefined;
+
 /** Negative when `a` is older than `b`; versions it cannot read are oldest. */
 export function compareVersions(
   registry: PackageRegistry,
@@ -90,6 +101,8 @@ export function supersedes(
   current: string,
   currentWithdrawn: boolean,
 ): boolean {
+  // MetaMCP only offers the newest commit of the branch
+  if (isCommit(candidate)) return candidate !== current;
   const difference = compareVersions(registry, candidate, current);
   return difference > 0 || (difference !== 0 && currentWithdrawn);
 }
@@ -143,6 +156,8 @@ const LEVELS: Record<VersionChange, number> = { patch: 0, minor: 1, major: 2 };
  *
  * `passedOver` is set when someone went back from version `upTo`: what was out
  * by then, up to that version, was turned down.
+ *
+ * Commits have no level, and follow the order of `releases`, newest first.
  */
 export function automaticTarget(options: {
   registry: PackageRegistry;
@@ -156,12 +171,27 @@ export function automaticTarget(options: {
   passedOver?: { upTo: string; at: Date } | null;
   now?: number;
 }): string | undefined {
-  const { registry, current, latest, level, passedOver } = options;
+  const { registry, latest, passedOver } = options;
+  const commits = isCommit(latest)
+    ? options.releases.map(({ version }) => version)
+    : undefined;
+  // Pins may shorten a commit
+  const current = commits
+    ? commits.find((commit) => commit.startsWith(options.current.toLowerCase()))
+    : options.current;
+  // Not a commit of the branch: what is newer cannot be told
+  if (current === undefined) return undefined;
+  const age = (commit: string) => {
+    const index = commits?.indexOf(commit) ?? -1;
+    return index === -1 ? Number.MAX_SAFE_INTEGER : index;
+  };
+  const compare = (a: string, b: string) =>
+    commits ? age(b) - age(a) : compareVersions(registry, a, b);
+  const level = commits ? "major" : options.level;
   const publishedBefore = (options.now ?? Date.now()) - options.minAgeMs;
   // Numbered again from lower: only the recommended line of versions counts
   const isRenumbered =
-    options.currentWithdrawn === true &&
-    compareVersions(registry, latest, current) < 0;
+    options.currentWithdrawn === true && compare(latest, current) < 0;
   let target: string | undefined;
   for (const release of options.releases) {
     const { version } = release;
@@ -170,19 +200,19 @@ export function automaticTarget(options: {
       release.prerelease ||
       version === options.skipped ||
       (passedOver &&
-        compareVersions(registry, version, passedOver.upTo) <= 0 &&
+        compare(version, passedOver.upTo) <= 0 &&
         !(release.publishedAt && release.publishedAt > passedOver.at)) ||
       // Without a date, its age cannot be told
       (options.minAgeMs > 0 &&
         (!release.publishedAt ||
           release.publishedAt.getTime() > publishedBefore)) ||
-      (!isRenumbered && compareVersions(registry, version, current) <= 0) ||
-      compareVersions(registry, version, latest) > 0 ||
+      (!isRenumbered && compare(version, current) <= 0) ||
+      compare(version, latest) > 0 ||
       LEVELS[versionChange(registry, current, version)] > LEVELS[level]
     ) {
       continue;
     }
-    if (!target || compareVersions(registry, version, target) > 0) {
+    if (!target || compare(version, target) > 0) {
       target = version;
     }
   }

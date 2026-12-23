@@ -3,7 +3,7 @@ title: "Versions and updates"
 description: "Know which version each MCP server runs, try newer ones, and automate updates"
 ---
 
-MetaMCP recognises the package a STDIO server runs, follows its registry, and updates it once the new version has been tried. The **Updates** page lists every server you can see; the page of a server shows its version, known vulnerabilities and history.
+MetaMCP recognises the package a STDIO server runs, follows its registry or its git repository, and updates it once the new version has been tried. The **Updates** page lists every server you can see; the page of a server shows its version, known vulnerabilities and history.
 
 ## What is followed
 
@@ -11,11 +11,29 @@ MetaMCP recognises the package a STDIO server runs, follows its registry, and up
 |--------|----------|
 | `npx`, `npm exec`, `pnpm dlx`, `yarn dlx`, `bunx` | npm registry |
 | `uvx`, `uv tool run`, `pipx run` | PyPI |
+| The same commands with a git repository (`uvx --from git+https://…`, `npx github:owner/repo`) | The [repository](#servers-installed-from-git) |
 | Remote servers (SSE, Streamable HTTP) | No: only the version the server reports is shown |
-| `docker run`, packages from git, a URL or a folder, other commands | No |
+| `docker run`, packages from a URL or a folder, other commands | No |
 | A server that names its own registry in its arguments or environment | No: MetaMCP only asks the registries its operator chose |
 
 For each package, MetaMCP shows the version in use, the one its maintainers recommend, whether the version in use was withdrawn, and its known vulnerabilities ([osv.dev](https://osv.dev)).
+
+## Servers installed from git
+
+A repository has commits rather than versions: MetaMCP tells how many commits the server is behind.
+
+| The server names | MetaMCP compares it with |
+|------------------|--------------------------|
+| Nothing after the repository | The default branch |
+| A branch (`…@dev`, `…#dev`) | That branch |
+| A commit | The default branch |
+| A release tag (`…@v1.2.0`) | The newest release tag, as for a version |
+
+- `uvx` and `npx` ask the repository at every start: a server that names a branch, or nothing, catches up by itself the next time it starts. To decide when it changes, update it from MetaMCP: this writes the commit in its arguments.
+- For a server that names no commit, the one in use is read from the cache of `uvx` or `npx`: it is known once the server has started here. It is not known with `pipx`.
+- An automatic update installs the newest commit that is old enough, whatever its size: the level does not apply, as nothing tells how much a commit changes. The age is the date the commit bears, which its author can set. The tools are compared as for any update.
+- Known vulnerabilities are not looked up: they are recorded by released version.
+- For a private repository, git uses what the server itself is given: the credentials in its address, or its environment variables.
 
 ## Pin your servers
 
@@ -79,7 +97,7 @@ When the tools or the version of a server change although nobody updated it (a s
 
 ## Outgoing connections
 
-MetaMCP sends the names of the packages to the registries and, unless turned off in the settings, their names and versions to `api.osv.dev`. Nothing else about the servers is sent.
+MetaMCP sends the names of the packages to the registries and, unless turned off in the settings, their names and versions to `api.osv.dev`. For a server installed from git, it asks the host of the repository, as the server does when it starts, with the same credentials. Nothing else about the servers is sent.
 
 | Variable | Default | Description |
 |----------|---------|-------------|

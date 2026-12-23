@@ -10,12 +10,58 @@ if [ -f "$HIDE_PROCESS" ] && [[ " ${LD_PRELOAD:-} " != *" $HIDE_PROCESS "* ]]; t
     exec "$0" "$@"
 fi
 
+# Started as root (`user: root`): only to give each STDIO server a Linux user
+# of its own, on kernels that cannot isolate them otherwise. MetaMCP itself
+# never runs as root: it goes on as nextjs, with the few capabilities it takes
+# to start and stop programs as other users.
+if [ "$(id -u)" = 0 ]; then
+    refuse() {
+        echo "❌ $1" >&2
+        exit 1
+    }
+    if [ "${MCP_PROCESS_ISOLATION:-true}" = false ]; then
+        refuse "MetaMCP only starts as root to isolate STDIO servers, which MCP_PROCESS_ISOLATION=false turns off. Remove one of the two settings."
+    fi
+    # What process-isolation.ts asks of Landlock
+    if setpriv --no-new-privs --landlock-access fs:refer,read-file,make-block \
+        --landlock-rule path-beneath:refer:/ --landlock-rule path-beneath:read-file:/ -- true 2>/dev/null; then
+        refuse "This kernel isolates STDIO servers without any privilege (Landlock): MetaMCP does not start as root here. Remove 'user: root' from the container."
+    fi
+
+    server_homes=/var/lib/metamcp/servers
+    capabilities=-all,+chown,+dac_override,+kill,+setgid,+setuid
+    # Those the operator added (group_add) also serve the STDIO servers
+    groups=$(id -G | tr ' ' '\n' | grep -vx 0 | paste -sd, - || true)
+    if [ -n "$groups" ]; then groups="--groups=$groups"; else groups=--clear-groups; fi
+    as_nextjs=(setpriv --reuid=1001 --regid=1001 "$groups" --inh-caps="$capabilities"
+        --ambient-caps="$capabilities" --bounding-set="$capabilities" --)
+    if ! { "${as_nextjs[@]}" true && chown 1001:1001 "$server_homes" && chmod 0711 "$server_homes"; }; then
+        refuse "Giving each STDIO server its own user takes the capabilities Docker grants to root by default (CHOWN, DAC_OVERRIDE, FOWNER, KILL, SETGID, SETPCAP, SETUID): add them back if the container drops them."
+    fi
+    # Servers may be configured to work there; like /tmp, each keeps its files
+    chmod 1777 /home/nextjs || true
+    # Mounted secrets are often readable by everyone
+    [ ! -d /run/secrets ] || chmod o-rwx /run/secrets || true
+    mountpoint -q "$server_homes" ||
+        echo "ℹ️ $server_homes is not on a volume: the packages of STDIO servers will be downloaded again when the container is recreated"
+
+    # Servers can write in /home/nextjs: MetaMCP must not read its settings there
+    export METAMCP_SERVER_USERS=true HOME=/var/lib/metamcp
+    exec "${as_nextjs[@]}" "$0" "$@"
+fi
+
+# Runs a program without the capabilities above, which only the backend needs
+unprivileged=()
+if [ "${METAMCP_SERVER_USERS:-}" = true ]; then
+    unprivileged=(setpriv --no-new-privs --inh-caps=-all --ambient-caps=-all --)
+fi
+
 echo "Starting MetaMCP services..."
 
 # Function to wait for postgres
 wait_for_postgres() {
     echo "Waiting for PostgreSQL to be ready..."
-    until pg_isready -h "$POSTGRES_HOST" -p "$POSTGRES_PORT" -U "$POSTGRES_USER"; do
+    until "${unprivileged[@]}" pg_isready -h "$POSTGRES_HOST" -p "$POSTGRES_PORT" -U "$POSTGRES_USER"; do
         echo "PostgreSQL is not ready - sleeping 2 seconds"
         sleep 2
     done
@@ -31,7 +77,7 @@ run_migrations() {
     if [ -d "drizzle" ] && [ "$(ls -A drizzle/*.sql 2>/dev/null)" ]; then
         echo "Found migration files, running migrations..."
         # Use local drizzle-kit since env vars are available at system level in Docker
-        if pnpm exec drizzle-kit migrate; then
+        if "${unprivileged[@]}" pnpm exec drizzle-kit migrate; then
             echo "Migrations completed successfully!"
         else
             echo "❌ Migration failed! Exiting..."
@@ -92,7 +138,7 @@ cd /app/apps/frontend
         esac
     done
     export NODE_OPTIONS="--require /app/apps/frontend/forwarded-for.cjs $FRONTEND_NODE_OPTIONS ${NODE_OPTIONS:-}"
-    PORT=12008 exec node node_modules/next/dist/bin/next start
+    PORT=12008 exec "${unprivileged[@]}" node node_modules/next/dist/bin/next start
 ) &
 FRONTEND_PID=$!
 

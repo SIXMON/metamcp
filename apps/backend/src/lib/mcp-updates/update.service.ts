@@ -30,6 +30,7 @@ import {
   applyTemplate,
 } from "../server-templates/template.service";
 import { renderTemplate } from "../server-templates/template-config";
+import { fetchRepository } from "./git-repository";
 import { installedVersion } from "./installed-version";
 import { type PackageLaunch, parseServerLaunch } from "./package-launch";
 import {
@@ -47,7 +48,7 @@ import {
 } from "./tool-diff";
 import { TrialError, tryServer } from "./trial";
 import { factsOf } from "./version-view";
-import { automaticTarget, supersedes } from "./versions";
+import { automaticTarget, isCommit, supersedes } from "./versions";
 
 /** A request that cannot be done, with a message for the user. */
 export class UpdateError extends Error {
@@ -133,10 +134,35 @@ class McpUpdateService {
     launch: PackageLaunch,
   ): Promise<string | null> {
     if (launch.version) return launch.version;
-    return installedVersion(launch, server.command ?? "", {
+    return installedVersion(launch, server, this.environmentOf(server));
+  }
+
+  /** The variables a server starts with. */
+  private environmentOf(server: DatabaseMcpServer): Record<string, string> {
+    return {
       ...getDefaultEnvironment(),
       ...resolveEnvVariables(server.env ?? {}),
-    });
+    };
+  }
+
+  /** What the registry, or the repository, of a server knows of its package. */
+  private async packageInfo(
+    server: DatabaseMcpServer,
+    launch: PackageLaunch,
+    options: { fresh?: boolean } = {},
+  ): Promise<PackageInfo> {
+    if (!launch.git) {
+      return fetchPackage(launch.registry, launch.name, options);
+    }
+    return fetchRepository(
+      {
+        source: launch.git,
+        current: await this.currentVersion(server, launch),
+        owner: server.uuid,
+        env: this.environmentOf(server),
+      },
+      options,
+    );
   }
 
   /**
@@ -161,6 +187,7 @@ class McpUpdateService {
           installed_version: null,
           latest_version: null,
           latest_published_at: null,
+          commits_behind: null,
           assessed_version: null,
           deprecated: null,
           advisories: [],
@@ -172,7 +199,7 @@ class McpUpdateService {
 
     let info: PackageInfo;
     try {
-      info = await fetchPackage(launch.registry, launch.name, options);
+      info = await this.packageInfo(server, launch, options);
     } catch (error) {
       await mcpServerUpdatesRepository.save(server.uuid, {
         ...identity,
@@ -193,6 +220,7 @@ class McpUpdateService {
       latest_published_at:
         info.releases.find(({ version }) => version === latest)?.publishedAt ??
         null,
+      commits_behind: info.commitsBehind ?? null,
       assessed_version: current,
       deprecated: (current && info.withdrawn.get(current)) || null,
       advisories: current
@@ -204,11 +232,16 @@ class McpUpdateService {
       check_error: null,
     });
 
+    // A branch may move every day: being late on it is told once
+    const isKnownLate =
+      latest && isCommit(latest) && (known?.commits_behind ?? 0) > 0;
     if (
       current &&
       latest &&
       latest !== known?.latest_version &&
       latest !== known?.skipped_version &&
+      info.commitsBehind !== 0 &&
+      !isKnownLate &&
       supersedes(launch.registry, latest, current, info.withdrawn.has(current))
     ) {
       await activityLog.record({
@@ -227,7 +260,8 @@ class McpUpdateService {
     known: McpServerUpdateRow | undefined,
   ): Promise<Advisory[]> {
     const { checkVulnerabilities } = await configService.getMcpUpdateSettings();
-    if (!checkVulnerabilities) return [];
+    // Known by released version, not by commit
+    if (!checkVulnerabilities || launch.git) return [];
     try {
       return await fetchAdvisories(launch.registry, launch.name, version);
     } catch (error) {
@@ -259,7 +293,7 @@ class McpUpdateService {
   async releases(server: DatabaseMcpServer): Promise<PackageRelease[]> {
     const launch = this.launchOf(server);
     try {
-      const info = await fetchPackage(launch.registry, launch.name);
+      const info = await this.packageInfo(server, launch);
       return info.releases.slice(0, 100);
     } catch (error) {
       throw new UpdateError(messageOf(error));
@@ -268,10 +302,13 @@ class McpUpdateService {
 
   /** Whether the version exists: it goes into the arguments of a command. */
   private async assertReleased(
+    server: DatabaseMcpServer,
     launch: PackageLaunch,
     version: string,
   ): Promise<void> {
-    const info = await fetchPackage(launch.registry, launch.name);
+    // Older than those listed, to go back to: the trial tells if it exists
+    if (launch.git && isCommit(version)) return;
+    const info = await this.packageInfo(server, launch);
     if (!info.releases.some((release) => release.version === version)) {
       throw new UpdateError(`${launch.name} has no version ${version}.`);
     }
@@ -368,7 +405,7 @@ class McpUpdateService {
       launch.withVersion(version),
     );
     void this.runJob(job, async () => {
-      await this.assertReleased(launch, version);
+      await this.assertReleased(server, launch, version);
       await this.trialForJob(job, server, launch);
     });
   }
@@ -399,7 +436,7 @@ class McpUpdateService {
     const job = this.beginJob(server, "update", version, args);
     void this.runJob(job, async () => {
       try {
-        await this.assertReleased(launch, version);
+        await this.assertReleased(server, launch, version);
         if (tried) {
           job.toolDiff = tried.toolDiff;
           job.toolCount = tried.toolCount;
@@ -595,6 +632,7 @@ class McpUpdateService {
       mcpServerUpdatesRepository.findByServerUuid(server.uuid),
     ]);
     if (row?.policy !== "auto" || !current || !info.latest) return undefined;
+    if (info.commitsBehind === 0) return undefined;
 
     const last = await mcpServerUpdatesRepository.lastUpdate(server.uuid);
     const wentBack =
@@ -625,7 +663,7 @@ class McpUpdateService {
     const hold = (reason: string, toolDiff: ToolDiff | null) =>
       this.holdUpdate(server, launch, { current, version, reason, toolDiff });
 
-    if (settings.checkVulnerabilities) {
+    if (settings.checkVulnerabilities && !launch.git) {
       // Unreachable: try again at the next check rather than guess
       const advisories = await fetchAdvisories(
         launch.registry,

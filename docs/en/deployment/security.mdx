@@ -47,10 +47,10 @@ This is a safeguard, not an egress firewall: restrict outbound traffic at the ne
 
 ## STDIO servers
 
-A STDIO server is a program, usually a package downloaded from npm or PyPI, that MetaMCP runs in its own container and as its own user. Two protections limit what a malicious or compromised package can reach. Neither needs any privilege, and both also work with the restricted settings of the Kubernetes manifests (`deploy/kubernetes`).
+A STDIO server is a program, usually a package downloaded from npm or PyPI, that MetaMCP runs in its own container. Two protections limit what a malicious or compromised package can reach. Neither needs any privilege on a recent kernel, and both also work with the restricted settings of the Kubernetes manifests (`deploy/kubernetes`).
 
 - **MetaMCP's processes are hidden.** Without this, a program could read the encryption key and the database password from the environment of the backend. This is done by the Docker image, on every kernel. The image also keeps MetaMCP's code read-only.
-- **Servers are isolated from each other** (Landlock). A server cannot read the credentials given to another one, nor the secrets mounted in `/run/secrets` or named by variables such as `SECRETS_ENCRYPTION_KEY_FILE`. This needs Linux 5.19 or later. MetaMCP says at startup whether it is active.
+- **Servers are isolated from each other.** A server cannot read the credentials given to another one, nor the secrets mounted in `/run/secrets` or named by variables such as `SECRETS_ENCRYPTION_KEY_FILE`. This uses Landlock, which needs Linux 5.19 or later. On older kernels, [one user per server](#kernels-without-landlock) does the same. MetaMCP says at startup which one is active.
 
 | Variable | Default | Description |
 |----------|---------|-------------|
@@ -58,9 +58,41 @@ A STDIO server is a program, usually a package downloaded from npm or PyPI, that
 
 What remains shared:
 
-- **The npm and uv caches.** A malicious package could change the cached code of another server. Give servers you do not trust an instance of their own.
+- **The npm and uv caches**, with Landlock. A malicious package could change the cached code of another server. Give servers you do not trust an instance of their own.
 - **Command lines**, which every process can read: put credentials in environment variables rather than in arguments.
 - **The network**: a server reaches whatever the container can reach.
+
+### Kernels without Landlock
+
+Some systems, NAS in particular, run a kernel without Landlock. MetaMCP then warns at startup that `STDIO servers are not isolated from each other`. To isolate them there, start the container as root:
+
+```yaml
+services:
+  app:
+    user: root
+    volumes:
+      - server_homes:/var/lib/metamcp/servers
+
+volumes:
+  server_homes:
+```
+
+Neither MetaMCP nor its servers run as root. The container only starts with it, long enough to switch to the usual user (1001) and keep five capabilities: `SETUID`, `SETGID` and `KILL` to start and stop programs as other users, `CHOWN` and `DAC_OVERRIDE` to give them their files. Each server then runs without any privilege, as a Linux user of its own (20000 to 20999), with its own home folder and its own npm and uv caches in `/var/lib/metamcp/servers`.
+
+| The container is started | Kernel with Landlock | Kernel without Landlock |
+|--------------------------|----------------------|-------------------------|
+| Normally | Isolated (Landlock) | Not isolated, with a warning |
+| As root | **MetaMCP does not start**: root would add nothing but risk | Isolated (one user per server) |
+
+As root, MetaMCP does not start either with `MCP_PROCESS_ISOLATION=false`, nor when the container drops the capabilities Docker grants by default (`cap_drop`).
+
+Before turning it on:
+
+- **Keep `/var/lib/metamcp/servers` on a volume**, used by one container only. Without it, every package is downloaded again when the container is recreated. The volumes of the shared caches (`/home/nextjs/.npm`, `/home/nextjs/.cache/uv`) no longer serve.
+- The first start of each server downloads its packages again, and each server takes its own disk space.
+- **Files mounted for a server must be readable by its user**, which is neither 1001 nor root: give them to a group and add it with `group_add`, or make them readable by everyone. The files servers wrote before still belong to user 1001: change their owner or their permissions if a server must write to them again.
+- MetaMCP closes `/run/secrets` to other users. When it finds that servers can still read a mounted secret, it says so at startup.
+- The folder of a deleted server is removed at the next start of MetaMCP.
 
 ## API keys in URLs
 

@@ -34,6 +34,7 @@
   "status": {
     "up_to_date": "已是最新",
     "update_available": "有可用更新",
+    "commits_behind": "落后 {{count}} 个提交",
     "unknown": "版本未知",
     "unchecked": "尚未检查",
     "check_failed": "检查失败",
@@ -51,13 +52,13 @@
   "untracked": {
     "remote": "托管在别处：由其运营者更新。MetaMCP 会记录其变化。",
     "container": "从容器镜像运行：更改镜像标签即可更新。",
-    "not_from_registry": "来自代码仓库、网址或文件夹，没有可比较的已发布版本。",
+    "not_from_registry": "来自网址或文件夹，没有可比较的已发布版本。",
     "custom_registry": "指定了自己的软件包注册表，MetaMCP 不会访问它。",
     "command": "运行的程序无法与已发布的软件包对应。"
   },
   "pin": {
     "none": "未锁定版本：较新的版本随时可能未经测试就启动。更新会锁定版本。",
-    "tag": "跟随标签：较新的版本随时可能未经测试就启动。更新会锁定版本。",
+    "tag": "跟随标签或分支：较新的版本随时可能未经测试就启动。更新会锁定版本。",
     "range": "跟随版本范围：较新的版本随时可能未经测试就启动。更新会锁定版本。"
   },
   "notPinned": "未锁定",
@@ -157,7 +158,7 @@
     "title": "MCP 服务器更新",
     "description": "MetaMCP 如何查找新版本，以及自动更新可以做什么。",
     "interval": "检查间隔",
-    "intervalHelp": "MetaMCP 会向 npm 和 PyPI 注册表查询您的服务器所运行的软件包。",
+    "intervalHelp": "MetaMCP 会向 npm 和 PyPI 注册表查询您的服务器所运行的软件包；从 git 安装的软件包则查询其 git 仓库。",
     "intervals": {
       "0": "仅按需",
       "6": "6 小时",
@@ -172,7 +173,7 @@
     "breaking": "移除或破坏某个工具",
     "any": "更改任何工具，包括其描述",
     "vulnerabilities": "查找已知漏洞",
-    "vulnerabilitiesHelp": "将所用软件包的名称和版本发送到 osv.dev。",
+    "vulnerabilitiesHelp": "将所用软件包的名称和版本发送到 osv.dev。从 git 安装的软件包不包括在内。",
     "save": "保存",
     "saved": "更新设置已保存",
     "saveFailed": "无法保存更新设置",

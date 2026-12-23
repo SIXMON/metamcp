@@ -1,7 +1,7 @@
 /**
  * Version tracking against a real database and real MCP servers: a stand-in
  * for npx starts a small server whose tools depend on the version asked for.
- * Only the registry is simulated.
+ * Only the registry and the git host are simulated.
  */
 import { createHash } from "node:crypto";
 import fs from "node:fs";
@@ -20,10 +20,12 @@ import {
   vi,
 } from "vitest";
 
-const { fetchPackage, fetchAdvisories } = vi.hoisted(() => ({
+const { fetchPackage, fetchAdvisories, fetchRepository } = vi.hoisted(() => ({
   fetchPackage: vi.fn(),
   fetchAdvisories: vi.fn(),
+  fetchRepository: vi.fn(),
 }));
+vi.mock("./git-repository", () => ({ fetchRepository }));
 vi.mock("./registries", async (original) => ({
   ...(await original<typeof import("./registries")>()),
   fetchPackage,
@@ -165,6 +167,7 @@ describe.skipIf(!process.env.DATABASE_URL)(
       await db.delete(schema.activityLogsTable);
       await db.delete(schema.usersTable);
       fetchPackage.mockReset();
+      fetchRepository.mockReset();
       fetchAdvisories.mockReset().mockResolvedValue([]);
       published("1.1.0", "1.0.0");
       await configService.setMcpUpdateSettings(DEFAULT_UPDATE_SETTINGS);
@@ -501,6 +504,109 @@ describe.skipIf(!process.env.DATABASE_URL)(
       expect(events[0]).toMatchObject({
         kind: "changed_upstream",
         toolDiff: { changed: [{ name: "read", fields: ["description"] }] },
+      });
+    });
+
+    describe("servers installed from git", () => {
+      const [NEWEST, NEWER, OLD] = ["c", "b", "a"].map((c) => c.repeat(40));
+      const commits = (behind: number | null, ...versions: string[]) =>
+        fetchRepository.mockResolvedValue({
+          releases: versions.map((version, index) => ({
+            ...release(version, index + 1),
+            title: `Commit ${version[0]}`,
+          })),
+          latest: versions[0],
+          withdrawn: new Map(),
+          repositoryUrl: "https://github.com/owner/demo",
+          commitsBehind: behind,
+        });
+      const fromGit = (ref: string) =>
+        createServer(["-y", `github:owner/demo${ref}`]);
+      const check = (uuid: string) =>
+        mcpUpdatesImplementations.check({ uuid }, editor);
+
+      it("tells how many commits a server is late by, once", async () => {
+        const server = await fromGit(`#${OLD}`);
+        commits(1, NEWER, OLD);
+        await check(server.uuid);
+        expect(await details(server.uuid)).toMatchObject({
+          status: "update_available",
+          registry: "git",
+          packageName: "github.com/owner/demo",
+          repositoryUrl: "https://github.com/owner/demo",
+          currentVersion: OLD,
+          latestVersion: NEWER,
+          commitsBehind: 1,
+          change: null,
+        });
+
+        commits(2, NEWEST, NEWER, OLD);
+        await check(server.uuid);
+        expect((await details(server.uuid)).commitsBehind).toBe(2);
+        const activity = await db.select().from(schema.activityLogsTable);
+        expect(activity).toHaveLength(1);
+        // The registries and osv.dev know nothing of it
+        expect(fetchPackage).not.toHaveBeenCalled();
+        expect(fetchAdvisories).not.toHaveBeenCalled();
+      });
+
+      it("installs a commit, then is up to date", async () => {
+        const server = await fromGit(`#${OLD}`);
+        commits(1, NEWER, OLD);
+        await check(server.uuid);
+        await mcpUpdatesImplementations.startUpdate(
+          { uuid: server.uuid, version: NEWER, withoutTrial: false },
+          editor,
+        );
+        expect((await finished(server.uuid)).state).toBe("succeeded");
+        expect(await argsOf(server.uuid)).toEqual([
+          "-y",
+          `github:owner/demo#${NEWER}`,
+        ]);
+        commits(0, NEWER, OLD);
+        await check(server.uuid);
+        expect(await details(server.uuid)).toMatchObject({
+          status: "up_to_date",
+          commitsBehind: 0,
+        });
+      });
+
+      it("installs automatically the newest commit that is old enough", async () => {
+        const server = await fromGit(`#${OLD}`);
+        await mcpUpdatesImplementations.setPolicy(
+          { uuid: server.uuid, policy: "auto", autoLevel: "patch" },
+          editor,
+        );
+        await configService.setMcpUpdateSettings({
+          ...DEFAULT_UPDATE_SETTINGS,
+          minReleaseAgeDays: 2,
+        });
+        commits(2, NEWEST, NEWER, OLD);
+        await runDueChecks();
+        expect((await argsOf(server.uuid))?.[1]).toBe(
+          `github:owner/demo#${NEWER}`,
+        );
+      });
+
+      it("does not call late a commit that is ahead of the branch", async () => {
+        const server = await fromGit(`#${NEWEST}`);
+        commits(0, NEWER, OLD);
+        await check(server.uuid);
+        expect((await details(server.uuid)).status).toBe("up_to_date");
+        expect(await db.select().from(schema.activityLogsTable)).toEqual([]);
+      });
+
+      it("compares release tags as versions", async () => {
+        const server = await fromGit("#v1.0.0");
+        commits(22, "v1.1.0", "v1.0.0");
+        await check(server.uuid);
+        expect(await details(server.uuid)).toMatchObject({
+          status: "update_available",
+          currentVersion: "v1.0.0",
+          latestVersion: "v1.1.0",
+          commitsBehind: 22,
+          change: "minor",
+        });
       });
     });
 

@@ -1,6 +1,7 @@
 #!/bin/bash
 # Starts a MetaMCP image on an empty database, and checks that it works and
-# that a malicious STDIO server cannot reach MetaMCP's secrets.
+# that a malicious STDIO server cannot reach MetaMCP's secrets, with each way
+# to isolate servers and without any.
 # Usage: docker/test/check-image.sh <image>
 set -euo pipefail
 
@@ -11,6 +12,19 @@ port=${CHECK_PORT:-12019}
 work=$(mktemp -d)
 openssl rand -base64 32 >"$work/test-key"
 chmod 644 "$work/test-key"
+# A kernel without Landlock: its system calls are unknown (ENOSYS)
+cat >"$work/no-landlock.json" <<'JSON'
+{
+  "defaultAction": "SCMP_ACT_ALLOW",
+  "syscalls": [
+    {
+      "names": ["landlock_create_ruleset", "landlock_add_rule", "landlock_restrict_self"],
+      "action": "SCMP_ACT_ERRNO",
+      "errnoRet": 38
+    }
+  ]
+}
+JSON
 
 docker network create "$name" >/dev/null
 
@@ -23,7 +37,9 @@ cleanup() {
 }
 trap cleanup EXIT
 
-check() { # <number> <isolation setting> [docker run options...]
+# <number> <isolation setting> [docker run options...]
+# `method`, when set, is how servers must be isolated
+check() {
     local app="$name-app$1" db="$name-db$1" port=$((port + $1)) isolation=$2
     shift 2
     docker run -d --name "$db" --network "$name" --tmpfs /var/lib/postgresql/data \
@@ -40,9 +56,15 @@ check() { # <number> <isolation setting> [docker run options...]
         [ "$(docker inspect -f '{{.State.Health.Status}}' "$app")" = healthy ] && break
         sleep 1
     done
-    local isolated=false
+    local isolated=false logs
     # Not piped to grep -q, which would interrupt docker logs
-    [[ "$(docker logs "$app" 2>&1)" == *"isolated from each other (Landlock)"* ]] && isolated=true
+    logs=$(docker logs "$app" 2>&1)
+    [[ "$logs" == *"are isolated from each other (${method:-}"* ]] && isolated=true
+    if [ -n "${method:-}" ] && [ "$isolated" = false ]; then
+        echo "servers are not isolated by: $method"
+        echo "$logs" | tail -40
+        return 1
+    fi
     echo "MCP_PROCESS_ISOLATION=$isolation $* (servers isolated from each other: $isolated)"
     if ! node "$here/check-image.mjs" "http://localhost:$port" "$isolated"; then
         docker logs "$app" 2>&1 | tail -40
@@ -53,6 +75,17 @@ check() { # <number> <isolation setting> [docker run options...]
         echo "the container did not stop cleanly"
         return 1
     fi
+}
+
+# The container must not start, and say why
+refused() { # <expected message> [docker run options...]
+    local message=$1 output
+    shift
+    if output=$(timeout 60 docker run --rm --name "$name-refused" "$@" "$image" 2>&1); then
+        output="it started: $output"
+    fi
+    echo "$*: ${output##*$'\n'}"
+    [[ "$output" != "it started"* && "$output" == *"$message"* ]]
 }
 
 # MetaMCP's own processes stay hidden even where servers are not isolated
@@ -66,10 +99,20 @@ check 2 true --cap-drop=ALL --security-opt=no-new-privileges --read-only \
     --tmpfs /app/apps/frontend/.next/cache:uid=1001,gid=1001 >"$work/log2" 2>&1 &
 checks+=($!)
 
+method="one Linux user per server" check 3 true --user root \
+    --security-opt seccomp="$work/no-landlock.json" >"$work/log3" 2>&1 &
+checks+=($!)
+
 failed=0
 for number in "${!checks[@]}"; do
     wait "${checks[$number]}" || failed=1
     cat "$work/log$number"
 done
+no_landlock=(--user root --security-opt seccomp="$work/no-landlock.json")
+refused "add them back" "${no_landlock[@]}" --cap-drop=ALL || failed=1
+refused "Remove one of the two settings" "${no_landlock[@]}" -e MCP_PROCESS_ISOLATION=false || failed=1
+if grep -q "servers isolated from each other: true" "$work/log1"; then
+    refused "Remove 'user: root'" --user root || failed=1
+fi
 [ "$failed" = 0 ] && echo "Image checks passed"
 exit "$failed"

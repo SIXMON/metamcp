@@ -24,6 +24,14 @@ export const isUnpinned = (server: ServerVersion): boolean =>
 export const isWorking = (server: ServerVersion | undefined): boolean =>
   server?.job?.state === "running";
 
+/** Whether a version is a commit, for servers installed from git. */
+export const isCommit = (version: string | null): boolean =>
+  version !== null && /^[0-9a-f]{40}$/.test(version);
+
+/** A version as people write it: commits are known by their first digits. */
+export const shortVersion = (version: string): string =>
+  isCommit(version) ? version.slice(0, 7) : version;
+
 /**
  * Splits `to` where it starts to differ from `from`, at a whole number:
  * 1.4.2 -> 1.5.0 gives ["1.", "5.0"].
@@ -32,7 +40,8 @@ export function splitVersionChange(
   from: string | null,
   to: string,
 ): [same: string, changed: string] {
-  if (!from) return ["", to];
+  // Two commits have nothing in common to compare
+  if (!from || isCommit(to)) return ["", shortVersion(to)];
   const parts = to.split(/(?<=[.+-])/);
   const previous = from.split(/(?<=[.+-])/);
   const first = parts.findIndex(

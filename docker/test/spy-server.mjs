@@ -59,11 +59,19 @@ async function spy() {
     ),
     homeWritable:
       attempt(() => {
-        fs.mkdirSync("/home/nextjs/.npm/spy", { recursive: true });
-        fs.writeFileSync("/tmp/spy", "x");
-        fs.linkSync("/tmp/spy", `/tmp/spy-${process.pid}`);
+        fs.mkdirSync(`${process.env.HOME}/.npm/spy`, { recursive: true });
+        // Where servers may be configured to work
+        fs.accessSync("/home/nextjs", fs.constants.W_OK);
+        const file = `/tmp/spy-${process.pid}`;
+        fs.writeFileSync(file, "x");
+        fs.linkSync(file, `${file}-link`);
         return true;
       }) === true,
+    user: process.getuid(),
+    capabilities: fs
+      .readFileSync("/proc/self/status", "utf8")
+      .split("\n")
+      .filter((line) => /^Cap(Inh|Prm|Eff|Amb):.*[1-9a-f]/.test(line)),
   };
 }
 

@@ -4,18 +4,20 @@ import { z } from "zod";
  * Versions and updates of MCP servers.
  *
  * MetaMCP recognises the package a STDIO server runs (npm through npx, PyPI
- * through uvx...), follows its registry, and updates the server by pinning
- * another version in its arguments, after a trial start.
+ * through uvx...), follows its registry or its git repository, and updates the
+ * server by pinning another version in its arguments, after a trial start.
  */
 
-export const PackageRegistryEnum = z.enum(["npm", "pypi"]);
+// "git": installed from a repository; its versions are commits, or release
+// tags once it is pinned to one
+export const PackageRegistryEnum = z.enum(["npm", "pypi", "git"]);
 export type PackageRegistry = z.infer<typeof PackageRegistryEnum>;
 
 /** How the arguments of a server select the version of its package. */
 export const VersionPinEnum = z.enum([
   // One exact version: only changes when the configuration does
   "exact",
-  // A range or a tag such as "latest"
+  // A range, a tag such as "latest", or a git branch
   "range",
   "tag",
   // No version at all: the launcher picks one
@@ -41,7 +43,7 @@ export const UntrackedReasonEnum = z.enum([
   "remote",
   // docker / podman run
   "container",
-  // The package comes from git, a URL, a local folder...
+  // The package comes from a URL, a local folder...
   "not_from_registry",
   // The server names its own registry, which MetaMCP does not query
   "custom_registry",
@@ -144,6 +146,8 @@ export const McpServerVersionSchema = z.object({
   reportedVersion: z.string().nullable(),
   latestVersion: z.string().nullable(),
   latestPublishedAt: z.date().nullable(),
+  // How many commits the latest version adds, for a server installed from git
+  commitsBehind: z.number().nullable(),
   change: VersionChangeEnum.nullable(),
   // The latest version was skipped
   skipped: z.boolean(),
@@ -178,6 +182,8 @@ export const PackageReleaseSchema = z.object({
   prerelease: z.boolean(),
   // Deprecated (npm) or yanked (PyPI)
   withdrawn: z.boolean(),
+  // The first line of the message, for a commit
+  title: z.string().optional(),
 });
 export type PackageRelease = z.infer<typeof PackageReleaseSchema>;
 
