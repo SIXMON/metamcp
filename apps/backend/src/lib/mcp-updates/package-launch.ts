@@ -312,6 +312,9 @@ function parseNpmSpec(spec: string): ParsedSpec | undefined {
 const PYPI_SPEC =
   /^([A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?)(\s*\[[A-Za-z0-9._,\s-]*\])?\s*(.*)$/;
 
+/** One condition of a range. */
+const CLAUSE = /^[<>=!~]={0,2}\s*[0-9][^\s;@]*$/;
+
 function parsePypiSpec(spec: string): ParsedSpec | undefined {
   const match = PYPI_SPEC.exec(spec.trim());
   if (!match) return undefined;
@@ -350,7 +353,11 @@ function parsePypiSpec(spec: string): ParsedSpec | undefined {
     };
   }
   // ">=1.2,<2", "~=1.4", "==1.*"
-  if (/^(?:[<>=!~]=?=?\s*[0-9][^\s,;@]*\s*,?\s*)+$/.test(rest)) {
+  const clauses = rest
+    .split(",")
+    .map((clause) => clause.trim())
+    .filter(Boolean);
+  if (clauses.length > 0 && clauses.every((clause) => CLAUSE.test(clause))) {
     return {
       name,
       selector: rest,
