@@ -73,6 +73,27 @@ describe("PyPI launchers", () => {
     });
   });
 
+  it("stays fast on a range that is not one", () => {
+    const started = performance.now();
+    for (const part of ["=0!", " !0", "  "]) {
+      parseServerLaunch({
+        type: "STDIO",
+        command: "uvx",
+        args: [`pkg!0${part.repeat(2000)};`],
+      });
+    }
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
+
+  it("reads ranges written with spaces", () => {
+    const launch = (spec: string) =>
+      parseServerLaunch({ type: "STDIO", command: "uvx", args: [spec] });
+    for (const spec of ["pkg >= 1.2 , < 2", "pkg~=1.4", "pkg!=1.0,>=0.9"]) {
+      expect(launch(spec)).toMatchObject({ name: "pkg", pin: "range" });
+    }
+    expect(launch("pkg>=x")).toMatchObject({ tracked: false });
+  });
+
   it("keeps extras and the way the version is written", () => {
     expect(pinned("uvx --from pkg[cli]==1.2 tool", "1.3")).toBe(
       "--from pkg[cli]==1.3 tool",

@@ -143,7 +143,10 @@ describe.skipIf(!hasDatabase)("Signing in (integration)", async () => {
 
   beforeAll(async () => {
     ({ default: authRouter } = await import("./auth"));
+    const { httpRateLimit } =
+      await import("@/middleware/rate-limits.middleware");
     const app = express();
+    app.use(httpRateLimit);
     app.use(express.json());
     app.use((req, res, next) => authRouter(req, res, next));
     server = app.listen(0, "127.0.0.1");

@@ -145,7 +145,7 @@ export function repositoryPage(repository: unknown): string | null {
 async function npmPackage(name: string): Promise<PackageInfo> {
   const document = record(
     await requestJson(
-      `${npmRegistry()}/${name.replace("/", "%2f")}`,
+      `${npmRegistry()}/${name.replaceAll("/", "%2f")}`,
       `The package ${name}`,
       { headers: { Accept: "application/json" } },
     ),
@@ -190,6 +190,8 @@ export function versionOfFile(
   filename: string,
   packageName: string,
 ): string | null {
+  // Longer than what file systems and PyPI accept
+  if (filename.length > 255) return null;
   if (filename.endsWith(".whl")) {
     return filename.split("-")[1] ?? null;
   }

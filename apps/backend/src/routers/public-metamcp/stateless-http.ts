@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { randomUUID } from "node:crypto";
 
 import { toNodeHandler } from "@modelcontextprotocol/node";
 import type { ServerNotification } from "@modelcontextprotocol/sdk/types.js";
@@ -73,6 +73,7 @@ type RequestHandlers = ReturnType<typeof createRequestHandlers>;
 /** What a caller keeps from one request to the next. */
 interface Workspace extends RequestHandlers {
   owner: string;
+  key: string;
 }
 
 const workspaces = new SessionLifetimeManagerImpl<Workspace>(
@@ -80,8 +81,12 @@ const workspaces = new SessionLifetimeManagerImpl<Workspace>(
   { idleTimeoutMs: SESSION_IDLE_TIMEOUT_MS },
 );
 
+/** The workspace of each key. Ids are logged, and keys hold credentials. */
+const workspaceIds = new Map<string, string>();
+
 async function closeWorkspace(id: string): Promise<void> {
   const workspace = workspaces.getSession(id);
+  if (workspace) workspaceIds.delete(workspace.key);
   workspaces.removeSession(id);
   clearAdminToolsContext(id);
   await workspace?.cleanup();
@@ -109,15 +114,14 @@ function workspaceKey(
   req: ApiKeyAuthenticatedRequest,
   forwarded: Record<string, Record<string, string>>,
 ): string {
-  const parts = [
+  return JSON.stringify([
     ownerOf(req),
     req.endpointName,
     req.namespaceUuid,
     Object.entries(forwarded)
       .map(([server, headers]) => [server, Object.entries(headers).sort()])
       .sort(),
-  ];
-  return `stateless-${createHash("sha256").update(JSON.stringify(parts)).digest("hex").slice(0, 32)}`;
+  ]);
 }
 
 /** Makes room for one more workspace of the caller (MAX_SESSIONS_PER_CLIENT). */
@@ -149,7 +153,8 @@ async function openWorkspace(
     withoutCredentials:
       req.endpoint.enable_api_key_auth || req.endpoint.enable_oauth,
   });
-  const id = workspaceKey(req, extractForwardedHeaders(headers, servers));
+  const key = workspaceKey(req, extractForwardedHeaders(headers, servers));
+  const id = workspaceIds.get(key) ?? `stateless-${randomUUID()}`;
 
   let workspace = workspaces.getSession(id);
   if (!workspace) {
@@ -157,6 +162,7 @@ async function openWorkspace(
     makeRoom(owner);
     workspace = {
       owner,
+      key,
       ...createRequestHandlers(
         req.namespaceUuid,
         id,
@@ -166,6 +172,7 @@ async function openWorkspace(
       ),
     };
     workspaces.addSession(id, workspace);
+    workspaceIds.set(key, id);
   }
   // A client that left already will not close its response again
   if (!res.destroyed) workspaces.trackRequest(id, res);
