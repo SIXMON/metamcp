@@ -12,7 +12,12 @@ import {
 import { useTranslations } from "@/hooks/useTranslations";
 import { useCheckUpdates, useUpdatePolicy } from "@/hooks/useVersionActions";
 import { relativeTime } from "@/lib/relative-time";
-import { hasUpdate, isUnpinned, isWorking } from "@/lib/server-versions";
+import {
+  hasUpdate,
+  isUnpinned,
+  isWorking,
+  shortVersion,
+} from "@/lib/server-versions";
 import { cn } from "@/lib/utils";
 
 import { PolicyControl } from "./policy-control";
@@ -66,6 +71,9 @@ export function VersionCard({ uuid }: { uuid: string }) {
   const openDialog = (version?: string) =>
     setTarget({ uuid, name: server.serverName, version });
   const updatable = hasUpdate(server) || server.heldVersion !== null;
+  // Installed from its repository: the package and its source are the same
+  const isFromGit = server.registry === "git";
+  const packageUrl = isFromGit ? server.repositoryUrl : server.packageUrl;
 
   return (
     <section
@@ -148,8 +156,8 @@ export function VersionCard({ uuid }: { uuid: string }) {
           <dl className="grid gap-4 sm:grid-cols-2 xl:grid-cols-[2fr_2fr_1.5fr_1fr]">
             {server.packageName && (
               <Fact label={t("updates:card.package")}>
-                {server.packageUrl ? (
-                  <OutsideLink href={server.packageUrl}>
+                {packageUrl ? (
+                  <OutsideLink href={packageUrl}>
                     {server.packageName}
                   </OutsideLink>
                 ) : (
@@ -157,7 +165,7 @@ export function VersionCard({ uuid }: { uuid: string }) {
                 )}
               </Fact>
             )}
-            {server.repositoryUrl && (
+            {server.repositoryUrl && !isFromGit && (
               <Fact label={t("updates:card.source")}>
                 <OutsideLink href={server.repositoryUrl}>
                   {server.repositoryUrl.replace(/^https:\/\//, "")}
@@ -165,7 +173,9 @@ export function VersionCard({ uuid }: { uuid: string }) {
               </Fact>
             )}
             <Fact label={t("updates:card.latest")}>
-              {server.latestVersion ?? t("updates:card.unknown")}
+              {server.latestVersion
+                ? shortVersion(server.latestVersion)
+                : t("updates:card.unknown")}
               {server.latestPublishedAt && (
                 <span className="text-muted-foreground">
                   {" "}

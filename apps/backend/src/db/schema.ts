@@ -968,6 +968,9 @@ export const mcpServerUpdatesTable = pgTable("mcp_server_updates", {
   latest_published_at: timestamp("latest_published_at", {
     withTimezone: true,
   }),
+  // From the version in use (`assessed_version`) to the latest, for a server
+  // installed from git
+  commits_behind: integer("commits_behind"),
   // The version `deprecated` and `advisories` are about
   assessed_version: text("assessed_version"),
   deprecated: text("deprecated"),

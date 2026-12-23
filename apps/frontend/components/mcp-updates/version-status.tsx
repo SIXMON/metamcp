@@ -23,9 +23,11 @@ import {
 } from "@/components/ui/tooltip";
 import { useTranslations } from "@/hooks/useTranslations";
 import {
+  isCommit,
   isUnpinned,
   isWorking,
   type ServerVersion,
+  shortVersion,
   splitVersionChange,
 } from "@/lib/server-versions";
 import { cn } from "@/lib/utils";
@@ -93,7 +95,7 @@ export function VersionStatusChip({ server }: { server: ServerVersion }) {
       <Chip tone="update" icon={LoaderCircle} spin>
         <span role="status">
           {t(`updates:status.running_${server.job.kind}`, {
-            version: server.job.version,
+            version: shortVersion(server.job.version),
           })}
         </span>
       </Chip>
@@ -114,7 +116,11 @@ export function VersionStatusChip({ server }: { server: ServerVersion }) {
         </Chip>
       ) : (
         <Chip tone="update" icon={CircleArrowUp}>
-          {t("updates:status.update_available")}
+          {server.commitsBehind
+            ? t("updates:status.commits_behind", {
+                count: server.commitsBehind,
+              })
+            : t("updates:status.update_available")}
           {server.change && (
             <span className="font-normal">
               · {t(`updates:change.${server.change}`)}
@@ -204,6 +210,10 @@ const CHANGE_TONES = {
   major: "text-tone-admin",
 } as const;
 
+/** The whole commit, where only its first digits are shown. */
+const fullCommit = (version: string | null) =>
+  version !== null && isCommit(version) ? version : undefined;
+
 /**
  * 1.4.2 → 1.5.0, with the part that changes in evidence: how far a version
  * is shows before anything is read.
@@ -222,8 +232,13 @@ export function VersionChange({
   const { t } = useTranslations();
   if (!to || from === to) {
     return (
-      <span className={cn("font-mono tabular-nums", className)}>
-        {from ?? to ?? (
+      <span
+        className={cn("font-mono tabular-nums", className)}
+        title={fullCommit(from ?? to)}
+      >
+        {from || to ? (
+          shortVersion(from ?? to ?? "")
+        ) : (
           <span className="font-sans text-muted-foreground">
             {t("updates:card.unknown")}
           </span>
@@ -239,13 +254,16 @@ export function VersionChange({
         className,
       )}
     >
-      <span className="break-all text-muted-foreground">
-        {from ?? t("updates:card.unknown")}
+      <span
+        className="break-all text-muted-foreground"
+        title={fullCommit(from)}
+      >
+        {from ? shortVersion(from) : t("updates:card.unknown")}
       </span>
       <span aria-hidden className="text-muted-foreground">
         →
       </span>
-      <span className="break-all">
+      <span className="break-all" title={fullCommit(to)}>
         {same}
         <span
           className={cn(

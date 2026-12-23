@@ -219,6 +219,7 @@ describe("a server that only knows the 2026-07-28 protocol", () => {
 
   it("asks the same process again when the server is local", async () => {
     const process_ = new ProcessManagedStdioTransport({
+      owner: "test",
       command: process.execPath,
       args: [path.join(import.meta.dirname, "fixtures/modern-server.mjs")],
       stderr: "pipe",

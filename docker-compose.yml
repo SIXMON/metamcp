@@ -5,6 +5,12 @@ services:
     # version (or digest) in production.
     image: ${METAMCP_IMAGE:-ghcr.io/sixmon/metamcp:latest}
     pull_policy: always
+    # Only when MetaMCP warns at startup that STDIO servers are not isolated
+    # from each other (kernels without Landlock, as on many NAS). Each server
+    # then gets a Linux user of its own; MetaMCP itself does not run as root.
+    # With Landlock, MetaMCP refuses to start as root. Uncomment the
+    # server_homes volume too, here and at the end of the file.
+    # user: root
     env_file:
       - .env
     ports:
@@ -178,6 +184,8 @@ services:
       # so a cold npx install would delay every first call (and npm holds
       # about twice the memory while it installs).
       - npm_cache:/home/nextjs/.npm
+      # Replaces the two caches above with `user: root`: one per server
+      # - server_homes:/var/lib/metamcp/servers
     networks:
       - metamcp-network
 
@@ -213,6 +221,8 @@ volumes:
     driver: local
   npm_cache:
     driver: local
+  # server_homes:
+  #   driver: local
 
 networks:
   metamcp-network:

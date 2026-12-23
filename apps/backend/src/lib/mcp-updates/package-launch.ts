@@ -7,10 +7,12 @@ import type {
 } from "@repo/zod-types";
 import semver from "semver";
 
+import { type GitSource, parseGitSpec } from "./git-source";
+
 /**
  * Which package a STDIO server runs, read from its command and arguments:
  * npx, npm exec, pnpm dlx, yarn dlx and bunx for npm; uvx, uv tool run and
- * pipx run for PyPI.
+ * pipx run for PyPI. All of them also install from git repositories.
  *
  * Reading is conservative. An option MetaMCP does not know could take the
  * next argument as its value, which would then be mistaken for the package:
@@ -20,16 +22,19 @@ import semver from "semver";
 export interface PackageLaunch {
   tracked: true;
   registry: PackageRegistry;
+  /** For git, the repository, and the branch when it is not the default one. */
   name: string;
   pin: VersionPin;
   /** The pinned version, null unless `pin` is "exact". */
   version: string | null;
-  /** What selects the version: "1.2.3", "latest", ">=1,<2"; "" for nothing. */
+  /** What selects the version: "1.2.3", "latest", "dev"; "" for nothing. */
   selector: string;
   /** Whether it is started by npx, whose installations can be inspected. */
   npx: boolean;
   /** The package argument as npx names it, to find its installation. */
   spec: string;
+  /** Set when `registry` is "git". */
+  git?: GitSource & { repository: string };
   /** The arguments with the package pinned to `version`. */
   withVersion(version: string): string[];
 }
@@ -132,6 +137,9 @@ const UV: LauncherSyntax = {
     "--upgrade-package",
     "-P",
     "--allow-insecure-host",
+    // Where the server works: uvx reads no settings from these folders
+    "--directory",
+    "--project",
   ),
   packageOptions: set("--from"),
   registryOptions: set(
@@ -147,8 +155,6 @@ const UV: LauncherSyntax = {
     "--config-file",
   ),
   unsupported: set(
-    "--directory",
-    "--project",
     "--with-editable",
     "--with-requirements",
     "-c",
@@ -290,7 +296,7 @@ function parseNpmSpec(spec: string): ParsedSpec | undefined {
   const separator = spec.indexOf("@", 1);
   const name = separator === -1 ? spec : spec.slice(0, separator);
   const selector = separator === -1 ? "" : spec.slice(separator + 1);
-  // Folders, archives, git repositories, URLs, aliases
+  // Folders, archives, URLs, aliases
   if (!NPM_NAME.test(name) || /[/:]/.test(selector)) return undefined;
 
   const version = semver.valid(selector);
@@ -392,6 +398,30 @@ export function parseServerLaunch(server: {
 
   const found = findPackageArgument(args, launcher.start, launcher.syntax);
   if (typeof found === "string") return untracked(found);
+  const launch = {
+    tracked: true,
+    npx: launcher.npx,
+    spec: found.spec,
+  } as const;
+  const withSpec = (spec: string) =>
+    args.map((arg, index) =>
+      index === found.index ? found.prefix + spec : arg,
+    );
+
+  const git = parseGitSpec(found.spec, launcher.syntax.registry);
+  if (git) {
+    const { remote, ref, repository, pin, at } = git;
+    return {
+      ...launch,
+      registry: "git",
+      name: pin === "tag" ? `${repository}@${ref}` : repository,
+      pin,
+      version: pin === "exact" ? ref : null,
+      selector: ref ?? "",
+      git: { remote, ref, repository },
+      withVersion: (version) => withSpec(at(version)),
+    };
+  }
   if (
     Object.keys(server.env ?? {}).some((key) => REGISTRY_VARIABLES.test(key))
   ) {
@@ -405,14 +435,9 @@ export function parseServerLaunch(server: {
 
   const { at, ...spec } = parsed;
   return {
-    tracked: true,
+    ...launch,
     registry,
     ...spec,
-    npx: launcher.npx,
-    spec: found.spec,
-    withVersion: (version) =>
-      args.map((arg, index) =>
-        index === found.index ? found.prefix + at(version) : arg,
-      ),
+    withVersion: (version) => withSpec(at(version)),
   };
 }

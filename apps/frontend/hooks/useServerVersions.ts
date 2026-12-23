@@ -9,6 +9,7 @@ import {
   isWorking,
   type ServerVersion,
   type ServerVersionDetails,
+  shortVersion,
 } from "@/lib/server-versions";
 import { type RouterError, trpc } from "@/lib/trpc";
 
@@ -69,7 +70,7 @@ export function useUpdateNotifications(servers: ServerVersion[] | undefined) {
         toast.success(
           t("updates:dialog.updated", {
             name: server.serverName,
-            version: job.version,
+            version: shortVersion(job.version),
           }),
         );
         void utils.frontend.mcpServers.invalidate();

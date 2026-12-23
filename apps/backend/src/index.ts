@@ -2,6 +2,7 @@ import express from "express";
 
 import { activityLogsRepository } from "./db/repositories/activity-logs.repo";
 import { mcpRequestAuditLogsRepository } from "./db/repositories/mcp-request-audit-logs.repo";
+import { mcpServersRepository } from "./db/repositories/mcp-servers.repo";
 import { startLogRetention } from "./lib/log-retention";
 import { startUpdateScheduler } from "./lib/mcp-updates/scheduler";
 import {
@@ -11,7 +12,10 @@ import {
 import { secretsService } from "./lib/secrets/secrets.service";
 import { initializeIdleServers, initializeOnStartup } from "./lib/startup";
 import { assertSecureConfiguration } from "./lib/startup-checks";
-import { reportProcessIsolation } from "./lib/stdio-transport/process-isolation";
+import {
+  forgetDeletedServers,
+  reportProcessIsolation,
+} from "./lib/stdio-transport/process-isolation";
 import { httpRateLimit } from "./middleware/rate-limits.middleware";
 import authRouter from "./routers/auth";
 import mcpProxyRouter from "./routers/mcp-proxy";
@@ -88,6 +92,14 @@ async function start(): Promise<void> {
 
   // Startup initialization (must run after DB is reachable/migrations are applied, and before listening)
   await initializeOnStartup();
+
+  // Before any server starts
+  try {
+    const servers = await mcpServersRepository.findAll();
+    await forgetDeletedServers(servers.map(({ uuid }) => uuid));
+  } catch (error) {
+    console.error("❌ Could not clean up after deleted MCP servers:", error);
+  }
 
   startLogRetention([
     {

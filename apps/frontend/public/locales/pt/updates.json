@@ -40,6 +40,10 @@
   "status": {
     "up_to_date": "Atualizado",
     "update_available": "Atualização disponível",
+    "commits_behind": {
+      "one": "{{count}} commit atrás",
+      "other": "{{count}} commits atrás"
+    },
     "unknown": "Versão desconhecida",
     "unchecked": "Ainda não verificado",
     "check_failed": "Falha na verificação",
@@ -57,13 +61,13 @@
   "untracked": {
     "remote": "Hospedado em outro lugar: o operador o atualiza. O MetaMCP registra quando ele muda.",
     "container": "Executado a partir de uma imagem de contêiner: altere a tag da imagem para atualizá-lo.",
-    "not_from_registry": "Vem de um repositório, endereço ou pasta, sem versões publicadas para comparar.",
+    "not_from_registry": "Vem de um endereço ou pasta, sem versões publicadas para comparar.",
     "custom_registry": "Indica o seu próprio registro de pacotes, que o MetaMCP não contata.",
     "command": "Executa um programa que o MetaMCP não consegue associar a um pacote publicado."
   },
   "pin": {
     "none": "Não fixado: uma versão mais nova pode iniciar a qualquer momento, sem teste. Atualizar fixa a versão.",
-    "tag": "Segue uma tag: uma versão mais nova pode iniciar a qualquer momento, sem teste. Atualizar fixa a versão.",
+    "tag": "Segue uma tag ou um branch: uma versão mais nova pode iniciar a qualquer momento, sem teste. Atualizar fixa a versão.",
     "range": "Segue um intervalo de versões: uma mais nova pode iniciar a qualquer momento, sem teste. Atualizar fixa a versão."
   },
   "notPinned": "Não fixado",
@@ -172,7 +176,7 @@
     "title": "Atualizações dos servidores MCP",
     "description": "Como o MetaMCP procura novas versões e o que as atualizações automáticas podem fazer.",
     "interval": "Verificar a cada",
-    "intervalHelp": "O MetaMCP consulta os registros npm e PyPI sobre os pacotes que seus servidores executam.",
+    "intervalHelp": "O MetaMCP consulta os registros npm e PyPI sobre os pacotes que seus servidores executam, e os repositórios git dos instalados a partir do git.",
     "intervals": {
       "0": "Somente sob demanda",
       "6": "6 horas",
@@ -187,7 +191,7 @@
     "breaking": "remove ou quebra uma ferramenta",
     "any": "altera qualquer ferramenta, até a descrição",
     "vulnerabilities": "Procurar vulnerabilidades conhecidas",
-    "vulnerabilitiesHelp": "Envia o nome e a versão dos pacotes em uso para osv.dev.",
+    "vulnerabilitiesHelp": "Envia o nome e a versão dos pacotes em uso para osv.dev. Os instalados a partir do git não são incluídos.",
     "save": "Salvar",
     "saved": "Configurações de atualização salvas",
     "saveFailed": "Não foi possível salvar as configurações de atualização",

@@ -96,6 +96,8 @@ for (const secret of SECRETS) {
 }
 assert.deepEqual(seen.codeWritable, [], "MetaMCP's own code can be modified");
 assert.ok(seen.homeWritable, "the server cannot use its caches");
+assert.deepEqual(seen.capabilities, [], "the server has privileges");
+assert.notEqual(seen.user, 0, "the server runs as root");
 if (isolated === "true") {
   assert.ok(
     !readable.includes("NEIGHBOUR_TOKEN"),

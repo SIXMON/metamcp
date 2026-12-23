@@ -430,6 +430,7 @@ const createTransport = async (
 
     const transport = EitherProtocolTransport.stdio(
       new ProcessManagedStdioTransport({
+        owner: `inspector:${principal.userId}`,
         command: cmd,
         args,
         env,

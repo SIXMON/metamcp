@@ -7,7 +7,7 @@ import type {
 import type { McpServerUpdateRow } from "../../db/repositories/mcp-server-updates.repo";
 import { type PackageLaunch, parseServerLaunch } from "./package-launch";
 import { packagePage } from "./registries";
-import { supersedes, versionChange } from "./versions";
+import { isCommit, supersedes, versionChange } from "./versions";
 
 /**
  * What is stored about the package `launch` runs: undefined for facts about
@@ -56,6 +56,7 @@ export function describeServerVersion(options: {
       currentVersion: null,
       latestVersion: null,
       latestPublishedAt: null,
+      commitsBehind: null,
       change: null,
       skipped: false,
       deprecated: null,
@@ -74,11 +75,17 @@ export function describeServerVersion(options: {
   const latest = facts?.latest_version ?? null;
   const isAssessed = current !== null && facts?.assessed_version === current;
   const isWithdrawn = isAssessed && Boolean(facts?.deprecated);
+  const commitsBehind = isAssessed ? (facts?.commits_behind ?? null) : null;
   const isBehind =
     current !== null &&
     latest !== null &&
+    // A commit that is not on the branch may be ahead of it
+    !(isCommit(latest) && commitsBehind === 0) &&
     supersedes(launch.registry, latest, current, isWithdrawn);
-  const status = !latest
+  // Commits do not compare: only the last check tells, if about this one
+  const isUnchecked =
+    !latest || (isCommit(latest) && current !== null && !isAssessed);
+  const status = isUnchecked
     ? row?.check_error
       ? "check_failed"
       : "unchecked"
@@ -97,14 +104,18 @@ export function describeServerVersion(options: {
     currentVersion: current,
     latestVersion: latest,
     latestPublishedAt: facts?.latest_published_at ?? null,
+    commitsBehind,
     change:
-      isBehind && current && latest
+      isBehind && current && latest && !isCommit(latest)
         ? versionChange(launch.registry, current, latest)
         : null,
     skipped: latest !== null && facts?.skipped_version === latest,
     checkedAt: facts?.checked_at ?? null,
     heldVersion:
-      held && current && supersedes(launch.registry, held, current, isWithdrawn)
+      held &&
+      current &&
+      !(isCommit(held) && !isBehind) &&
+      supersedes(launch.registry, held, current, isWithdrawn)
         ? held
         : null,
     ...(canSeeConfiguration

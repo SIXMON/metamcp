@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/select";
 import { useTranslations } from "@/hooks/useTranslations";
 import { useUpdatePolicy } from "@/hooks/useVersionActions";
-import type { ServerVersion } from "@/lib/server-versions";
+import { isCommit, type ServerVersion } from "@/lib/server-versions";
 
 /** What MetaMCP does when an update is out: tell, install, or nothing. */
 export function PolicyControl({ server }: { server: ServerVersion }) {
@@ -61,7 +61,8 @@ export function PolicyControl({ server }: { server: ServerVersion }) {
           ))}
         </SelectContent>
       </Select>
-      {policy === "auto" && (
+      {/* Nothing tells how much a commit changes */}
+      {policy === "auto" && !isCommit(server.latestVersion) && (
         <span className="inline-flex items-center gap-2">
           <span className="text-xs text-muted-foreground" aria-hidden>
             {t("updates:policy.level")}

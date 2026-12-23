@@ -25,6 +25,8 @@ export interface PackageInfo {
   /** Why a version should not be used any more, by version. */
   withdrawn: Map<string, string>;
   repositoryUrl: string | null;
+  /** From the version in use to the latest; null when it cannot be told. */
+  commitsBehind?: number | null;
 }
 
 export class RegistryError extends Error {
@@ -53,6 +55,8 @@ export function packagePage(
   name: string,
   version: string | null,
 ): string | null {
+  // See `repositoryUrl`: the name alone does not tell the address
+  if (registry === "git") return null;
   if (registry === "npm") {
     if (npmRegistry() !== PUBLIC_NPM) return null;
     return `https://www.npmjs.com/package/${name}${version ? `/v/${encodeURIComponent(version)}` : ""}`;

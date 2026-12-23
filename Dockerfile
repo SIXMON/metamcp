@@ -81,6 +81,14 @@ RUN adduser --system --uid 1001 --home /home/nextjs nextjs && \
 
 COPY --from=hide-process --chmod=755 /tmp/hide-process.so /usr/local/lib/metamcp/
 
+# Users for STDIO servers, one each. They only serve when the container is
+# started as root on a kernel without Landlock (see docker-entrypoint.sh).
+RUN for uid in $(seq 20000 20999); do \
+        echo "mcp-$uid:x:$uid:$uid::/var/lib/metamcp/servers/$uid:/usr/sbin/nologin" >&3; \
+        echo "mcp-$uid:x:$uid:" >&4; \
+    done 3>>/etc/passwd 4>>/etc/group && \
+    install -d -m 0711 -o nextjs -g nodejs /var/lib/metamcp/servers
+
 # The health check starts with the container's whole environment. Its curl gets
 # a capability it never uses, since Linux keeps processes out of the ones that
 # have more privileges; where capabilities are not granted, a program that can

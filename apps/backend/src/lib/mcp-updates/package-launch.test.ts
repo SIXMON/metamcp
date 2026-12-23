@@ -61,6 +61,7 @@ describe("PyPI launchers", () => {
     ["uvx --from pkg[cli]==1.2 tool arg", "pkg", "exact", "1.2"],
     ["uvx --python 3.12 --with httpx pkg>=1.2,<2", "pkg", "range", null],
     ["uvx --from=pkg==1.* tool", "pkg", "range", null],
+    ["uvx --directory /srv --project /srv pkg==1.2", "pkg", "exact", "1.2"],
     ["uv tool run pkg==1.2", "pkg", "exact", "1.2"],
     ["pipx run --spec pkg==1.2 tool", "pkg", "exact", "1.2"],
   ])("reads %s", (line, name, pin, version) => {
@@ -108,11 +109,9 @@ describe("what is not tracked", () => {
   it.each([
     ["node server.js", "command"],
     ["docker run -i --rm mcp/fetch", "container"],
-    ["npx -y github:user/repo", "not_from_registry"],
-    ["npx -y user/repo", "not_from_registry"],
     ["npx -y ./local", "not_from_registry"],
     ["npx -y mcp@npm:other@1", "not_from_registry"],
-    ["uvx --from git+https://example.com/x.git tool", "not_from_registry"],
+    ["uvx --from https://example.com/x.whl tool", "not_from_registry"],
     ["npx --registry https://npm.example.com mcp", "custom_registry"],
     ["npx --@s:registry=https://npm.example.com @s/mcp", "custom_registry"],
     ["uvx --index-url https://pypi.example.com/simple mcp", "custom_registry"],
@@ -121,7 +120,7 @@ describe("what is not tracked", () => {
     ["npx -c mcp", "command"],
     ["npx -p one -p two bin", "command"],
     ["npx", "command"],
-    ["uvx --directory /srv mcp", "command"],
+    ["uvx --with-editable /srv mcp", "command"],
     ["uv run server.py", "command"],
   ])("%s", (line, reason) => {
     expect(parse(line)).toEqual({ tracked: false, reason });

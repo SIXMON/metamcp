@@ -1,6 +1,5 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { SSEClientTransport } from "@modelcontextprotocol/sdk/client/sse.js";
-import { StdioServerParameters } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import { ServerParameters } from "@repo/zod-types";
 
@@ -15,7 +14,10 @@ import {
   isLauncherCommand,
   launcherBypass,
 } from "../stdio-transport/launcher-bypass";
-import { ProcessManagedStdioTransport } from "../stdio-transport/process-managed-transport";
+import {
+  ProcessManagedStdioTransport,
+  type StdioServerParameters,
+} from "../stdio-transport/process-managed-transport";
 import { VERSION } from "../version";
 import {
   EitherProtocolTransport,
@@ -75,6 +77,7 @@ export const createMetaMcpClient = (
       : undefined;
 
     const stdioParams: StdioServerParameters = {
+      owner: serverParams.uuid,
       command: serverParams.command || "",
       args: serverParams.args || undefined,
       env: resolvedEnv,

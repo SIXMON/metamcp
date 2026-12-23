@@ -40,6 +40,10 @@
   "status": {
     "up_to_date": "À jour",
     "update_available": "Mise à jour disponible",
+    "commits_behind": {
+      "one": "{{count}} commit de retard",
+      "other": "{{count}} commits de retard"
+    },
     "unknown": "Version inconnue",
     "unchecked": "Pas encore vérifié",
     "check_failed": "Vérification en échec",
@@ -57,13 +61,13 @@
   "untracked": {
     "remote": "Hébergé ailleurs : son opérateur le met à jour. MetaMCP note quand il change.",
     "container": "Lancé depuis une image de conteneur : changez l'étiquette de l'image pour le mettre à jour.",
-    "not_from_registry": "Vient d'un dépôt, d'une adresse ou d'un dossier, sans version publiée à comparer.",
+    "not_from_registry": "Vient d'une adresse ou d'un dossier, sans version publiée à comparer.",
     "custom_registry": "Indique son propre registre de paquets, que MetaMCP ne contacte pas.",
     "command": "Lance un programme que MetaMCP ne peut pas relier à un paquet publié."
   },
   "pin": {
     "none": "Non épinglé : une version plus récente peut démarrer à tout moment, sans essai. La mise à jour épingle la version.",
-    "tag": "Suit une étiquette : une version plus récente peut démarrer à tout moment, sans essai. La mise à jour épingle la version.",
+    "tag": "Suit une étiquette ou une branche : une version plus récente peut démarrer à tout moment, sans essai. La mise à jour épingle la version.",
     "range": "Suit une plage de versions : une plus récente peut démarrer à tout moment, sans essai. La mise à jour épingle la version."
   },
   "notPinned": "Non épinglé",
@@ -172,7 +176,7 @@
     "title": "Mises à jour des serveurs MCP",
     "description": "Comment MetaMCP cherche les nouvelles versions, et ce que les mises à jour automatiques peuvent faire.",
     "interval": "Vérifier chaque",
-    "intervalHelp": "MetaMCP interroge les registres npm et PyPI sur les paquets que vos serveurs exécutent.",
+    "intervalHelp": "MetaMCP interroge les registres npm et PyPI sur les paquets que vos serveurs exécutent, et les dépôts git de ceux installés depuis git.",
     "intervals": {
       "0": "Seulement à la demande",
       "6": "6 heures",
@@ -187,7 +191,7 @@
     "breaking": "supprime ou casse un outil",
     "any": "modifie un outil, même sa description",
     "vulnerabilities": "Rechercher les vulnérabilités connues",
-    "vulnerabilitiesHelp": "Envoie le nom et la version des paquets utilisés à osv.dev.",
+    "vulnerabilitiesHelp": "Envoie le nom et la version des paquets utilisés à osv.dev. Ceux installés depuis git ne sont pas couverts.",
     "save": "Enregistrer",
     "saved": "Réglages des mises à jour enregistrés",
     "saveFailed": "Les réglages des mises à jour n'ont pas pu être enregistrés",

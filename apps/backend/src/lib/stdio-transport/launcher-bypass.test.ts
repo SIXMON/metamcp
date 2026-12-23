@@ -78,6 +78,7 @@ function npxTree(server: Partial<Parameters<typeof processEntry>[1]> = {}) {
 }
 
 const npxParams = () => ({
+  owner: "a",
   command: "npx",
   args: [
     "-y",
@@ -138,6 +139,7 @@ describe("LauncherBypass", () => {
     bypass.record(npxParams(), 100);
 
     expect(bypass.directLaunchFor(npxParams())).toEqual({
+      owner: "a",
       command: "node",
       args: [entryPoint, "--dir", "", "/data/not-created-yet"],
       env: {
@@ -170,7 +172,7 @@ describe("LauncherBypass", () => {
       env: { PATH: `${path.dirname(venvPython)}:/usr/bin` },
       exe: python,
     });
-    const params = { command: "uvx", args: ["mcp-server-time"] };
+    const params = { owner: "a", command: "uvx", args: ["mcp-server-time"] };
     const bypass = makeBypass();
 
     bypass.record(params, 200);
@@ -179,6 +181,34 @@ describe("LauncherBypass", () => {
       command: venvPython,
       args: [script],
     });
+  });
+
+  it("looks into the processes of a server as its user, when it has one", () => {
+    npxTree();
+    const runAs = vi.fn((_owner: string, command: string, args: string[]) => {
+      if (command === "cat") return fs.readFileSync(args[0], "utf8");
+      const root = path.dirname(args[0]);
+      return ["cwd", "exe", "fd/0", "fd/1"]
+        .map((name) => path.join(root, name))
+        .map((link) => `${link}\0${fs.readlinkSync(link)}\0`)
+        .join("");
+    });
+    const bypass = new LauncherBypass({
+      enabled: true,
+      procRoot,
+      ttlMs: TTL,
+      runAs,
+    });
+    bypass.record(npxParams(), 100);
+
+    expect(bypass.directLaunchFor(npxParams())).toMatchObject({
+      command: "node",
+      cwd: workDir,
+      env: { npm_config_yes: "true" },
+    });
+    expect(new Set(runAs.mock.calls.map(([owner]) => owner))).toEqual(
+      new Set(["a"]),
+    );
   });
 
   it("only applies to npx and uvx", () => {
@@ -265,6 +295,10 @@ describe("LauncherBypass", () => {
         ...npxParams(),
         env: { MEMORY_FILE: "/other.json" },
       }),
+    ).toBeUndefined();
+    // The program of another server is in a folder of its own
+    expect(
+      bypass.directLaunchFor({ ...npxParams(), owner: "b" }),
     ).toBeUndefined();
     expect(
       bypass.directLaunchFor({
