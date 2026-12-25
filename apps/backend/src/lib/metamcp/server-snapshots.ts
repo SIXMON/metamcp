@@ -169,9 +169,14 @@ export class ServerSnapshots {
   /**
    * A connection was opened to `params` for a call: list its tools in the
    * background when its snapshot is getting old, so that the servers in use
-   * never need to be started just to be listed.
+   * never need to be started just to be listed. `onListed` gets the tools
+   * before a snapshot of them can answer.
    */
-  refreshInBackground(params: ServerParameters, client: ConnectedClient): void {
+  refreshInBackground(
+    params: ServerParameters,
+    client: ConnectedClient,
+    onListed?: (tools: Tool[]) => Promise<void>,
+  ): void {
     if (!this.canUse(params) || !client.client.getServerCapabilities()?.tools) {
       return;
     }
@@ -183,7 +188,11 @@ export class ServerSnapshots {
     this.listedAt.set(params.uuid, Date.now());
     const epoch = this.epoch(params.uuid);
     listAllTools(client)
-      .then((tools) => this.record(params, client, tools, epoch))
+      .then(async (tools) => {
+        if (epoch !== this.epoch(params.uuid)) return;
+        await onListed?.(tools);
+        await this.record(params, client, tools, epoch);
+      })
       .catch((error) => {
         this.listedAt.set(params.uuid, listedAt);
         logger.warn(

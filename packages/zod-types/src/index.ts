@@ -17,3 +17,5 @@ export * from "./security.zod";
 export * from "./activity.zod";
 export * from "./oauth-consent.zod";
 export * from "./mcp-updates.zod";
+export * from "./account.zod";
+export * from "./attention.zod";

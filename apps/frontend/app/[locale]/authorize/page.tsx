@@ -2,11 +2,11 @@
 
 import { formatDistanceToNow } from "date-fns";
 import { KeyRound, ShieldAlert } from "lucide-react";
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 
 import { LanguageSwitcher } from "@/components/language-switcher";
+import { Link } from "@/components/link";
 import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { useTranslations } from "@/hooks/useTranslations";

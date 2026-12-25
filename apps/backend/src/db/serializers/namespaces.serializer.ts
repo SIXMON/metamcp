@@ -16,6 +16,8 @@ export class NamespacesSerializer {
       created_at: dbNamespace.created_at.toISOString(),
       updated_at: dbNamespace.updated_at.toISOString(),
       user_id: dbNamespace.user_id,
+      new_tools: dbNamespace.new_tools,
+      read_only: dbNamespace.read_only,
     };
   }
 
@@ -35,6 +37,8 @@ export class NamespacesSerializer {
       created_at: dbNamespace.created_at.toISOString(),
       updated_at: dbNamespace.updated_at.toISOString(),
       user_id: dbNamespace.user_id,
+      new_tools: dbNamespace.new_tools,
+      read_only: dbNamespace.read_only,
       servers: dbNamespace.servers.map((server) => ({
         uuid: server.uuid,
         name: server.name,
@@ -64,7 +68,10 @@ export class NamespacesSerializer {
       created_at: dbTool.created_at.toISOString(),
       updated_at: dbTool.updated_at.toISOString(),
       mcp_server_uuid: dbTool.mcp_server_uuid,
+      annotations: dbTool.annotations,
       status: dbTool.status,
+      pendingSince: dbTool.pendingSince?.toISOString() ?? null,
+      acceptedDefinition: dbTool.acceptedDefinition,
       serverName: dbTool.serverName,
       serverUuid: dbTool.serverUuid,
       overrideName: dbTool.overrideName,

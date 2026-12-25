@@ -1,9 +1,15 @@
-import { betterAuth } from "better-auth";
+import type { ActivityAction } from "@repo/zod-types";
+import { betterAuth, type BetterAuthPlugin } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { APIError, createAuthMiddleware } from "better-auth/api";
-import { genericOAuth, GenericOAuthConfig } from "better-auth/plugins";
+import { APIError, createAuthMiddleware, isAPIError } from "better-auth/api";
+import {
+  genericOAuth,
+  GenericOAuthConfig,
+  twoFactor,
+} from "better-auth/plugins";
 
 import { db } from "./db/index";
+import { forgetTrustedDevices } from "./db/repositories/account.repo";
 import { usersRepository } from "./db/repositories/users.repo";
 import * as schema from "./db/schema";
 import { accessService } from "./lib/access/access.service";
@@ -133,6 +139,50 @@ async function sendPasswordReset(
   );
 }
 
+/** The name authenticator apps show: someone may use several MetaMCP. */
+const TWO_FACTOR_ISSUER = `MetaMCP (${new URL(BETTER_AUTH_URL).hostname})`;
+
+const recordSignIn = (
+  user: { id: string; email: string },
+  method: "sso" | "password",
+  secondFactor?: string,
+) =>
+  activityLog.record({
+    actor: { kind: "user", userId: user.id },
+    action: "auth.sign_in",
+    target: { type: "user", id: user.id, label: user.email },
+    details: { method, ...(secondFactor && { secondFactor }) },
+  });
+
+/** Codes that finish signing in, and what they are called in the logs. */
+const SECOND_FACTORS: Record<string, string> = {
+  "/two-factor/verify-totp": "app",
+  "/two-factor/verify-backup-code": "backup_code",
+};
+
+/**
+ * With two-factor authentication, the right password alone also opens a
+ * session, which the plugin ends to ask for a code. On a trusted device it
+ * stays: this one comes after that plugin, and sees whether it did.
+ */
+const trustedDeviceSignIns = {
+  id: "trusted-device-sign-ins",
+  hooks: {
+    after: [
+      {
+        matcher: (context: { path?: string }) =>
+          context.path === "/sign-in/email",
+        handler: createAuthMiddleware(async (ctx) => {
+          const signedIn = ctx.context.newSession?.user;
+          if (signedIn?.twoFactorEnabled) {
+            await recordSignIn(signedIn, "password", "trusted_device");
+          }
+        }),
+      },
+    ],
+  },
+} satisfies BetterAuthPlugin;
+
 export const auth = betterAuth({
   secret: BETTER_AUTH_SECRET,
   baseURL: BETTER_AUTH_URL,
@@ -143,6 +193,7 @@ export const auth = betterAuth({
       session: schema.sessionsTable,
       account: schema.accountsTable,
       verification: schema.verificationsTable,
+      twoFactor: schema.twoFactorsTable,
     },
   }),
   trustedOrigins,
@@ -151,6 +202,9 @@ export const auth = betterAuth({
     ...(oidcProviders.length > 0
       ? [genericOAuth({ config: oidcProviders })]
       : []),
+    // For passwords only: the identity provider is in charge of its own
+    twoFactor({ issuer: TWO_FACTOR_ISSUER }),
+    trustedDeviceSignIns,
   ],
   emailAndPassword: {
     enabled: true, // This will be dynamically controlled by middleware
@@ -225,6 +279,13 @@ export const auth = betterAuth({
         defaultValue: "viewer",
         input: false,
       },
+    },
+  },
+  rateLimit: {
+    customRules: {
+      // Asked for at every page, and for every link a page prefetches: people
+      // sharing an address would look signed out. There is nothing to guess.
+      "/get-session": false,
     },
   },
   advanced: {
@@ -396,17 +457,27 @@ export const auth = betterAuth({
           }
           return { data: session };
         },
-        after: async (session) => {
+        after: async (session, context) => {
           const store = getAuthRequestStore();
           try {
             const user = await usersRepository.findById(session.userId);
-            if (user && !store?.bypassSignupRestrictions) {
-              await activityLog.record({
-                actor: { kind: "user", userId: user.id },
-                action: "auth.sign_in",
-                target: { type: "user", id: user.id, label: user.email },
-                details: { method: store?.oidc ? "sso" : "password" },
-              });
+            const path = context?.path ?? "";
+            // Turning two-factor authentication on or off renews the session
+            const isRenewed =
+              path.startsWith("/two-factor/") && context?.context.session;
+            const awaitsSecondFactor =
+              path === "/sign-in/email" && user?.twoFactorEnabled;
+            if (
+              user &&
+              !store?.bypassSignupRestrictions &&
+              !isRenewed &&
+              !awaitsSecondFactor
+            ) {
+              await recordSignIn(
+                user,
+                store?.oidc ? "sso" : "password",
+                SECOND_FACTORS[path],
+              );
             }
             if (
               user &&
@@ -462,12 +533,35 @@ export const auth = betterAuth({
         });
       }
     }),
+    // What people change about how they sign in
+    after: createAuthMiddleware(async (ctx) => {
+      const user = ctx.context.session?.user;
+      if (!user || isAPIError(ctx.context.returned)) return;
+      const record = (action: ActivityAction) =>
+        activityLog.record({
+          actor: { kind: "user", userId: user.id },
+          action,
+          target: { type: "user", id: user.id, label: user.email },
+        });
+      if (ctx.path === "/change-password") {
+        await record("user.password_changed");
+      } else if (
+        ctx.path === "/two-factor/verify-totp" &&
+        !user.twoFactorEnabled
+      ) {
+        await record("user.two_factor_enabled");
+      } else if (ctx.path === "/two-factor/disable") {
+        // Another device must not skip the code of the next setup
+        await forgetTrustedDevices(db, user.id);
+        await record("user.two_factor_disabled");
+      }
+    }),
   },
 });
 
 console.log("✓ Better Auth instance created successfully");
 console.log(`✓ OIDC Providers configured: ${oidcProviders.length}`);
 
-export type Session = typeof auth.$Infer.Session;
+export type Session = typeof auth.$Infer.Session.session;
 // Note: User type needs to be inferred from Session.user
 export type User = typeof auth.$Infer.Session.user;

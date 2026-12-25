@@ -1,22 +1,11 @@
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useContext } from "react";
 
-import { SUPPORTED_LOCALES, SupportedLocale } from "@/lib/i18n";
+import { TranslationsContext } from "@/components/providers/translations-provider";
+import { localeOf, type SupportedLocale } from "@/lib/i18n";
 
-export function useLocale() {
+export function useLocale(): SupportedLocale {
+  const provided = useContext(TranslationsContext)?.locale;
   const pathname = usePathname();
-  const [locale, setLocale] = useState<SupportedLocale>("en");
-
-  useEffect(() => {
-    const segments = pathname.split("/").filter(Boolean);
-    const firstSegment = segments[0];
-
-    if (SUPPORTED_LOCALES.includes(firstSegment as SupportedLocale)) {
-      setLocale(firstSegment as SupportedLocale);
-    } else {
-      setLocale("en");
-    }
-  }, [pathname]);
-
-  return locale;
+  return provided ?? localeOf(pathname);
 }

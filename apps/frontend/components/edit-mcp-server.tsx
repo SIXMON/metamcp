@@ -412,10 +412,14 @@ export function EditMcpServer({
 
           {isAdmin && me && (
             <div className="flex flex-col gap-2">
-              <label className="text-sm font-medium">
+              <label
+                htmlFor="edit-server-owner"
+                className="text-sm font-medium"
+              >
                 {t("access:ownership.label")}
               </label>
               <OwnerTransferSelect
+                id="edit-server-owner"
                 value={editForm.watch("user_id")}
                 onChange={(value) => editForm.setValue("user_id", value)}
                 currentOwner={server?.owner}
@@ -441,12 +445,13 @@ export function EditMcpServer({
 
           {!template && (
             <div className="flex flex-col gap-2">
-              <label className="text-sm font-medium">
+              <label htmlFor="edit-server-type" className="text-sm font-medium">
                 {t("mcp-servers:type")}
               </label>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button
+                    id="edit-server-type"
                     variant="outline"
                     className="w-full justify-between"
                     type="button"
@@ -528,7 +533,7 @@ export function EditMcpServer({
                     placeholder={t("mcp-servers:argsPlaceholder")}
                   />
                   <p className="text-xs text-muted-foreground">
-                    Separate arguments with spaces
+                    {t("mcp-servers:argsHelp")}
                   </p>
                 </div>
 
@@ -543,7 +548,7 @@ export function EditMcpServer({
                     className="h-24 whitespace-pre-wrap break-all overflow-x-hidden"
                   />
                   <p className="text-xs text-muted-foreground">
-                    One environment variable per line in KEY=VALUE format
+                    {t("mcp-servers:envHelp")}
                   </p>
                 </div>
               </fieldset>

@@ -3,29 +3,27 @@
 import { Namespace } from "@repo/zod-types";
 import {
   ColumnDef,
-  flexRender,
   getCoreRowModel,
   getFilteredRowModel,
   getSortedRowModel,
   SortingState,
   useReactTable,
 } from "@tanstack/react-table";
-import {
-  ArrowUpDown,
-  Eye,
-  MoreHorizontal,
-  Package,
-  Search,
-  Share2,
-  Trash2,
-} from "lucide-react";
-import Link from "next/link";
+import { Eye, MoreHorizontal, Package, Share2, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
 import { AccessBadge } from "@/components/access/access-badges";
 import { OwnerLabel } from "@/components/access/owner-label";
 import { ShareDialog } from "@/components/access/share-dialog";
+import {
+  DataTable,
+  SortableHeader,
+  TableSearch,
+} from "@/components/data-table";
+import { ShortDate } from "@/components/date-time";
+import { Link } from "@/components/link";
+import { NamespaceMarks } from "@/components/namespaces/namespace-marks";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -41,15 +39,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Input } from "@/components/ui/input";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { Skeleton } from "@/components/ui/skeleton";
 import { hasAccessLevel, useAccess } from "@/hooks/useAccess";
 import { useTranslations } from "@/hooks/useTranslations";
 import { trpc } from "@/lib/trpc";
@@ -124,64 +114,34 @@ export function NamespacesList() {
     });
   };
 
-  // Define columns for the data table
   const columns: ColumnDef<Namespace>[] = [
     {
       accessorKey: "name",
-      header: ({ column }) => {
-        return (
-          <Button
-            variant="ghost"
-            onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
+      header: ({ column }) => (
+        <SortableHeader column={column}>{t("namespaces.name")}</SortableHeader>
+      ),
+      cell: ({ row }) => (
+        <div className="flex flex-col items-start gap-1">
+          <Link
+            href={`/namespaces/${row.original.uuid}`}
+            className="font-medium break-words underline-offset-4 hover:underline"
           >
-            {t("namespaces.name")}
-            <ArrowUpDown className="ml-2 h-4 w-4" />
-          </Button>
-        );
-      },
-      cell: ({ row }) => {
-        const namespace = row.original;
-        return (
-          <div className="px-3 py-2">
-            <Link
-              href={`/namespaces/${namespace.uuid}`}
-              className="font-medium hover:text-blue-600 transition-colors"
-            >
-              {namespace.name}
-            </Link>
-          </div>
-        );
-      },
+            {row.original.name}
+          </Link>
+          <NamespaceMarks namespace={row.original} />
+        </div>
+      ),
     },
     {
       accessorKey: "description",
-      header: ({ column }) => {
-        return (
-          <Button
-            variant="ghost"
-            onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
-          >
-            {t("common.description")}
-            <ArrowUpDown className="ml-2 h-4 w-4" />
-          </Button>
-        );
-      },
-      cell: ({ row }) => {
-        const namespace = row.original;
-        return (
-          <div className="px-3 py-2">
-            {namespace.description ? (
-              <div className="text-sm text-muted-foreground">
-                {namespace.description}
-              </div>
-            ) : (
-              <div className="text-sm text-muted-foreground italic">
-                {t("namespaces.noDescription")}
-              </div>
-            )}
-          </div>
-        );
-      },
+      meta: { shownFrom: "sm" },
+      header: t("common.description"),
+      cell: ({ row }) =>
+        row.original.description && (
+          <p className="line-clamp-3 max-w-prose text-sm text-muted-foreground">
+            {row.original.description}
+          </p>
+        ),
     },
     {
       id: "owner",
@@ -189,7 +149,7 @@ export function NamespacesList() {
       cell: ({ row }) => {
         const namespace = row.original;
         return (
-          <div className="flex flex-col items-start gap-1 py-2">
+          <div className="flex flex-col items-start gap-1">
             <OwnerLabel owner={namespace.owner} currentUserId={me?.userId} />
             {namespace.access?.reason === "share" && (
               <AccessBadge access={namespace.access} />
@@ -209,32 +169,23 @@ export function NamespacesList() {
     },
     {
       accessorKey: "created_at",
-      header: ({ column }) => {
-        return (
-          <Button
-            variant="ghost"
-            onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
-          >
-            {t("namespaces.created")}
-            <ArrowUpDown className="ml-2 h-4 w-4" />
-          </Button>
-        );
-      },
-      cell: ({ row }) => {
-        const date = new Date(row.getValue("created_at"));
-        return (
-          <div className="px-3 py-2">
-            <div className="text-sm">{date.toLocaleDateString()}</div>
-            <div className="text-xs text-muted-foreground">
-              {date.toLocaleTimeString()}
-            </div>
-          </div>
-        );
-      },
+      enableGlobalFilter: false,
+      meta: { shownFrom: "md" },
+      header: ({ column }) => (
+        <SortableHeader column={column}>
+          {t("namespaces.created")}
+        </SortableHeader>
+      ),
+      cell: ({ row }) => (
+        <ShortDate
+          date={row.original.created_at}
+          className="text-muted-foreground"
+        />
+      ),
     },
     {
       id: "actions",
-      enableHiding: false,
+      header: () => <span className="sr-only">{t("common:actions")}</span>,
       cell: ({ row }) => {
         const namespace = row.original;
 
@@ -244,45 +195,46 @@ export function NamespacesList() {
         };
 
         return (
-          <div className="px-3 py-2">
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" className="h-8 w-8 p-0">
-                  <span className="sr-only">Open menu</span>
-                  <MoreHorizontal className="h-4 w-4" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem asChild>
-                  <Link
-                    href={`/namespaces/${namespace.uuid}`}
-                    className="flex items-center cursor-pointer"
-                  >
-                    <Eye className="mr-2 h-4 w-4" />
-                    {t("namespaces.viewDetails")}
-                  </Link>
-                </DropdownMenuItem>
-                {hasAccessLevel(namespace.access, "manage") &&
-                  can("resources.share") && (
-                    <DropdownMenuItem
-                      onClick={() => setNamespaceToShare(namespace)}
-                    >
-                      <Share2 className="mr-2 h-4 w-4" />
-                      {t("access:share.action")}
-                    </DropdownMenuItem>
-                  )}
-                {hasAccessLevel(namespace.access, "manage") && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label={t("common:openMenu", { name: namespace.name })}
+              >
+                <MoreHorizontal aria-hidden />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem asChild>
+                <Link
+                  href={`/namespaces/${namespace.uuid}`}
+                  className="flex items-center cursor-pointer"
+                >
+                  <Eye className="mr-2 h-4 w-4" />
+                  {t("namespaces.viewDetails")}
+                </Link>
+              </DropdownMenuItem>
+              {hasAccessLevel(namespace.access, "manage") &&
+                can("resources.share") && (
                   <DropdownMenuItem
-                    className="text-red-600 focus:text-red-600"
-                    onClick={handleDeleteClick}
+                    onClick={() => setNamespaceToShare(namespace)}
                   >
-                    <Trash2 className="mr-2 h-4 w-4 text-destructive" />
-                    {t("namespaces.deleteNamespace")}
+                    <Share2 className="mr-2 h-4 w-4" />
+                    {t("access:share.action")}
                   </DropdownMenuItem>
                 )}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
+              {hasAccessLevel(namespace.access, "manage") && (
+                <DropdownMenuItem
+                  className="text-red-600 focus:text-red-600"
+                  onClick={handleDeleteClick}
+                >
+                  <Trash2 className="mr-2 h-4 w-4 text-destructive" />
+                  {t("namespaces.deleteNamespace")}
+                </DropdownMenuItem>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
         );
       },
     },
@@ -304,64 +256,17 @@ export function NamespacesList() {
   });
 
   if (isLoading) {
-    return (
-      <div className="space-y-4">
-        <div className="flex items-center space-x-2">
-          <div className="relative flex-1 max-w-sm">
-            <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder={t("namespaces.searchPlaceholder")}
-              className="pl-8"
-              disabled
-              // Controlled (value + readOnly) so React's reconciler doesn't
-              // see this loading/error-skeleton input flip to the
-              // controlled main-branch input after the data resolves — the
-              // three branches share an identical wrapper-div + Search-icon
-              // sibling structure, so position-based reconciliation treats
-              // them as the same <input>.
-              value=""
-              readOnly
-            />
-          </div>
-        </div>
-
-        <div className="rounded-md border">
-          <div className="p-4 text-center text-muted-foreground">
-            {t("namespaces.loadingNamespaces")}
-          </div>
-        </div>
-      </div>
-    );
+    return <Skeleton className="h-64 w-full rounded-md" />;
   }
 
   if (error) {
     return (
-      <div className="space-y-4">
-        <div className="flex items-center space-x-2">
-          <div className="relative flex-1 max-w-sm">
-            <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder={t("namespaces.searchPlaceholder")}
-              className="pl-8"
-              disabled
-              // Controlled (value + readOnly) so React's reconciler doesn't
-              // see this loading/error-skeleton input flip to the
-              // controlled main-branch input after the data resolves — the
-              // three branches share an identical wrapper-div + Search-icon
-              // sibling structure, so position-based reconciliation treats
-              // them as the same <input>.
-              value=""
-              readOnly
-            />
-          </div>
-        </div>
-
-        <div className="rounded-md border">
-          <div className="p-4 text-center text-red-500">
-            {t("namespaces.errorLoadingNamespaces")} {error.message}
-          </div>
-        </div>
-      </div>
+      <p
+        role="alert"
+        className="rounded-md border p-4 text-center text-sm text-destructive"
+      >
+        {t("namespaces.errorLoadingNamespaces")} {error.message}
+      </p>
     );
   }
 
@@ -376,83 +281,32 @@ export function NamespacesList() {
           onOpenChange={(open) => !open && setNamespaceToShare(null)}
         />
       )}
-      <div className="flex items-center space-x-2">
-        <div className="relative flex-1 max-w-sm">
-          <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
-          <Input
-            placeholder={t("namespaces.searchPlaceholder")}
-            value={globalFilter ?? ""}
-            onChange={(event) => setGlobalFilter(event.target.value ?? "")}
-            className="pl-8"
-          />
-        </div>
-      </div>
-
-      <div className="rounded-md border">
-        <Table>
-          <TableHeader>
-            {table.getHeaderGroups().map((headerGroup) => (
-              <TableRow key={headerGroup.id}>
-                {headerGroup.headers.map((header) => {
-                  return (
-                    <TableHead key={header.id}>
-                      {header.isPlaceholder
-                        ? null
-                        : flexRender(
-                            header.column.columnDef.header,
-                            header.getContext(),
-                          )}
-                    </TableHead>
-                  );
-                })}
-              </TableRow>
-            ))}
-          </TableHeader>
-          <TableBody>
-            {table.getRowModel().rows?.length ? (
-              table.getRowModel().rows.map((row) => (
-                <TableRow
-                  key={row.id}
-                  data-state={row.getIsSelected() && "selected"}
-                >
-                  {row.getVisibleCells().map((cell) => (
-                    <TableCell key={cell.id}>
-                      {flexRender(
-                        cell.column.columnDef.cell,
-                        cell.getContext(),
-                      )}
-                    </TableCell>
-                  ))}
-                </TableRow>
-              ))
-            ) : (
-              <TableRow>
-                <TableCell
-                  colSpan={columns.length}
-                  className="h-24 text-center"
-                >
-                  <div className="flex flex-col items-center justify-center">
-                    <Package className="h-8 w-8 text-muted-foreground mb-2" />
-                    <p className="text-muted-foreground">
-                      {t("namespaces.noNamespaces")}
-                    </p>
-                    <p className="text-sm text-muted-foreground mt-1">
-                      {t("namespaces.createFirstNamespace")}
-                    </p>
-                  </div>
-                </TableCell>
-              </TableRow>
-            )}
-          </TableBody>
-        </Table>
-      </div>
-      <div className="flex items-center justify-end space-x-2 py-4">
-        <div className="text-sm text-muted-foreground">
-          {t("namespaces.namespacesTotal", {
-            count: table.getFilteredRowModel().rows.length,
-          })}
-        </div>
-      </div>
+      <TableSearch
+        label={t("namespaces.searchPlaceholder")}
+        value={globalFilter}
+        onChange={setGlobalFilter}
+      />
+      <DataTable
+        table={table}
+        empty={
+          globalFilter ? (
+            t("common.noData")
+          ) : (
+            <>
+              <Package className="mx-auto mb-2 size-8" aria-hidden />
+              <p>{t("namespaces.noNamespaces")}</p>
+              <p className="mt-1 text-sm">
+                {t("namespaces.createFirstNamespace")}
+              </p>
+            </>
+          )
+        }
+      />
+      <p className="text-right text-sm text-muted-foreground">
+        {t("namespaces.namespacesTotal", {
+          count: table.getFilteredRowModel().rows.length,
+        })}
+      </p>
 
       {/* Delete confirmation dialog */}
       <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>

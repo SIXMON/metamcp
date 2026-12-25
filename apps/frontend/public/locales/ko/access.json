@@ -1,0 +1,109 @@
+{
+  "roles": {
+    "admin": "관리자",
+    "editor": "편집자",
+    "viewer": "뷰어"
+  },
+  "roleDescriptions": {
+    "admin": "사용자, 그룹, 설정, 로그, 조직 리소스 등 인스턴스 전체를 관리합니다. 다른 사용자의 개인 리소스는 해당 사용자의 것으로 남습니다.",
+    "editor": "자신의 MCP 서버, 네임스페이스, 엔드포인트를 만들고 공유합니다.",
+    "viewer": "자신에게 공유된 항목을 사용합니다. 개인 API 키를 만들 수 있습니다."
+  },
+  "levels": {
+    "use": "사용 가능",
+    "edit": "편집 가능",
+    "manage": "관리 가능"
+  },
+  "levelDescriptions": {
+    "use": "엔드포인트와 인스펙터를 통해 연결합니다. 구성은 비밀 값을 제외하고 볼 수 있습니다.",
+    "edit": "구성, 도구, 자격 증명도 변경합니다.",
+    "manage": "삭제하고 접근할 수 있는 사람도 선택합니다."
+  },
+  "reasons": {
+    "owner": "소유자",
+    "admin": "관리자 접근",
+    "adminTooltip": "관리자이므로 이 리소스를 보고 관리할 수 있습니다.",
+    "share": "나에게 공유됨"
+  },
+  "source": {
+    "oidc": "SSO",
+    "manual": "수동",
+    "oidcTooltip": "로그인할 때마다 ID 공급자에서 동기화됩니다. IdP가 그룹 전송을 중단하면 자동으로 제거됩니다.",
+    "manualTooltip": "관리자가 추가했습니다. SSO 동기화로는 제거되지 않습니다."
+  },
+  "owner": {
+    "column": "소유자",
+    "you": "나",
+    "organization": "조직"
+  },
+  "ownership": {
+    "label": "소유자",
+    "me": "나",
+    "meHelp": "공유하기 전까지는 비공개입니다.",
+    "organization": "조직",
+    "organizationHelp": "관리자가 관리합니다. 공유한 사람과 그룹에게만 표시됩니다."
+  },
+  "organizationKey": "조직(특정 사용자에 속하지 않음)",
+  "organizationKeyHelp": "조직 키는 특정 사람에게 속하지 않으며 모두에게 공유된 네임스페이스에만 접근합니다. 호출한 사람을 식별할 수 있도록 개인 키를 사용하는 것이 좋습니다.",
+  "stdioRequiresPermission": "STDIO 서버 권한이 필요합니다",
+  "stdioLocked": "STDIO 서버의 command, 인수, 환경 변수는 STDIO 서버 권한이 있는 사람만 변경할 수 있습니다(MetaMCP 호스트에서 실행되기 때문입니다).",
+  "endpointAuthRequired": "인증 방식이 하나 이상 켜져 있어야 합니다. 인증 없이 엔드포인트를 게시하는 것은 관리자만 할 수 있습니다.",
+  "share": {
+    "action": "공유",
+    "title": "“{{name}}” 공유",
+    "ownedBy": "소유자",
+    "kind": {
+      "mcp_server": "MCP 서버",
+      "namespace": "네임스페이스"
+    },
+    "searchPlaceholder": "사람 또는 그룹 추가…",
+    "levelForNew": "새로 추가하는 사람과 그룹의 접근 수준",
+    "levelFor": "{{name}}의 접근 수준",
+    "results": "일치하는 사람과 그룹",
+    "searching": "검색 중…",
+    "noResults": "일치하는 사람이나 그룹이 없습니다.",
+    "subjectType": {
+      "user": "사람",
+      "group": "그룹"
+    },
+    "everyone": "조직의 모든 사람",
+    "everyoneHint": "현재와 앞으로의 모든 로그인 사용자",
+    "memberCount": {
+      "other": "구성원 {{count}}명"
+    },
+    "withAccess": "접근 권한이 있는 사람과 그룹",
+    "organizationHint": "관리자가 관리함",
+    "ownerRole": "소유자",
+    "loading": "접근 권한 불러오는 중…",
+    "notShared": "아직 공유되지 않았습니다. 소유자와 관리자만 볼 수 있습니다.",
+    "readOnlyHint": "이 리소스를 관리하는 사람만 접근 권한이 있는 대상을 보고 변경할 수 있습니다.",
+    "remove": "{{name}}의 접근 권한 제거",
+    "added": "{{name}}에게 공유했습니다",
+    "error": "접근 권한을 업데이트하지 못했습니다",
+    "sharedWith": {
+      "other": "{{count}}개 대상과 공유됨"
+    },
+    "explain": {
+      "mcp_server": "이 서버를 사용할 수 있는 사람은 자신의 네임스페이스에 추가하고 검사할 수 있습니다. 편집 권한이 없으면 비밀 값은 볼 수 없습니다.",
+      "namespace": "네임스페이스를 공유하면 서버의 자격 증명을 보지 않고도 엔드포인트를 통해 해당 MCP 서버의 도구를 사용할 수 있습니다."
+    }
+  },
+  "readOnly": {
+    "title": {
+      "mcp_server": "{{owner}} 님이 공유함",
+      "namespace": "{{owner}} 님이 공유함"
+    },
+    "description": {
+      "mcp_server": "이 MCP 서버를 사용하고 검사할 수 있습니다. 변경하려면 소유자에게 편집 권한을 요청하세요.",
+      "namespace": "이 네임스페이스를 엔드포인트를 통해 사용할 수 있습니다. 서버와 도구는 소유자가 구성합니다."
+    },
+    "secretsHidden": "환경 변수 값, 헤더, 토큰은 숨겨져 있습니다."
+  },
+  "denied": {
+    "title": "접근이 제한된 영역입니다",
+    "description": "현재 역할로는 이 페이지에 접근할 수 없습니다.",
+    "yourRole": "내 역할:",
+    "contact": "필요하면 MetaMCP 관리자에게 문의하세요.",
+    "back": "MCP 서버로 돌아가기"
+  }
+}

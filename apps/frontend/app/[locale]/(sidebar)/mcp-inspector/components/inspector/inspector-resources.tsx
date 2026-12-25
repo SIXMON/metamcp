@@ -438,9 +438,13 @@ export function InspectorResources({
                     <div className="flex items-center gap-2">
                       <FileText className="h-4 w-4 text-green-500" />
                       <div>
-                        <div className="text-sm font-medium">
+                        <button
+                          type="button"
+                          className="text-left text-sm font-medium"
+                          aria-pressed={selectedResource?.uri === resource.uri}
+                        >
                           {getResourceDisplayName(resource)}
-                        </div>
+                        </button>
                         {resource.description && (
                           <div className="text-xs text-muted-foreground mt-1">
                             {resource.description}
@@ -455,6 +459,9 @@ export function InspectorResources({
                         </span>
                       )}
                       <button
+                        type="button"
+                        aria-label={getResourceDisplayName(resource)}
+                        aria-expanded={expandedResource === resource.uri}
                         onClick={(e) => {
                           e.stopPropagation();
                           setExpandedResource(

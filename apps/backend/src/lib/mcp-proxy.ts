@@ -1,5 +1,9 @@
 import { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
-import { isJSONRPCRequest } from "@modelcontextprotocol/sdk/types.js";
+import {
+  ErrorCode,
+  isJSONRPCRequest,
+  type RequestId,
+} from "@modelcontextprotocol/sdk/types.js";
 
 import logger from "@/utils/logger";
 
@@ -44,6 +48,27 @@ export default function mcpProxy({
   let cleanupCalled = false;
 
   let reportedServerSession = false;
+  /** The requests the client still waits for an answer to. */
+  const unanswered = new Set<RequestId>();
+
+  /**
+   * Says that no answer will come before leaving. The client would otherwise
+   * wait until its time limit, and a browser would connect again in the
+   * meantime, starting a server that cannot start over and over.
+   */
+  const closeClient = async () => {
+    transportToClientClosed = true;
+    const error = {
+      code: ErrorCode.ConnectionClosed,
+      message: "The MCP server closed the connection",
+    };
+    await Promise.allSettled(
+      [...unanswered].map((id) =>
+        transportToClient.send({ jsonrpc: "2.0", id, error }),
+      ),
+    );
+    await transportToClient.close().catch(onClientError);
+  };
 
   // Helper function to safely trigger cleanup once
   const triggerCleanup = async () => {
@@ -72,10 +97,7 @@ export default function mcpProxy({
   const closeAllTransports = async () => {
     const promises = [];
 
-    if (!transportToClientClosed) {
-      transportToClientClosed = true;
-      promises.push(transportToClient.close().catch(onClientError));
-    }
+    if (!transportToClientClosed) promises.push(closeClient());
 
     if (!transportToServerClosed) {
       transportToServerClosed = true;
@@ -87,6 +109,7 @@ export default function mcpProxy({
   };
 
   transportToClient.onmessage = (message) => {
+    if (isJSONRPCRequest(message)) unanswered.add(message.id);
     // Check if server transport is still connected before sending
     if (transportToServerClosed) {
       logger.debug("Ignoring message to closed server transport");
@@ -124,6 +147,9 @@ export default function mcpProxy({
   };
 
   transportToServer.onmessage = (message) => {
+    if ("id" in message && message.id !== undefined && !("method" in message)) {
+      unanswered.delete(message.id);
+    }
     if (!reportedServerSession) {
       if (transportToServer.sessionId) {
         // Can only report for StreamableHttp
@@ -171,7 +197,7 @@ export default function mcpProxy({
       transportToServerClosed = true;
       if (!transportToClientClosed) {
         logger.debug("Closing client transport due to server close");
-        await transportToClient.close().catch(onClientError);
+        await closeClient();
       }
     }
     await triggerCleanup();

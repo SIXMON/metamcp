@@ -24,4 +24,16 @@ describe("why a trial failed", () => {
     expect(reasonOf(new Error("Connection closed"))).toBe("Connection closed");
     expect(reasonOf("gone")).toBe("gone");
   });
+
+  it("tells what is behind a failed request", () => {
+    const failed = (cause: unknown) =>
+      reasonOf(new TypeError("fetch failed", { cause }));
+    expect(failed(new Error("getaddrinfo ENOTFOUND nowhere.test"))).toBe(
+      "fetch failed: getaddrinfo ENOTFOUND nowhere.test",
+    );
+    expect(
+      failed(Object.assign(new AggregateError([]), { code: "ECONNREFUSED" })),
+    ).toBe("fetch failed: ECONNREFUSED");
+    expect(failed(undefined)).toBe("fetch failed");
+  });
 });

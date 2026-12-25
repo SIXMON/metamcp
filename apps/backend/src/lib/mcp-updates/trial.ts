@@ -3,8 +3,11 @@ import type { ServerParameters } from "@repo/zod-types";
 
 import { createMetaMcpClient } from "../metamcp/client";
 import { processOf } from "../metamcp/either-protocol-transport";
+import { describeCrash, describeFailure } from "../metamcp/server-health";
+import { outputOf } from "../metamcp/server-output";
 import { listAllTools } from "../metamcp/server-snapshots";
-import { reasonOf } from "./failure-reason";
+import { isUpstreamUnauthorizedError } from "../oauth-upstream/token-exchange";
+import { launcherBypass } from "../stdio-transport/launcher-bypass";
 
 /**
  * Starts a server next to the one in use, lists its tools and stops it. The
@@ -15,12 +18,15 @@ import { reasonOf } from "./failure-reason";
 // The package and its dependencies may have to be downloaded
 const START_TIMEOUT_MS = 180_000;
 const LIST_TIMEOUT_MS = 30_000;
-const STDERR_KEPT = 2_000;
 // Each one can take hundreds of megabytes
 const MAX_CONCURRENT = 2;
 
 export class TrialError extends Error {
-  constructor(message: string) {
+  constructor(
+    message: string,
+    /** The server refused the credentials */
+    public readonly authRequired: boolean = false,
+  ) {
     super(message);
     this.name = "TrialError";
   }
@@ -51,15 +57,18 @@ async function inTurn<T>(task: () => Promise<T>): Promise<T> {
 }
 
 async function start(params: ServerParameters): Promise<Trial> {
-  const { client, transport } = createMetaMcpClient(params);
+  const { client, transport, launch } = createMetaMcpClient(params);
   if (!client || !transport) {
     throw new TrialError("This server cannot be started");
   }
 
-  let stderr = "";
-  processOf(transport)?.stderr?.on("data", (chunk: Buffer) => {
-    stderr = (stderr + chunk.toString()).slice(-STDERR_KEPT);
-  });
+  let crash: string | undefined;
+  const serverProcess = processOf(transport);
+  if (serverProcess) {
+    serverProcess.onprocesscrash = (exitCode, signal) => {
+      crash = describeCrash(exitCode, signal, outputOf(transport));
+    };
+  }
   try {
     await client.connect(transport, { timeout: START_TIMEOUT_MS });
     const tools = client.getServerCapabilities()?.tools
@@ -70,9 +79,14 @@ async function start(params: ServerParameters): Promise<Trial> {
       : [];
     return { serverInfo: client.getServerVersion(), tools };
   } catch (error) {
-    const reason = reasonOf(error);
+    // The program npx / uvx ran last time may be gone: start it through them
+    if (launch?.direct) {
+      launcherBypass.forget(launch.params);
+      return await start(params);
+    }
     throw new TrialError(
-      stderr.trim() ? `${reason}\n\n${stderr.trim()}` : reason,
+      crash ?? describeFailure(error, outputOf(transport)),
+      isUpstreamUnauthorizedError(error),
     );
   } finally {
     await transport.close().catch(() => undefined);

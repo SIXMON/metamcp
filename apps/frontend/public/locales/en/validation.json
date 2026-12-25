@@ -60,8 +60,8 @@
   },
   "maxRateSeconds": {
     "required": "Max rate seconds is required",
-    "tooSmall": "Max rate must be greater than 0",
-    "tooLarge": "Max rate must be less than 1000000"
+    "tooSmall": "The period must be longer than 0 seconds",
+    "tooLarge": "The period must be shorter than 1000000 seconds"
   },
   "maxRate": {
     "required": "Max rate is required",
@@ -70,8 +70,8 @@
   },
   "clientMaxRateSeconds": {
     "required": "Max rate seconds is required",
-    "tooSmall": "Max rate must be greater than 0",
-    "tooLarge": "Max rate must be less than 1000000"
+    "tooSmall": "The period must be longer than 0 seconds",
+    "tooLarge": "The period must be shorter than 1000000 seconds"
   },
   "clientMaxRate": {
     "required": "Max rate is required",
@@ -80,5 +80,8 @@
   },
   "apiKeyScope": {
     "endpointsRequired": "Select at least one endpoint."
+  },
+  "endpointNamespace": {
+    "required": "Choose a namespace"
   }
 }

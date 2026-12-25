@@ -14,27 +14,45 @@ export const LOCALE_NAMES = {
 // Translation dictionaries are arbitrarily nested string trees loaded from JSON
 export type TranslationValue = string | { [key: string]: TranslationValue };
 
-// Type for translations
-export type Translations = {
-  common: Record<string, TranslationValue>;
-  auth: Record<string, TranslationValue>;
-  navigation: Record<string, TranslationValue>;
-  "mcp-servers": Record<string, TranslationValue>;
-  namespaces: Record<string, TranslationValue>;
-  endpoints: Record<string, TranslationValue>;
-  "api-keys": Record<string, TranslationValue>;
-  settings: Record<string, TranslationValue>;
-  search: Record<string, TranslationValue>;
-  inspector: Record<string, TranslationValue>;
-  logs: Record<string, TranslationValue>;
-  "audit-logs": Record<string, TranslationValue>;
-  validation: Record<string, TranslationValue>;
-  admin: Record<string, TranslationValue>;
-  access: Record<string, TranslationValue>;
-  updates: Record<string, TranslationValue>;
-  usage: Record<string, TranslationValue>;
-  templates: Record<string, TranslationValue>;
-};
+// One file of public/locales/<language>/ each
+const NAMESPACES = [
+  "common",
+  "auth",
+  "navigation",
+  "home",
+  "account",
+  "mcp-servers",
+  "namespaces",
+  "endpoints",
+  "api-keys",
+  "settings",
+  "search",
+  "inspector",
+  "logs",
+  "audit-logs",
+  "validation",
+  "admin",
+  "access",
+  "updates",
+  "usage",
+  "templates",
+] as const;
+
+export type Translations = Record<
+  (typeof NAMESPACES)[number],
+  Record<string, TranslationValue>
+>;
+
+export const isSupportedLocale = (
+  value: string | undefined,
+): value is SupportedLocale =>
+  SUPPORTED_LOCALES.some((locale) => locale === value);
+
+/** The language in the address of a page: "/fr/usage". */
+export function localeOf(pathname: string): SupportedLocale {
+  const segment = pathname.split("/")[1];
+  return isSupportedLocale(segment) ? segment : "en";
+}
 
 // Utility functions for working with localized paths
 export function getPathnameWithoutLocale(pathname: string): string {
@@ -48,471 +66,44 @@ export function getPathnameWithoutLocale(pathname: string): string {
   return pathname;
 }
 
+/**
+ * Always with the language: without it, the middleware would send people to
+ * the one of their browser rather than the one they are reading.
+ */
 export function getLocalizedPath(
   pathname: string,
   locale: SupportedLocale,
 ): string {
-  const pathnameWithoutLocale = getPathnameWithoutLocale(pathname);
-
-  if (locale === "en") {
-    return pathnameWithoutLocale;
-  }
-
-  return `/${locale}${pathnameWithoutLocale === "/" ? "" : pathnameWithoutLocale}`;
+  // "/fr?tab=1" is the home page too
+  const end = pathname.search(/[?#]/);
+  const path = getPathnameWithoutLocale(
+    end === -1 ? pathname : pathname.slice(0, end),
+  );
+  const rest = end === -1 ? "" : pathname.slice(end);
+  return `/${locale}${path === "/" ? "" : path}${rest}`;
 }
 
-// Client-side translation loader (for dynamic imports)
+async function loadNamespace(
+  locale: SupportedLocale,
+  namespace: string,
+): Promise<Record<string, TranslationValue>> {
+  const file = await import(`../public/locales/${locale}/${namespace}.json`);
+  return file.default;
+}
+
+/** The texts of a language, in English where they are not translated. */
 export async function loadTranslations(
   locale: SupportedLocale,
 ): Promise<Translations> {
-  if (locale === "en") {
-    return {
-      common: (await import("../public/locales/en/common.json")).default,
-      auth: (await import("../public/locales/en/auth.json")).default,
-      navigation: (await import("../public/locales/en/navigation.json"))
-        .default,
-      "mcp-servers": (await import("../public/locales/en/mcp-servers.json"))
-        .default,
-      namespaces: (await import("../public/locales/en/namespaces.json"))
-        .default,
-      endpoints: (await import("../public/locales/en/endpoints.json")).default,
-      "api-keys": (await import("../public/locales/en/api-keys.json")).default,
-      settings: (await import("../public/locales/en/settings.json")).default,
-      search: (await import("../public/locales/en/search.json")).default,
-      inspector: (await import("../public/locales/en/inspector.json")).default,
-      logs: (await import("../public/locales/en/logs.json")).default,
-      "audit-logs": (await import("../public/locales/en/audit-logs.json"))
-        .default,
-      validation: (await import("../public/locales/en/validation.json"))
-        .default,
-      admin: (await import("../public/locales/en/admin.json")).default,
-      access: (await import("../public/locales/en/access.json")).default,
-      updates: (await import("../public/locales/en/updates.json")).default,
-      usage: (await import("../public/locales/en/usage.json")).default,
-      templates: (await import("../public/locales/en/templates.json")).default,
-    };
-  } else if (locale === "zh") {
-    // Load Chinese translations with fallback to English
-    const [
-      commonZh,
-      authZh,
-      navigationZh,
-      mcpServersZh,
-      namespacesZh,
-      endpointsZh,
-      apiKeysZh,
-      settingsZh,
-      searchZh,
-      inspectorZh,
-      logsZh,
-      auditLogsZh,
-      validationZh,
-      updatesZh,
-      usageZh,
-      templatesZh,
-    ] = await Promise.all([
-      import("../public/locales/zh/common.json").catch(() => ({ default: {} })),
-      import("../public/locales/zh/auth.json").catch(() => ({ default: {} })),
-      import("../public/locales/zh/navigation.json").catch(() => ({
-        default: {},
-      })),
-      import("../public/locales/zh/mcp-servers.json").catch(() => ({
-        default: {},
-      })),
-      import("../public/locales/zh/namespaces.json").catch(() => ({
-        default: {},
-      })),
-      import("../public/locales/zh/endpoints.json").catch(() => ({
-        default: {},
-      })),
-      import("../public/locales/zh/api-keys.json").catch(() => ({
-        default: {},
-      })),
-      import("../public/locales/zh/settings.json").catch(() => ({
-        default: {},
-      })),
-      import("../public/locales/zh/search.json").catch(() => ({ default: {} })),
-      import("../public/locales/zh/inspector.json").catch(() => ({
-        default: {},
-      })),
-      import("../public/locales/zh/logs.json").catch(() => ({ default: {} })),
-      import("../public/locales/zh/audit-logs.json").catch(() => ({
-        default: {},
-      })),
-      import("../public/locales/zh/validation.json").catch(() => ({
-        default: {},
-      })),
-      import("../public/locales/zh/updates.json").catch(() => ({
-        default: {},
-      })),
-      import("../public/locales/zh/usage.json").catch(() => ({
-        default: {},
-      })),
-      import("../public/locales/zh/templates.json").catch(() => ({
-        default: {},
-      })),
-    ]);
-
-    // Get English fallback
-    const englishDict = await loadTranslations("en");
-
-    return {
-      common: withFallback(englishDict.common, commonZh.default),
-      auth: withFallback(englishDict.auth, authZh.default),
-      navigation: withFallback(englishDict.navigation, navigationZh.default),
-      "mcp-servers": withFallback(
-        englishDict["mcp-servers"],
-        mcpServersZh.default,
-      ),
-      namespaces: withFallback(englishDict.namespaces, namespacesZh.default),
-      endpoints: withFallback(englishDict.endpoints, endpointsZh.default),
-      "api-keys": withFallback(englishDict["api-keys"], apiKeysZh.default),
-      settings: withFallback(englishDict.settings, settingsZh.default),
-      search: withFallback(englishDict.search, searchZh.default),
-      inspector: withFallback(englishDict.inspector, inspectorZh.default),
-      logs: withFallback(englishDict.logs, logsZh.default),
-      "audit-logs": withFallback(
-        englishDict["audit-logs"],
-        auditLogsZh.default,
-      ),
-      validation: withFallback(englishDict.validation, validationZh.default),
-      admin: { ...englishDict.admin },
-      access: { ...englishDict.access },
-      updates: withFallback(englishDict.updates, updatesZh.default),
-      usage: withFallback(englishDict.usage, usageZh.default),
-      templates: withFallback(englishDict.templates, templatesZh.default),
-    };
-  } else if (locale === "ko") {
-    // Load Korean translations with fallback to English
-    const [
-      commonKo,
-      authKo,
-      navigationKo,
-      mcpServersKo,
-      namespacesKo,
-      endpointsKo,
-      apiKeysKo,
-      settingsKo,
-      searchKo,
-      inspectorKo,
-      logsKo,
-      auditLogsKo,
-      validationKo,
-      updatesKo,
-      usageKo,
-      templatesKo,
-    ] = await Promise.all([
-      import("../public/locales/ko/common.json").catch(() => ({ default: {} })),
-      import("../public/locales/ko/auth.json").catch(() => ({ default: {} })),
-      import("../public/locales/ko/navigation.json").catch(() => ({
-        default: {},
-      })),
-      import("../public/locales/ko/mcp-servers.json").catch(() => ({
-        default: {},
-      })),
-      import("../public/locales/ko/namespaces.json").catch(() => ({
-        default: {},
-      })),
-      import("../public/locales/ko/endpoints.json").catch(() => ({
-        default: {},
-      })),
-      import("../public/locales/ko/api-keys.json").catch(() => ({
-        default: {},
-      })),
-      import("../public/locales/ko/settings.json").catch(() => ({
-        default: {},
-      })),
-      import("../public/locales/ko/search.json").catch(() => ({ default: {} })),
-      import("../public/locales/ko/inspector.json").catch(() => ({
-        default: {},
-      })),
-      import("../public/locales/ko/logs.json").catch(() => ({ default: {} })),
-      import("../public/locales/ko/audit-logs.json").catch(() => ({
-        default: {},
-      })),
-      import("../public/locales/ko/validation.json").catch(() => ({
-        default: {},
-      })),
-      import("../public/locales/ko/updates.json").catch(() => ({
-        default: {},
-      })),
-      import("../public/locales/ko/usage.json").catch(() => ({
-        default: {},
-      })),
-      import("../public/locales/ko/templates.json").catch(() => ({
-        default: {},
-      })),
-    ]);
-
-    // Get English fallback
-    const englishDict = await loadTranslations("en");
-
-    return {
-      common: withFallback(englishDict.common, commonKo.default),
-      auth: withFallback(englishDict.auth, authKo.default),
-      navigation: withFallback(englishDict.navigation, navigationKo.default),
-      "mcp-servers": withFallback(
-        englishDict["mcp-servers"],
-        mcpServersKo.default,
-      ),
-      namespaces: withFallback(englishDict.namespaces, namespacesKo.default),
-      endpoints: withFallback(englishDict.endpoints, endpointsKo.default),
-      "api-keys": withFallback(englishDict["api-keys"], apiKeysKo.default),
-      settings: withFallback(englishDict.settings, settingsKo.default),
-      search: withFallback(englishDict.search, searchKo.default),
-      inspector: withFallback(englishDict.inspector, inspectorKo.default),
-      logs: withFallback(englishDict.logs, logsKo.default),
-      "audit-logs": withFallback(
-        englishDict["audit-logs"],
-        auditLogsKo.default,
-      ),
-      validation: withFallback(englishDict.validation, validationKo.default),
-      admin: { ...englishDict.admin },
-      access: { ...englishDict.access },
-      updates: withFallback(englishDict.updates, updatesKo.default),
-      usage: withFallback(englishDict.usage, usageKo.default),
-      templates: withFallback(englishDict.templates, templatesKo.default),
-    };
-  } else if (locale === "pt") {
-    // Load Portuguese translations with fallback to English
-    const [
-      commonPt,
-      authPt,
-      navigationPt,
-      mcpServersPt,
-      namespacesPt,
-      endpointsPt,
-      apiKeysPt,
-      settingsPt,
-      searchPt,
-      inspectorPt,
-      logsPt,
-      validationPt,
-      updatesPt,
-      usagePt,
-      templatesPt,
-    ] = await Promise.all([
-      import("../public/locales/pt/common.json").catch(() => ({ default: {} })),
-      import("../public/locales/pt/auth.json").catch(() => ({ default: {} })),
-      import("../public/locales/pt/navigation.json").catch(() => ({
-        default: {},
-      })),
-      import("../public/locales/pt/mcp-servers.json").catch(() => ({
-        default: {},
-      })),
-      import("../public/locales/pt/namespaces.json").catch(() => ({
-        default: {},
-      })),
-      import("../public/locales/pt/endpoints.json").catch(() => ({
-        default: {},
-      })),
-      import("../public/locales/pt/api-keys.json").catch(() => ({
-        default: {},
-      })),
-      import("../public/locales/pt/settings.json").catch(() => ({
-        default: {},
-      })),
-      import("../public/locales/pt/search.json").catch(() => ({ default: {} })),
-      import("../public/locales/pt/inspector.json").catch(() => ({
-        default: {},
-      })),
-      import("../public/locales/pt/logs.json").catch(() => ({ default: {} })),
-      import("../public/locales/pt/validation.json").catch(() => ({
-        default: {},
-      })),
-      import("../public/locales/pt/updates.json").catch(() => ({
-        default: {},
-      })),
-      import("../public/locales/pt/usage.json").catch(() => ({
-        default: {},
-      })),
-      import("../public/locales/pt/templates.json").catch(() => ({
-        default: {},
-      })),
-    ]);
-
-    // Get English fallback
-    const englishDict = await loadTranslations("en");
-
-    return {
-      common: withFallback(englishDict.common, commonPt.default),
-      auth: withFallback(englishDict.auth, authPt.default),
-      navigation: withFallback(englishDict.navigation, navigationPt.default),
-      "mcp-servers": withFallback(
-        englishDict["mcp-servers"],
-        mcpServersPt.default,
-      ),
-      namespaces: withFallback(englishDict.namespaces, namespacesPt.default),
-      endpoints: withFallback(englishDict.endpoints, endpointsPt.default),
-      "api-keys": withFallback(englishDict["api-keys"], apiKeysPt.default),
-      settings: withFallback(englishDict.settings, settingsPt.default),
-      search: withFallback(englishDict.search, searchPt.default),
-      inspector: withFallback(englishDict.inspector, inspectorPt.default),
-      logs: withFallback(englishDict.logs, logsPt.default),
-      validation: withFallback(englishDict.validation, validationPt.default),
-      "audit-logs": { ...englishDict["audit-logs"] },
-      admin: { ...englishDict.admin },
-      access: { ...englishDict.access },
-      updates: withFallback(englishDict.updates, updatesPt.default),
-      usage: withFallback(englishDict.usage, usagePt.default),
-      templates: withFallback(englishDict.templates, templatesPt.default),
-    };
-  } else if (locale === "es") {
-    // Load Spanish translations with fallback to English
-    const [
-      commonEs,
-      authEs,
-      navigationEs,
-      mcpServersEs,
-      namespacesEs,
-      endpointsEs,
-      apiKeysEs,
-      settingsEs,
-      searchEs,
-      inspectorEs,
-      logsEs,
-      validationEs,
-      updatesEs,
-      usageEs,
-      templatesEs,
-    ] = await Promise.all([
-      import("../public/locales/es/common.json").catch(() => ({ default: {} })),
-      import("../public/locales/es/auth.json").catch(() => ({ default: {} })),
-      import("../public/locales/es/navigation.json").catch(() => ({
-        default: {},
-      })),
-      import("../public/locales/es/mcp-servers.json").catch(() => ({
-        default: {},
-      })),
-      import("../public/locales/es/namespaces.json").catch(() => ({
-        default: {},
-      })),
-      import("../public/locales/es/endpoints.json").catch(() => ({
-        default: {},
-      })),
-      import("../public/locales/es/api-keys.json").catch(() => ({
-        default: {},
-      })),
-      import("../public/locales/es/settings.json").catch(() => ({
-        default: {},
-      })),
-      import("../public/locales/es/search.json").catch(() => ({ default: {} })),
-      import("../public/locales/es/inspector.json").catch(() => ({
-        default: {},
-      })),
-      import("../public/locales/es/logs.json").catch(() => ({ default: {} })),
-      import("../public/locales/es/validation.json").catch(() => ({
-        default: {},
-      })),
-      import("../public/locales/es/updates.json").catch(() => ({
-        default: {},
-      })),
-      import("../public/locales/es/usage.json").catch(() => ({
-        default: {},
-      })),
-      import("../public/locales/es/templates.json").catch(() => ({
-        default: {},
-      })),
-    ]);
-
-    // Get English fallback
-    const englishDict = await loadTranslations("en");
-
-    return {
-      common: withFallback(englishDict.common, commonEs.default),
-      auth: withFallback(englishDict.auth, authEs.default),
-      navigation: withFallback(englishDict.navigation, navigationEs.default),
-      "mcp-servers": withFallback(
-        englishDict["mcp-servers"],
-        mcpServersEs.default,
-      ),
-      namespaces: withFallback(englishDict.namespaces, namespacesEs.default),
-      endpoints: withFallback(englishDict.endpoints, endpointsEs.default),
-      "api-keys": withFallback(englishDict["api-keys"], apiKeysEs.default),
-      settings: withFallback(englishDict.settings, settingsEs.default),
-      search: withFallback(englishDict.search, searchEs.default),
-      inspector: withFallback(englishDict.inspector, inspectorEs.default),
-      logs: withFallback(englishDict.logs, logsEs.default),
-      validation: withFallback(englishDict.validation, validationEs.default),
-      "audit-logs": { ...englishDict["audit-logs"] },
-      admin: { ...englishDict.admin },
-      access: { ...englishDict.access },
-      updates: withFallback(englishDict.updates, updatesEs.default),
-      usage: withFallback(englishDict.usage, usageEs.default),
-      templates: withFallback(englishDict.templates, templatesEs.default),
-    };
-  } else if (locale === "fr") {
-    // French: every namespace, deep-merged over English so that a key added
-    // later in English shows in English rather than as a raw key.
-    const load = (namespace: Promise<{ default: unknown }>) =>
-      namespace
-        .then((module) => module.default as Record<string, TranslationValue>)
-        .catch(() => ({}));
-    const [
-      common,
-      auth,
-      navigation,
-      mcpServers,
-      namespaces,
-      endpoints,
-      apiKeys,
-      settings,
-      search,
-      inspector,
-      logs,
-      auditLogs,
-      validation,
-      admin,
-      access,
-      updates,
-      usage,
-      templates,
-    ] = await Promise.all([
-      load(import("../public/locales/fr/common.json")),
-      load(import("../public/locales/fr/auth.json")),
-      load(import("../public/locales/fr/navigation.json")),
-      load(import("../public/locales/fr/mcp-servers.json")),
-      load(import("../public/locales/fr/namespaces.json")),
-      load(import("../public/locales/fr/endpoints.json")),
-      load(import("../public/locales/fr/api-keys.json")),
-      load(import("../public/locales/fr/settings.json")),
-      load(import("../public/locales/fr/search.json")),
-      load(import("../public/locales/fr/inspector.json")),
-      load(import("../public/locales/fr/logs.json")),
-      load(import("../public/locales/fr/audit-logs.json")),
-      load(import("../public/locales/fr/validation.json")),
-      load(import("../public/locales/fr/admin.json")),
-      load(import("../public/locales/fr/access.json")),
-      load(import("../public/locales/fr/updates.json")),
-      load(import("../public/locales/fr/usage.json")),
-      load(import("../public/locales/fr/templates.json")),
-    ]);
-    const en = await loadTranslations("en");
-
-    return {
-      common: withFallback(en.common, common),
-      auth: withFallback(en.auth, auth),
-      navigation: withFallback(en.navigation, navigation),
-      "mcp-servers": withFallback(en["mcp-servers"], mcpServers),
-      namespaces: withFallback(en.namespaces, namespaces),
-      endpoints: withFallback(en.endpoints, endpoints),
-      "api-keys": withFallback(en["api-keys"], apiKeys),
-      settings: withFallback(en.settings, settings),
-      search: withFallback(en.search, search),
-      inspector: withFallback(en.inspector, inspector),
-      logs: withFallback(en.logs, logs),
-      "audit-logs": withFallback(en["audit-logs"], auditLogs),
-      validation: withFallback(en.validation, validation),
-      admin: withFallback(en.admin, admin),
-      access: withFallback(en.access, access),
-      updates: withFallback(en.updates, updates),
-      usage: withFallback(en.usage, usage),
-      templates: withFallback(en.templates, templates),
-    };
-  } else {
-    // Fallback to English for unsupported locales
-    return loadTranslations("en");
-  }
+  const entries = await Promise.all(
+    NAMESPACES.map(async (namespace) => {
+      const english = await loadNamespace("en", namespace);
+      if (locale === "en") return [namespace, english];
+      const localized = await loadNamespace(locale, namespace);
+      return [namespace, withFallback(english, localized)];
+    }),
+  );
+  return Object.fromEntries(entries);
 }
 
 const UNSAFE_KEYS = new Set(["__proto__", "constructor", "prototype"]);

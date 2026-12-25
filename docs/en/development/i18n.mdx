@@ -9,11 +9,14 @@ MetaMCP uses **Next.js locale-based routing** and **client-side translations** t
 
 MetaMCP currently supports:
 
-- **English (en)** - Default language
-- **French (fr)** - Full translation available
-- **Chinese Simplified (zh)** - Full translation available
+- **English (en)**, the default language
+- **French (fr)**
+- **Spanish (es)**
+- **Portuguese (pt)**
+- **Korean (ko)**
+- **Chinese Simplified (zh)**
 
-The author maintains both languages for translation accuracy, but contributions for additional languages are welcome.
+All six are complete, and `apps/frontend/tests/locales.test.ts` keeps them so: it fails when a text is missing in one of them, when its variables differ, or when the code uses a key that does not exist. A key cannot contain a dot: `t("admin:roles.title")` reads it as a path.
 
 ## Project Structure
 

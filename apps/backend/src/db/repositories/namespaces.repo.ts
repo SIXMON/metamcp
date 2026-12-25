@@ -5,7 +5,7 @@ import {
   NamespaceCreateInput,
   NamespaceUpdateInput,
 } from "@repo/zod-types";
-import { and, desc, eq, inArray, isNull, notInArray } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, notInArray, sql } from "drizzle-orm";
 
 import { db } from "../index";
 import {
@@ -27,6 +27,8 @@ export class NamespacesRepository {
           name: input.name,
           description: input.description,
           user_id: input.user_id,
+          new_tools: input.new_tools,
+          read_only: input.read_only,
         })
         .returning();
 
@@ -51,7 +53,12 @@ export class NamespacesRepository {
             mcp_server_uuid: toolsTable.mcp_server_uuid,
           })
           .from(toolsTable)
-          .where(inArray(toolsTable.mcp_server_uuid, input.mcpServerUuids));
+          .where(
+            and(
+              inArray(toolsTable.mcp_server_uuid, input.mcpServerUuids),
+              isNull(toolsTable.missing_since),
+            ),
+          );
 
         if (serverTools.length > 0) {
           const toolMappings = serverTools.map((tool) => ({
@@ -71,14 +78,7 @@ export class NamespacesRepository {
 
   async findAll(): Promise<DatabaseNamespace[]> {
     return await db
-      .select({
-        uuid: namespacesTable.uuid,
-        name: namespacesTable.name,
-        description: namespacesTable.description,
-        created_at: namespacesTable.created_at,
-        updated_at: namespacesTable.updated_at,
-        user_id: namespacesTable.user_id,
-      })
+      .select()
       .from(namespacesTable)
       .orderBy(desc(namespacesTable.created_at));
   }
@@ -88,14 +88,7 @@ export class NamespacesRepository {
     filter: AccessibleFilter,
   ): Promise<DatabaseNamespace[]> {
     return await db
-      .select({
-        uuid: namespacesTable.uuid,
-        name: namespacesTable.name,
-        description: namespacesTable.description,
-        created_at: namespacesTable.created_at,
-        updated_at: namespacesTable.updated_at,
-        user_id: namespacesTable.user_id,
-      })
+      .select()
       .from(namespacesTable)
       .where(
         accessibleWhere(filter, namespacesTable.user_id, namespacesTable.uuid),
@@ -106,14 +99,7 @@ export class NamespacesRepository {
   // Find namespaces owned by a specific user
   async findByUserId(userId: string): Promise<DatabaseNamespace[]> {
     return await db
-      .select({
-        uuid: namespacesTable.uuid,
-        name: namespacesTable.name,
-        description: namespacesTable.description,
-        created_at: namespacesTable.created_at,
-        updated_at: namespacesTable.updated_at,
-        user_id: namespacesTable.user_id,
-      })
+      .select()
       .from(namespacesTable)
       .where(eq(namespacesTable.user_id, userId))
       .orderBy(desc(namespacesTable.created_at));
@@ -121,14 +107,7 @@ export class NamespacesRepository {
 
   async findByUuid(uuid: string): Promise<DatabaseNamespace | undefined> {
     const [namespace] = await db
-      .select({
-        uuid: namespacesTable.uuid,
-        name: namespacesTable.name,
-        description: namespacesTable.description,
-        created_at: namespacesTable.created_at,
-        updated_at: namespacesTable.updated_at,
-        user_id: namespacesTable.user_id,
-      })
+      .select()
       .from(namespacesTable)
       .where(eq(namespacesTable.uuid, uuid));
 
@@ -141,14 +120,7 @@ export class NamespacesRepository {
     userId: string | null,
   ): Promise<DatabaseNamespace | undefined> {
     const [namespace] = await db
-      .select({
-        uuid: namespacesTable.uuid,
-        name: namespacesTable.name,
-        description: namespacesTable.description,
-        created_at: namespacesTable.created_at,
-        updated_at: namespacesTable.updated_at,
-        user_id: namespacesTable.user_id,
-      })
+      .select()
       .from(namespacesTable)
       .where(
         and(
@@ -237,11 +209,14 @@ export class NamespacesRepository {
         created_at: toolsTable.created_at,
         updated_at: toolsTable.updated_at,
         mcp_server_uuid: toolsTable.mcp_server_uuid,
+        annotations: toolsTable.annotations,
         // Server fields
         serverName: mcpServersTable.name,
         serverUuid: mcpServersTable.uuid,
         // Namespace mapping fields
         status: namespaceToolMappingsTable.status,
+        pendingSince: namespaceToolMappingsTable.pending_since,
+        acceptedDefinition: namespaceToolMappingsTable.accepted_definition,
         overrideName: namespaceToolMappingsTable.override_name,
         overrideTitle: namespaceToolMappingsTable.override_title,
         overrideDescription: namespaceToolMappingsTable.override_description,
@@ -256,7 +231,12 @@ export class NamespacesRepository {
         mcpServersTable,
         eq(toolsTable.mcp_server_uuid, mcpServersTable.uuid),
       )
-      .where(eq(namespaceToolMappingsTable.namespace_uuid, namespaceUuid))
+      .where(
+        and(
+          eq(namespaceToolMappingsTable.namespace_uuid, namespaceUuid),
+          isNull(toolsTable.missing_since),
+        ),
+      )
       .orderBy(desc(toolsTable.created_at));
 
     return toolsData;
@@ -273,6 +253,11 @@ export class NamespacesRepository {
 
   async update(input: NamespaceUpdateInput): Promise<DatabaseNamespace> {
     return await db.transaction(async (tx) => {
+      const [previous] = await tx
+        .select({ new_tools: namespacesTable.new_tools })
+        .from(namespacesTable)
+        .where(eq(namespacesTable.uuid, input.uuid))
+        .for("update");
       // Update the namespace
       const [updatedNamespace] = await tx
         .update(namespacesTable)
@@ -280,6 +265,8 @@ export class NamespacesRepository {
           name: input.name,
           description: input.description,
           user_id: input.user_id,
+          new_tools: input.new_tools,
+          read_only: input.read_only,
           updated_at: new Date(),
         })
         .where(eq(namespacesTable.uuid, input.uuid))
@@ -349,7 +336,12 @@ export class NamespacesRepository {
               mcp_server_uuid: toolsTable.mcp_server_uuid,
             })
             .from(toolsTable)
-            .where(inArray(toolsTable.mcp_server_uuid, serverUuids));
+            .where(
+              and(
+                inArray(toolsTable.mcp_server_uuid, serverUuids),
+                isNull(toolsTable.missing_since),
+              ),
+            );
 
           if (serverTools.length > 0) {
             await tx
@@ -365,6 +357,22 @@ export class NamespacesRepository {
               .onConflictDoNothing();
           }
         }
+      }
+
+      // Reviews start with what the namespace exposes now
+      if (
+        previous?.new_tools === "allow" &&
+        updatedNamespace.new_tools === "review"
+      ) {
+        await tx.execute(sql`
+          insert into namespace_tool_mappings
+            (namespace_uuid, tool_uuid, mcp_server_uuid)
+          select s.namespace_uuid, t.uuid, t.mcp_server_uuid
+          from namespace_server_mappings s
+          join tools t on t.mcp_server_uuid = s.mcp_server_uuid
+          where s.namespace_uuid = ${input.uuid} and t.missing_since is null
+          on conflict (namespace_uuid, tool_uuid) do nothing
+        `);
       }
 
       return updatedNamespace;

@@ -6,11 +6,14 @@ import type {
 } from "@modelcontextprotocol/sdk/types.js";
 import {
   type Advisory,
+  type AttentionKind,
   McpServerErrorStatusEnum,
   McpServerStatusEnum,
   McpServerTypeEnum,
+  type NewToolsPolicy,
   type PackageRegistry,
   type TemplateVariable,
+  type ToolDefinition,
   type ToolDiff,
   type UpdatePolicy,
   UpstreamTokenResponse,
@@ -273,6 +276,12 @@ export const toolsTable = pgTable(
     mcp_server_uuid: uuid("mcp_server_uuid")
       .notNull()
       .references(() => mcpServersTable.uuid, { onDelete: "cascade" }),
+    // Hints the server gives about the tool (readOnlyHint...)
+    annotations: jsonb("annotations").$type<Record<string, unknown>>(),
+    // Set while the server does not list the tool. Its row stays: deleting it
+    // took the namespaces' settings along, and a disabled tool was exposed
+    // again when the server listed it again.
+    missing_since: timestamp("missing_since", { withTimezone: true }),
   },
   (table) => [
     index("tools_mcp_server_uuid_idx").on(table.mcp_server_uuid),
@@ -310,7 +319,28 @@ export const usersTable = pgTable("users", {
   externalGroupsSyncedAt: timestamp("external_groups_synced_at", {
     withTimezone: true,
   }),
+  // Managed by the two-factor plugin of better-auth
+  twoFactorEnabled: boolean("two_factor_enabled").notNull().default(false),
 });
+
+/** TOTP secret and backup codes, both encrypted by better-auth. */
+export const twoFactorsTable = pgTable(
+  "two_factors",
+  {
+    id: text("id").primaryKey(),
+    secret: text("secret").notNull(),
+    backupCodes: text("backup_codes").notNull(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => usersTable.id, { onDelete: "cascade" }),
+    verified: boolean("verified").notNull().default(true),
+    failedVerificationCount: integer("failed_verification_count")
+      .notNull()
+      .default(0),
+    lockedUntil: timestamp("locked_until", { withTimezone: true }),
+  },
+  (table) => [index("two_factors_user_id_idx").on(table.userId)],
+);
 
 export const sessionsTable = pgTable("sessions", {
   id: text("id").primaryKey(),
@@ -384,6 +414,14 @@ export const namespacesTable = pgTable(
     user_id: text("user_id").references(() => usersTable.id, {
       onDelete: "cascade",
     }),
+    // What happens to a tool a server adds or changes later: "allow" exposes
+    // it, "review" keeps it from the clients until someone accepts it
+    new_tools: text("new_tools")
+      .$type<NewToolsPolicy>()
+      .notNull()
+      .default("allow"),
+    // Only the tools declared read-only are exposed
+    read_only: boolean("read_only").notNull().default(false),
   },
   (table) => [
     index("namespaces_user_id_idx").on(table.user_id),
@@ -423,6 +461,9 @@ export const endpointsTable = pgTable(
     enable_metamcp_admin_tools: boolean("enable_metamcp_admin_tools")
       .notNull()
       .default(false),
+    // Clients get two tools, to search the others and call them, instead of
+    // the whole list
+    enable_tool_search: boolean("enable_tool_search").notNull().default(false),
     created_at: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -500,6 +541,10 @@ export const namespaceToolMappingsTable = pgTable(
     override_annotations: jsonb("override_annotations")
       .$type<Record<string, unknown> | null>()
       .default(sql`NULL`),
+    // Waits for someone to accept or refuse it: INACTIVE meanwhile
+    pending_since: timestamp("pending_since", { withTimezone: true }),
+    // What was accepted, when it waits because the server changed the tool
+    accepted_definition: jsonb("accepted_definition").$type<ToolDefinition>(),
     created_at: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -538,6 +583,10 @@ export const apiKeysTable = pgTable(
       .defaultNow(),
     is_active: boolean("is_active").notNull().default(true),
     scope: apiKeyScopeEnum("scope").notNull().default("user"),
+    // Null: never expires
+    expires_at: timestamp("expires_at", { withTimezone: true }),
+    // Written at most once per minute
+    last_used_at: timestamp("last_used_at", { withTimezone: true }),
   },
   (table) => [
     index("api_keys_user_id_idx").on(table.user_id),
@@ -945,6 +994,51 @@ export const mcpServerSnapshotsTable = pgTable("mcp_server_snapshots", {
     .notNull()
     .defaultNow(),
 });
+
+/** How the last connections to each MCP server went. */
+export const mcpServerHealthTable = pgTable("mcp_server_health", {
+  mcp_server_uuid: uuid("mcp_server_uuid")
+    .primaryKey()
+    .references(() => mcpServersTable.uuid, { onDelete: "cascade" }),
+  last_success_at: timestamp("last_success_at", { withTimezone: true }),
+  last_error_at: timestamp("last_error_at", { withTimezone: true }),
+  // What the server printed may hold anything it was given: encrypted, and
+  // only shown to the people who can edit the server
+  last_error: encryptedText("last_error", "mcp_server_health.last_error"),
+  // The server refused the credentials MetaMCP has for it
+  needs_auth: boolean("needs_auth").notNull().default(false),
+});
+
+/** How each user wants to be told about problems (no row: the defaults). */
+export const alertSettingsTable = pgTable("alert_settings", {
+  user_id: text("user_id")
+    .primaryKey()
+    .references(() => usersTable.id, { onDelete: "cascade" }),
+  mail: boolean("mail").notNull().default(true),
+  // The address of a webhook usually holds its secret
+  webhook_url: encryptedText("webhook_url", "alert_settings.webhook_url"),
+  kinds: text("kinds").array().$type<AttentionKind[]>().notNull(),
+  // Language of the web app when they saved these settings
+  language: text("language"),
+});
+
+/** The problems each user was told about. */
+export const sentAlertsTable = pgTable(
+  "sent_alerts",
+  {
+    user_id: text("user_id")
+      .notNull()
+      .references(() => usersTable.id, { onDelete: "cascade" }),
+    // Kind and subject of the problem, such as "server_error:<uuid>"
+    key: text("key").notNull(),
+    sent_at: timestamp("sent_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    // Kept for a while: a problem that comes and goes is told once
+    resolved_at: timestamp("resolved_at", { withTimezone: true }),
+  },
+  (table) => [primaryKey({ columns: [table.user_id, table.key] })],
+);
 
 /** What MetaMCP knows of the package each MCP server runs, and its policy. */
 export const mcpServerUpdatesTable = pgTable("mcp_server_updates", {

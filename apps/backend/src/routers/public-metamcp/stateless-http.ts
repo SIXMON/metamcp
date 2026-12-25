@@ -118,6 +118,7 @@ function workspaceKey(
     ownerOf(req),
     req.endpointName,
     req.namespaceUuid,
+    req.endpoint.enable_tool_search,
     Object.entries(forwarded)
       .map(([server, headers]) => [server, Object.entries(headers).sort()])
       .sort(),

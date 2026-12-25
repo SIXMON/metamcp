@@ -286,10 +286,14 @@ export function InspectorSampling({
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
-                <label className="text-sm font-medium">
+                <label
+                  htmlFor="inspector-max-tokens"
+                  className="text-sm font-medium"
+                >
                   {t("inspector:samplingComponent.maxTokens")}
                 </label>
                 <Input
+                  id="inspector-max-tokens"
                   type="number"
                   min="1"
                   max="4000"
@@ -301,10 +305,14 @@ export function InspectorSampling({
               </div>
 
               <div className="space-y-2">
-                <label className="text-sm font-medium">
+                <label
+                  htmlFor="inspector-temperature"
+                  className="text-sm font-medium"
+                >
                   {t("inspector:samplingComponent.temperature")}
                 </label>
                 <Input
+                  id="inspector-temperature"
                   type="number"
                   min="0"
                   max="2"
@@ -317,10 +325,14 @@ export function InspectorSampling({
               </div>
 
               <div className="space-y-2">
-                <label className="text-sm font-medium">
+                <label
+                  htmlFor="inspector-top-p"
+                  className="text-sm font-medium"
+                >
                   {t("inspector:samplingComponent.topP")}
                 </label>
                 <Input
+                  id="inspector-top-p"
                   type="number"
                   min="0"
                   max="1"
@@ -331,10 +343,14 @@ export function InspectorSampling({
               </div>
 
               <div className="space-y-2">
-                <label className="text-sm font-medium">
+                <label
+                  htmlFor="inspector-stop-sequences"
+                  className="text-sm font-medium"
+                >
                   {t("inspector:samplingComponent.stopSequences")}
                 </label>
                 <Input
+                  id="inspector-stop-sequences"
                   placeholder={t(
                     "inspector:samplingComponent.stopSequencesPlaceholder",
                   )}

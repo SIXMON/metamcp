@@ -225,3 +225,15 @@ Migration 0029 runs at startup. It only adds a column: to roll back, set the ima
 - If MetaMCP warns at startup that STDIO servers are not isolated from each other, starting the container as root now isolates them. Read [what changes for the servers](/en/deployment/security#kernels-without-landlock) first.
 - Servers [installed from git](/en/concepts/mcp-updates#servers-installed-from-git) are followed: MetaMCP connects to the host of their repository when it checks for updates.
 - Servers started by `uvx` with `--directory` or `--project` are followed too.
+
+### 3.4.0
+
+Migration 0030 runs at startup. It only adds columns and tables: to roll back, set the image back to 3.3.0, which still runs on the upgraded database. It does not apply what it does not know, though: end dates of API keys, two-factor authentication, read-only namespaces and the approval of tools.
+
+- **`/health` now answers `503` when the database cannot be reached.** It answered `200` whatever happened. If you use it as a Kubernetes liveness probe, move that probe to [`/health/live`](/en/deployment/monitoring#health-checks).
+- **Alerts are sent by mail** if `SMTP_URL` is set: each person is told about the servers, namespaces and keys they are in charge of, about [what is in error or expires](/en/concepts/alerts#receive-alerts). Problems that exist before the upgrade are announced once. Everyone can turn it off under **My account**.
+- A tool turned off in a namespace could become active again when its server stopped listing it for a while. It stays off now. Check the namespaces where you turned tools off.
+- With many people, or pages opened quickly one after the other, the interface could tell everyone that they were signed out for a few seconds. Sessions no longer count towards a shared limit.
+- A STDIO server that stopped after its first request was started again and again while its page was open, until MetaMCP disabled it. The page now says why the server stopped.
+- [Two-factor authentication](/en/concepts/access-control#two-factor-authentication) for accounts with a password, [end dates](/en/concepts/access-control#api-keys) for API keys, [approval of tools](/en/concepts/namespaces#approve-new-and-changed-tools) and [read-only](/en/concepts/namespaces#read-only-namespaces) namespaces, and [tool search](/en/concepts/endpoints#tool-search) are all off until you turn them on.
+- Signing in to MCP servers with a pre-registered OAuth client, Microsoft Entra ID included, follows what the server announces. See [pre-registered OAuth clients](/en/concepts/mcp-servers#pre-registered-oauth-clients).

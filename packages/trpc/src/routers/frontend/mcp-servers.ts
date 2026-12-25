@@ -9,6 +9,8 @@ import {
   type ListMcpServersRequest,
   ListMcpServersRequestSchema,
   ListMcpServersResponseSchema,
+  type TestMcpServerResponse,
+  TestMcpServerResponseSchema,
   UpdateMcpServerRequestSchema,
   UpdateMcpServerResponseSchema,
 } from "@repo/zod-types";
@@ -49,6 +51,10 @@ export const createMcpServersRouter = (
       input: z.infer<typeof UpdateMcpServerRequestSchema>,
       principal: AccessPrincipal,
     ) => Promise<z.infer<typeof UpdateMcpServerResponseSchema>>;
+    test: (
+      input: { uuid: string },
+      principal: AccessPrincipal,
+    ) => Promise<TestMcpServerResponse>;
   },
 ) => {
   return router({
@@ -98,6 +104,14 @@ export const createMcpServersRouter = (
       .output(UpdateMcpServerResponseSchema)
       .mutation(async ({ input, ctx }) => {
         return await implementations.update(input, ctx.principal);
+      }),
+
+    // Protected: Connect to an MCP server to see whether it works
+    test: protectedProcedure
+      .input(z.object({ uuid: z.string() }))
+      .output(TestMcpServerResponseSchema)
+      .mutation(async ({ input, ctx }) => {
+        return await implementations.test(input, ctx.principal);
       }),
   });
 };

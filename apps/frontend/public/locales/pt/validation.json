@@ -7,18 +7,28 @@
   "urlFormat": "Por favor, insira uma URL válida",
   "invalidFormat": "Formato inválido",
   "serverName": {
-    "required": "O nome do server é obrigatório",
-    "invalidCharacters": "O nome do server deve conter apenas letras, números, underscores e hifens",
-    "consecutiveUnderscores": "O nome do server não pode conter underscores consecutivos",
-    "alreadyExists": "O nome do server já existe. Nomes de server devem ser únicos dentro do seu escopo."
+    "required": "O nome do servidor é obrigatório",
+    "invalidCharacters": "O nome do servidor deve conter apenas letras, números, underscores e hifens",
+    "consecutiveUnderscores": "O nome do servidor não pode conter underscores consecutivos",
+    "alreadyExists": "O nome do servidor já existe. Nomes de servidor devem ser únicos dentro do seu escopo."
   },
   "command": {
-    "required": "O comando é obrigatório para servers stdio",
+    "required": "O comando é obrigatório para servidores stdio",
     "invalidCommand": "Por favor, insira um comando válido"
   },
   "url": {
     "required": "A URL é obrigatória para tipos SSE e Streamable HTTP",
     "invalidUrl": "A URL deve ser válida para tipos SSE e Streamable HTTP"
+  },
+  "oauthClientId": {
+    "required": "O Client ID é obrigatório quando qualquer campo OAuth pré-registrado está preenchido"
+  },
+  "oauthAuthorizationEndpoint": {
+    "invalid": "O endpoint de autorização deve ser uma URL válida"
+  },
+  "oauthTokenEndpoint": {
+    "invalid": "O endpoint de token deve ser uma URL válida",
+    "required": "O endpoint de token é obrigatório quando o endpoint de autorização está definido"
   },
   "namespaceName": {
     "required": "O nome do namespace é obrigatório",
@@ -39,6 +49,9 @@
     "tooShort": "A senha deve ter pelo menos 8 caracteres",
     "mismatch": "As senhas não coincidem"
   },
+  "forwardHeaders": {
+    "invalidHeaderName": "Nome de header inválido ou proibido. Proibidos: Host, Cookie, Set-Cookie, Connection, Proxy-*, Sec-* etc."
+  },
   "generic": {
     "invalid": "Valor inválido",
     "required": "Este campo é obrigatório",
@@ -47,8 +60,8 @@
   },
   "maxRateSeconds": {
     "required": "Os segundos da taxa máxima são obrigatórios",
-    "tooSmall": "A taxa máxima deve ser maior que 0",
-    "tooLarge": "A taxa máxima deve ser menor que 1000000"
+    "tooSmall": "O período deve ser maior que 0 segundos",
+    "tooLarge": "O período deve ser menor que 1000000 segundos"
   },
   "maxRate": {
     "required": "A taxa máxima é obrigatória",
@@ -57,12 +70,18 @@
   },
   "clientMaxRateSeconds": {
     "required": "Os segundos da taxa máxima são obrigatórios",
-    "tooSmall": "A taxa máxima deve ser maior que 0",
-    "tooLarge": "A taxa máxima deve ser menor que 1000000"
+    "tooSmall": "O período deve ser maior que 0 segundos",
+    "tooLarge": "O período deve ser menor que 1000000 segundos"
   },
   "clientMaxRate": {
     "required": "A taxa máxima é obrigatória",
     "tooSmall": "A taxa máxima deve ser maior que 0",
     "tooLarge": "A taxa máxima deve ser menor que 1000000"
+  },
+  "apiKeyScope": {
+    "endpointsRequired": "Selecione pelo menos um endpoint."
+  },
+  "endpointNamespace": {
+    "required": "Escolha um namespace"
   }
 }

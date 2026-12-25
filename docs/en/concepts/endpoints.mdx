@@ -42,6 +42,18 @@ Each endpoint provides multiple URL formats:
 - **OpenAPI**: `/metamcp/{name}/api`
 - **OpenAPI Schema**: `/metamcp/{name}/api/openapi.json`
 
+### Connect a client
+
+**Connect** opens the configuration to paste in Claude Code, Claude Desktop, Cursor, VS Code or another client, with the right address and headers.
+
+### Tool search
+
+Clients send the description of every tool to the model at each message. With a namespace of a hundred tools, this fills the context and makes the model choose worse.
+
+Turn on **Tool search** on an endpoint, and its clients see two tools instead of all of them: `search_tools`, which finds tools by what they do and returns their parameters, and `call_tool`, which calls one. Access rules, rate limits and audit logs apply to the tool that is called, as usual.
+
+The drawback: clients that ask for approval tool by tool only see `call_tool`. Someone who answers "always allow" allows every tool of the endpoint, those that write included. Keep it for namespaces where this is acceptable, or make the namespace [read-only](/en/concepts/namespaces#read-only-namespaces).
+
 ### Protocol versions
 
 The Streamable HTTP address serves two generations of the MCP protocol. The client chooses, and there is nothing to configure:

@@ -1,6 +1,8 @@
 import { createAccessRouter } from "./access";
+import { createAccountRouter } from "./account";
 import { createAdminRouter } from "./admin";
 import { createApiKeysRouter } from "./api-keys";
+import { createAttentionRouter } from "./attention";
 import { createConfigRouter } from "./config";
 import { createEndpointsRouter } from "./endpoints";
 import { createLogsRouter } from "./logs";
@@ -28,6 +30,8 @@ export { createAdminRouter };
 export { createServerTemplatesRouter };
 export { createSharesRouter };
 export { createOAuthConsentRouter };
+export { createAttentionRouter };
+export { createAccountRouter };
 
 export const createFrontendRouter = (implementations: {
   mcpServers: Parameters<typeof createMcpServersRouter>[0];
@@ -45,6 +49,8 @@ export const createFrontendRouter = (implementations: {
   admin: Parameters<typeof createAdminRouter>[0];
   shares: Parameters<typeof createSharesRouter>[0];
   oauthConsent: Parameters<typeof createOAuthConsentRouter>[0];
+  attention: Parameters<typeof createAttentionRouter>[0];
+  account: Parameters<typeof createAccountRouter>[0];
 }) => {
   return {
     mcpServers: createMcpServersRouter(implementations.mcpServers),
@@ -66,5 +72,7 @@ export const createFrontendRouter = (implementations: {
     admin: createAdminRouter(implementations.admin),
     shares: createSharesRouter(implementations.shares),
     oauthConsent: createOAuthConsentRouter(implementations.oauthConsent),
+    attention: createAttentionRouter(implementations.attention),
+    account: createAccountRouter(implementations.account),
   };
 };

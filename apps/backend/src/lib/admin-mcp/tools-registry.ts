@@ -20,6 +20,7 @@ import {
   UpdateNamespaceRequestSchema,
   UpdateNamespaceServerStatusRequestSchema,
   UpdateNamespaceToolOverridesRequestSchema,
+  UpdateNamespaceToolsStatusRequestSchema,
   UpdateNamespaceToolStatusRequestSchema,
   UpsertOAuthSessionRequestSchema,
   ValidateApiKeyRequestSchema,
@@ -227,6 +228,16 @@ export const ADMIN_TOOLS: AdminToolDefinition[] = [
       ),
   ),
   defineTool(
+    "metamcp_update_namespace_tools_status",
+    "Enable or disable several tools of a namespace at once. Also accepts (ACTIVE) or refuses (INACTIVE) tools waiting for a review.",
+    UpdateNamespaceToolsStatusRequestSchema,
+    async (principal, input) =>
+      namespacesImplementations.updateToolsStatus(
+        UpdateNamespaceToolsStatusRequestSchema.parse(input),
+        principal,
+      ),
+  ),
+  defineTool(
     "metamcp_update_namespace_tool_overrides",
     "Override tool name, title, description, or annotations in a namespace.",
     UpdateNamespaceToolOverridesRequestSchema,
@@ -238,7 +249,7 @@ export const ADMIN_TOOLS: AdminToolDefinition[] = [
   ),
   defineTool(
     "metamcp_refresh_namespace_tools",
-    "Re-sync tools from live MCP connections for a namespace.",
+    "Take over the tools the servers of a namespace listed last.",
     RefreshNamespaceToolsRequestSchema,
     async (principal, input) =>
       namespacesImplementations.refreshTools(

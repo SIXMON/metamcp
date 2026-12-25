@@ -21,12 +21,9 @@ export const mcpRequestAuditLogsImplementations = {
       const logs = await mcpRequestAuditLogsRepository.list({
         userId: principal.userId,
         includeAll: principal.isAdmin,
-        limit: input.limit,
-        offset: input.offset,
-        endpointName: input.endpointName,
-        apiKeyUuid: input.apiKeyUuid,
-        namespaceUuid: input.namespaceUuid,
-        status: input.status,
+        ...input,
+        from: input.from ? new Date(input.from) : undefined,
+        to: input.to ? new Date(input.to) : undefined,
       });
 
       return logs;

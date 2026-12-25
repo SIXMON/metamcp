@@ -1,0 +1,101 @@
+{
+  "toDeal": "À traiter",
+  "nothing": "Rien à traiter : vos serveurs répondent et vos clés sont valides.",
+  "loadError": "Cette page n'a pas pu être chargée : {{error}}",
+  "retry": "Réessayer",
+  "items": {
+    "server_error": "{{name}} ne répond pas",
+    "server_auth": "{{name}} demande une connexion",
+    "vulnerability": {
+      "one": "{{name}} a une faille connue",
+      "other": "{{name}} a {{count}} failles connues"
+    },
+    "tools_review": {
+      "one": "{{name}} : {{count}} outil attend votre validation",
+      "other": "{{name}} : {{count}} outils attendent votre validation"
+    },
+    "api_key_expiry": "La clé d'API {{name}} expire bientôt",
+    "api_key_expired": "La clé d'API {{name}} a expiré",
+    "update": {
+      "one": "{{count}} serveur a une mise à jour",
+      "other": "{{count}} serveurs ont une mise à jour"
+    }
+  },
+  "details": {
+    "since": "Dernier échec",
+    "fix": "La version {{version}} est disponible.",
+    "held": "Les clients ne les voient pas en attendant."
+  },
+  "severity": {
+    "low": "Gravité faible.",
+    "moderate": "Gravité moyenne.",
+    "medium": "Gravité moyenne.",
+    "high": "Gravité élevée.",
+    "critical": "Gravité critique."
+  },
+  "setup": {
+    "title": "Connectez votre premier client",
+    "text": "MetaMCP réunit vos serveurs MCP derrière une seule adresse, que Claude, Cursor ou un autre client utilise avec une clé.",
+    "shared": "Des endpoints sont partagés avec vous. Choisissez-en un, puis collez sa configuration dans votre client.",
+    "nothing": "Rien n'est encore partagé avec vous. Demandez à un administrateur l'accès à un serveur ou à un endpoint.",
+    "showEndpoints": "Voir la configuration",
+    "start": "Commencer",
+    "another": "Publier un autre serveur",
+    "done": "(fait)",
+    "steps": {
+      "server": "Un serveur MCP",
+      "endpoint": "Une adresse qui le publie",
+      "key": "Une clé pour le client",
+      "call": "Un premier outil appelé"
+    }
+  },
+  "wizard": {
+    "title": "Connecter un client",
+    "description": "D'un serveur MCP à une configuration à coller dans Claude, Cursor ou VS Code.",
+    "notAllowed": "Votre rôle ne permet pas de publier des serveurs. Demandez à un administrateur de partager un endpoint avec vous.",
+    "steps": {
+      "server": "Serveur",
+      "check": "Test",
+      "publish": "Adresse",
+      "connect": "Client"
+    },
+    "titles": {
+      "server": "Quel serveur ?",
+      "check": "Fonctionne-t-il ?",
+      "publish": "Donnez-lui une adresse",
+      "connect": "Configurez votre client"
+    },
+    "pickServer": "Choisissez un serveur déjà ajouté, ou ajoutez-en un autre.",
+    "addAnother": "Ajouter un autre serveur",
+    "catalogue": "Parcourir le catalogue",
+    "example": "Remplir avec un exemple",
+    "exampleHelp": "Celui-ci donne l'heure et convertit les fuseaux horaires. Il ne demande aucun compte.",
+    "addAndTest": "Ajouter et tester",
+    "testing": "MetaMCP se connecte à {{name}}. Le premier démarrage peut prendre une minute, le temps de télécharger son paquet.",
+    "works": {
+      "one": "{{name}} fonctionne et propose {{count}} outil",
+      "other": "{{name}} fonctionne et propose {{count}} outils"
+    },
+    "moreTools": {
+      "one": "et {{count}} autre",
+      "other": "et {{count}} autres"
+    },
+    "continue": "Continuer",
+    "editServer": "Modifier ses réglages",
+    "otherServer": "Choisir un autre serveur",
+    "signInHelp": "Connectez-vous depuis sa page, puis revenez ici pour refaire le test.",
+    "openServer": "Ouvrir sa page",
+    "serverGone": "Ce serveur n'existe plus, ou n'est plus partagé avec vous.",
+    "publishHelp": "MetaMCP crée un namespace qui contient ce serveur, un endpoint qui le publie, et une clé pour votre client. Vous pourrez ajouter d'autres serveurs au namespace ensuite.",
+    "name": "Nom",
+    "nameInvalid": "Utilisez seulement des lettres sans accent, des chiffres, des tirets et des tirets bas : le nom fait partie de l'adresse.",
+    "nameTaken": "« {{name}} » est déjà utilisé sur ce MetaMCP. Choisissez un autre nom.",
+    "publish": "Créer l'adresse",
+    "publishing": "Création…",
+    "keyHelp": "Elle est déjà dans la configuration ci-dessus. MetaMCP n'en garde qu'une empreinte : elle ne pourra plus être affichée.",
+    "waiting": "En attente du premier appel de votre client. Demandez-lui quelque chose que ce serveur sait faire.",
+    "called": "Votre client a appelé son premier outil : tout fonctionne.",
+    "finish": "Terminer",
+    "chooseTools": "Choisir les outils exposés"
+  }
+}

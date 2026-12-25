@@ -69,7 +69,9 @@
   "oauth": {
     "processingCallback": "正在处理 OAuth 回调...",
     "authorizationInProgress": "授权进行中...",
-    "redirecting": "重定向中..."
+    "redirecting": "重定向中...",
+    "callbackFailedTitle": "OAuth 授权失败",
+    "backToMcpServers": "返回 MCP 服务器"
   },
   "pagination": {
     "previous": "上一页",
@@ -77,6 +79,23 @@
     "page": "页",
     "of": "共",
     "goToPage": "转到第 {{page}} 页",
-    "morePages": "更多页面"
-  }
+    "morePages": "更多页面",
+    "previousPage": "转到上一页",
+    "nextPage": "转到下一页"
+  },
+  "sidebar": {
+    "title": "菜单",
+    "description": "MetaMCP 页面",
+    "toggle": "显示或隐藏菜单",
+    "skip": "跳到正文"
+  },
+  "theme": {
+    "label": "主题",
+    "light": "浅色",
+    "dark": "深色",
+    "system": "跟随系统"
+  },
+  "openMenu": "{{name}} 的操作",
+  "saving": "保存中…",
+  "saveChanges": "保存更改"
 }

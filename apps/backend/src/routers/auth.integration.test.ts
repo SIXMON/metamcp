@@ -18,6 +18,7 @@ import {
   vi,
 } from "vitest";
 
+import { codeFor } from "../test/authenticator-app";
 import {
   type FakeIdentity,
   FakeOidcProvider,
@@ -33,6 +34,12 @@ const ALICE: FakeIdentity = {
   email_verified: true,
   name: "Alice",
 };
+
+/** What must be there for the test to make sense. */
+function present<T>(value: T | null | undefined): T {
+  if (value == null) throw new Error("Nothing was found");
+  return value;
+}
 
 describe.skipIf(!hasDatabase)("Signing in (integration)", async () => {
   const provider = new FakeOidcProvider();
@@ -52,6 +59,7 @@ describe.skipIf(!hasDatabase)("Signing in (integration)", async () => {
   const { configService } = await import("../lib/config.service");
   const { groupsRepository } = await import("../db/repositories/groups.repo");
   const { adminImplementations } = await import("../trpc/admin.impl");
+  const { accountImplementations } = await import("../trpc/account.impl");
   const { initializeEnvironmentConfiguration } =
     await import("../lib/bootstrap.service");
 
@@ -565,6 +573,233 @@ describe.skipIf(!hasDatabase)("Signing in (integration)", async () => {
         await new Promise((resolve) => setTimeout(resolve, 200));
         expect(smtp.mails).toEqual([]);
       });
+    });
+
+    describe("with two-factor authentication", () => {
+      const post = async (
+        browser: ReturnType<typeof newBrowser>,
+        path: string,
+        body: object,
+      ) => {
+        const response = await browser.request(`/api/auth${path}`, body);
+        return {
+          status: response.status,
+          body: (await response.json()) as Record<string, unknown>,
+        };
+      };
+      const signIn = (browser: ReturnType<typeof newBrowser>) =>
+        post(browser, "/sign-in/email", credentials);
+
+      /** Bob, with a second factor set up in the browser returned */
+      async function setUp() {
+        await signUp();
+        const browser = newBrowser();
+        await signIn(browser);
+        const { id } = present(await browser.sessionUser());
+        const { body } = await post(browser, "/two-factor/enable", {
+          password: credentials.password,
+        });
+        const uri = String(body.totpURI);
+        await post(browser, "/two-factor/verify-totp", { code: codeFor(uri) });
+        return { browser, id, uri, codes: body.backupCodes as string[] };
+      }
+      const activityOf = async (userId: string) =>
+        (
+          await db
+            .select()
+            .from(schema.activityLogsTable)
+            .where(eq(schema.activityLogsTable.target_id, userId))
+            .orderBy(schema.activityLogsTable.created_at)
+        ).map(({ action, details }) =>
+          details.secondFactor
+            ? `${action} ${String(details.secondFactor)}`
+            : action,
+        );
+      const callerOf = async (browser: ReturnType<typeof newBrowser>) => {
+        const response = await browser.request("/api/auth/get-session");
+        const { user, session } = (await response.json()) as {
+          user: { id: string };
+          session: { id: string };
+        };
+        return {
+          principal: present(await accessService.getPrincipal(user.id)),
+          sessionId: session.id,
+        };
+      };
+
+      it("is not on until a first code is given", async () => {
+        await signUp();
+        const browser = newBrowser();
+        await signIn(browser);
+        expect(
+          (await post(browser, "/two-factor/enable", { password: "wrong" }))
+            .status,
+        ).toBe(400);
+        await post(browser, "/two-factor/enable", {
+          password: credentials.password,
+        });
+        // Whoever left the setup halfway still signs in
+        expect(await signsIn(credentials.email, credentials.password)).toBe(
+          true,
+        );
+      });
+
+      it("asks for a code after the password", async () => {
+        const { id, uri } = await setUp();
+        const browser = newBrowser();
+
+        const { body } = await signIn(browser);
+        expect(body).toMatchObject({
+          twoFactorRedirect: true,
+          twoFactorMethods: ["totp"],
+        });
+        expect(await browser.sessionUser()).toBeNull();
+
+        const wrong = await post(browser, "/two-factor/verify-totp", {
+          code: "000000",
+        });
+        expect(wrong.status).toBe(401);
+        expect(await browser.sessionUser()).toBeNull();
+
+        await post(browser, "/two-factor/verify-totp", { code: codeFor(uri) });
+        expect(await browser.sessionUser()).toMatchObject({ id });
+        expect(await activityOf(id)).toEqual([
+          "user.created",
+          // Signing up, then in
+          "auth.sign_in",
+          "auth.sign_in",
+          "user.two_factor_enabled",
+          "auth.sign_in app",
+        ]);
+      });
+
+      it("accepts each backup code once", async () => {
+        const { browser: first, codes } = await setUp();
+        const useCode = async () => {
+          const browser = newBrowser();
+          await signIn(browser);
+          await post(browser, "/two-factor/verify-backup-code", {
+            code: codes[0],
+          });
+          return browser.sessionUser();
+        };
+        expect(await useCode()).not.toBeNull();
+        expect(await useCode()).toBeNull();
+        expect(
+          await accountImplementations.get(await callerOf(first)),
+        ).toMatchObject({
+          twoFactorEnabled: true,
+          backupCodesLeft: codes.length - 1,
+        });
+      });
+
+      it("trusts a device until someone signs out everywhere else", async () => {
+        const { browser: first, id, uri } = await setUp();
+        const phone = newBrowser();
+        await signIn(phone);
+        await post(phone, "/two-factor/verify-totp", {
+          code: codeFor(uri),
+          trustDevice: true,
+        });
+        expect((await signIn(phone)).body.twoFactorRedirect).toBeUndefined();
+        expect((await activityOf(id)).at(-1)).toBe(
+          "auth.sign_in trusted_device",
+        );
+
+        await accountImplementations.revokeOthers(await callerOf(first));
+        expect(await first.sessionUser()).not.toBeNull();
+        expect(await phone.sessionUser()).toBeNull();
+        expect((await signIn(phone)).body.twoFactorRedirect).toBe(true);
+      });
+
+      it("is removed by an administrator for someone who lost everything", async () => {
+        const { id } = await setUp();
+        const root = present(await accessService.getPrincipal("root"));
+        await adminImplementations.users.resetTwoFactor({ id }, root);
+        expect(await signsIn(credentials.email, credentials.password)).toBe(
+          true,
+        );
+        expect(await activityOf(id)).toContain("user.two_factor_reset");
+      });
+
+      it("is turned off with the password", async () => {
+        const { browser, id } = await setUp();
+        await post(browser, "/two-factor/disable", {
+          password: credentials.password,
+        });
+        expect(await signsIn(credentials.email, credentials.password)).toBe(
+          true,
+        );
+        expect(await activityOf(id)).toContain("user.two_factor_disabled");
+      });
+
+      it("leaves SSO to the identity provider", async () => {
+        const { id } = await setUp();
+        await db
+          .update(schema.usersTable)
+          .set({ emailVerified: true })
+          .where(eq(schema.usersTable.id, id));
+        const browser = newBrowser();
+        await browser.signInWithSso({ ...ALICE, email: credentials.email });
+        expect(await browser.sessionUser()).toMatchObject({ id });
+      });
+
+      it("shows and ends the sessions of their owner only", async () => {
+        const { browser } = await setUp();
+        const caller = await callerOf(browser);
+        const { sessions } = await accountImplementations.get(caller);
+        // The one made by signing up is still open
+        const others = sessions.filter((session) => !session.current);
+        expect(others).toHaveLength(sessions.length - 1);
+
+        const root = present(await accessService.getPrincipal("root"));
+        await accountImplementations.revokeSession(
+          { id: others[0].id },
+          { principal: root, sessionId: "none" },
+        );
+        expect((await accountImplementations.get(caller)).sessions).toEqual(
+          sessions,
+        );
+        await accountImplementations.revokeSession(
+          { id: others[0].id },
+          caller,
+        );
+        expect(
+          (await accountImplementations.get(caller)).sessions,
+        ).toHaveLength(sessions.length - 1);
+        await expect(
+          accountImplementations.revokeSession(
+            { id: caller.sessionId },
+            caller,
+          ),
+        ).rejects.toThrow("Sign out");
+      });
+    });
+
+    it("records a changed password", async () => {
+      await signUp();
+      const browser = newBrowser();
+      await browser.request("/api/auth/sign-in/email", credentials);
+      const { id } = present(await browser.sessionUser());
+      const change = async (currentPassword: string) =>
+        (
+          await browser.request("/api/auth/change-password", {
+            currentPassword,
+            newPassword: "another-test-password",
+          })
+        ).status;
+      expect(await change("wrong-password")).toBe(400);
+      expect(await change(credentials.password)).toBe(200);
+      expect(await signsIn(credentials.email, "another-test-password")).toBe(
+        true,
+      );
+      const changes = await db
+        .select()
+        .from(schema.activityLogsTable)
+        .where(eq(schema.activityLogsTable.target_id, id));
+      expect(
+        changes.filter(({ action }) => action === "user.password_changed"),
+      ).toHaveLength(1);
     });
 
     it("refuses everything when only SSO is allowed", async () => {

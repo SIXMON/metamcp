@@ -33,7 +33,6 @@ import type { ServerParameters } from "@repo/zod-types";
 import logger from "@/utils/logger";
 
 import { namespacesRepository } from "../../db/repositories/namespaces.repo";
-import { toolsRepository } from "../../db/repositories/tools.repo";
 import { accessService } from "../access/access.service";
 import { isServerAllowedInNamespace } from "../access/namespace-composition";
 import { getAdminToolsContext } from "../admin-mcp/admin-session-context";
@@ -54,6 +53,7 @@ import {
   createFilterListToolsMiddleware,
 } from "./metamcp-middleware/filter-tools.functional";
 import {
+  CallerContext,
   CallToolHandler,
   compose,
   ListToolsHandler,
@@ -64,67 +64,24 @@ import { resolveToolIdentity } from "./metamcp-middleware/tool-identity";
 import {
   createToolOverridesCallToolMiddleware,
   createToolOverridesListToolsMiddleware,
-  mapOverrideNameToOriginal,
 } from "./metamcp-middleware/tool-overrides.functional";
 import { collectPages } from "./pagination";
 import { listAllTools, serverSnapshots } from "./server-snapshots";
 import { parseToolName } from "./tool-name-parser";
-import { toolsSyncCache } from "./tools-sync-cache";
+import {
+  CALL_TOOL,
+  SEARCH_TOOL,
+  searchResult,
+  targetOf,
+  toolSearchTools,
+} from "./tool-search";
+import { syncServerTools } from "./tool-sync";
 import {
   callUpstreamTool,
   upstreamMeta,
   upstreamRequestOptions,
 } from "./upstream-call";
 import { sanitizeName } from "./utils";
-
-/**
- * Filter out tools that are overrides of existing tools to prevent duplicates in database
- * Uses the existing tool overrides cache for optimal performance
- */
-async function filterOutOverrideTools(
-  tools: Tool[],
-  namespaceUuid: string,
-  serverName: string,
-): Promise<Tool[]> {
-  if (!tools || tools.length === 0) {
-    return tools;
-  }
-
-  const filteredTools: Tool[] = [];
-
-  await Promise.allSettled(
-    tools.map(async (tool) => {
-      try {
-        // Check if this tool name is actually an override name for an existing tool
-        // by using the existing mapOverrideNameToOriginal function
-        const fullToolName = `${sanitizeName(serverName)}__${tool.name}`;
-        const originalName = await mapOverrideNameToOriginal(
-          fullToolName,
-          namespaceUuid,
-        );
-
-        // If the original name is different from the current name,
-        // this tool is an override and should be filtered out
-        if (originalName !== fullToolName) {
-          // This is an override, skip it (don't save to database)
-          return;
-        }
-
-        // This is not an override, include it
-        filteredTools.push(tool);
-      } catch (error) {
-        logger.error(
-          `Error checking if tool ${tool.name} is an override:`,
-          error,
-        );
-        // On error, include the tool (fail-safe behavior)
-        filteredTools.push(tool);
-      }
-    }),
-  );
-
-  return filteredTools;
-}
 
 /** One server's part of an aggregated list. */
 interface ServerItems<T> {
@@ -179,7 +136,7 @@ export const createRequestHandlers = (
   sessionId: string,
   includeInactiveServers: boolean = false,
   clientRequestHeaders?: Record<string, string>,
-  requestContext?: Pick<MetaMCPHandlerContext, "endpointName" | "auth">,
+  requestContext?: CallerContext,
 ) => {
   // Routing tables, filled by the lists: which server a client-visible tool,
   // prompt or resource belongs to. They remember servers, not connections:
@@ -306,7 +263,9 @@ export const createRequestHandlers = (
       namespaceUuid,
     );
     if (client) {
-      serverSnapshots.refreshInBackground(params, client);
+      serverSnapshots.refreshInBackground(params, client, (tools) =>
+        syncServerTools(params, tools),
+      );
     }
     return client;
   };
@@ -453,40 +412,6 @@ export const createRequestHandlers = (
     return lists.filter((entry) => entry !== undefined);
   };
 
-  /** Stores the tools a server lists, when they changed. */
-  const syncTools = async (
-    params: ServerParameters,
-    tools: Tool[],
-  ): Promise<void> => {
-    try {
-      if (!toolsSyncCache.hasChanged(params.uuid, tools)) {
-        return;
-      }
-      // Original names only (never override names)
-      const toolsToSave = await filterOutOverrideTools(
-        tools,
-        namespaceUuid,
-        params.name,
-      );
-      if (toolsToSave.length === 0) {
-        return;
-      }
-      // Tools come straight from the upstream server here (not from a
-      // client), so no per-user check applies.
-      await toolsRepository.syncTools({
-        tools: toolsToSave,
-        mcpServerUuid: params.uuid,
-      });
-      // Update cache once stored (a failed write is retried)
-      toolsSyncCache.update(params.uuid, tools);
-    } catch (error) {
-      logger.error(
-        `Error syncing tools to database for server ${params.name}:`,
-        error,
-      );
-    }
-  };
-
   /** The tools of a server, recorded for the sessions to come. */
   const listToolsOf = async (
     active: ConnectedClient,
@@ -494,10 +419,10 @@ export const createRequestHandlers = (
   ): Promise<Tool[]> => {
     const epoch = serverSnapshots.epoch(params.uuid);
     const tools = await listAllTools(active);
-    void serverSnapshots.record(params, active, tools, epoch);
     if (epoch === serverSnapshots.epoch(params.uuid)) {
-      await syncTools(params, tools);
+      await syncServerTools(params, tools);
     }
+    void serverSnapshots.record(params, active, tools, epoch);
     return tools;
   };
 
@@ -669,20 +594,28 @@ export const createRequestHandlers = (
     }),
   )(originalCallToolHandler);
 
+  /** Every tool this client may call. */
+  const listTools: ListToolsHandler = async (request, context) => {
+    const result = await listToolsWithMiddleware(request, context);
+    const adminContext = getAdminToolsContext(sessionId);
+
+    if (adminContext?.enabled && adminContext.userId) {
+      // Re-resolved on every listing: tools reflect the caller's current role.
+      const principal = await accessService.getPrincipal(adminContext.userId);
+      if (principal) {
+        result.tools.push(...getAdminToolsForMcp(principal));
+      }
+    }
+
+    return result;
+  };
+
   const listToolsHandler = tracked(
     async (request: ListToolsRequest, context) => {
-      const result = await listToolsWithMiddleware(request, context);
-      const adminContext = getAdminToolsContext(sessionId);
-
-      if (adminContext?.enabled && adminContext.userId) {
-        // Re-resolved on every listing: tools reflect the caller's current role.
-        const principal = await accessService.getPrincipal(adminContext.userId);
-        if (principal) {
-          result.tools.push(...getAdminToolsForMcp(principal));
-        }
-      }
-
-      return result;
+      const result = await listTools(request, context);
+      return requestContext?.toolSearch
+        ? { ...result, tools: toolSearchTools(result.tools) }
+        : result;
     },
   );
 
@@ -704,12 +637,25 @@ export const createRequestHandlers = (
     );
   });
 
-  const callToolHandler = tracked(async (request: CallToolRequest, context) => {
-    if (isExposedAdminToolName(request.params.name)) {
-      return await callAdminToolWithAudit(request, context);
-    }
+  const callTool: CallToolHandler = (request, context) =>
+    isExposedAdminToolName(request.params.name)
+      ? callAdminToolWithAudit(request, context)
+      : callToolWithMiddleware(request, context);
 
-    return await callToolWithMiddleware(request, context);
+  const callToolHandler = tracked(async (request: CallToolRequest, context) => {
+    if (requestContext?.toolSearch) {
+      if (request.params.name === SEARCH_TOOL) {
+        const { tools } = await listTools({ method: "tools/list" }, context);
+        return searchResult(tools, request.params.arguments);
+      }
+      if (request.params.name === CALL_TOOL) {
+        const target = targetOf(request);
+        return "refusal" in target
+          ? target.refusal
+          : await callTool(target.request, context);
+      }
+    }
+    return await callTool(request, context);
   });
 
   const listPrompts = async (meta?: RequestMeta): Promise<Prompt[]> => {
@@ -924,7 +870,7 @@ export const createServer = async (
   sessionId: string,
   includeInactiveServers: boolean = false,
   clientRequestHeaders?: Record<string, string>,
-  requestContext?: Pick<MetaMCPHandlerContext, "endpointName" | "auth">,
+  requestContext?: CallerContext,
 ) => {
   const namespace = await namespacesRepository.findByUuid(namespaceUuid);
   const { handlers, cleanup } = createRequestHandlers(

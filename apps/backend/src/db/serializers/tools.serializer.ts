@@ -12,6 +12,7 @@ type DatabaseTool = {
   created_at: Date;
   updated_at: Date;
   mcp_server_uuid: string;
+  annotations?: Record<string, unknown> | null;
 };
 
 export class ToolsSerializer {
@@ -24,6 +25,7 @@ export class ToolsSerializer {
       created_at: dbTool.created_at.toISOString(),
       updated_at: dbTool.updated_at.toISOString(),
       mcp_server_uuid: dbTool.mcp_server_uuid,
+      annotations: dbTool.annotations,
     };
   }
 

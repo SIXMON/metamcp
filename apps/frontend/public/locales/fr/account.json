@@ -1,0 +1,105 @@
+{
+  "title": "Mon compte",
+  "loadError": "Votre compte n'a pas pu être chargé : {{error}}",
+  "password": {
+    "title": "Mot de passe",
+    "description": "Pour vous connecter à MetaMCP avec votre adresse e-mail.",
+    "change": "Changer le mot de passe",
+    "current": "Mot de passe actuel",
+    "keys": "Vos clés d'API continuent de fonctionner.",
+    "changed": "Mot de passe changé",
+    "signOutOthersHelp": "Conseillé si quelqu'un a pu connaître l'ancien. Les clients MCP connectés à MetaMCP devront se reconnecter."
+  },
+  "twoFactor": {
+    "title": "Double authentification",
+    "description": "Un code de votre téléphone est demandé après le mot de passe. Quelqu'un qui trouve votre mot de passe ne peut pas se connecter avec lui seul.",
+    "on": "Activée",
+    "off": "Désactivée",
+    "ssoOnly": "Vous vous connectez par votre organisation : la double authentification se règle chez elle.",
+    "ssoToo": "Aucun code n'est demandé quand vous passez par votre organisation, qui vérifie elle-même qui vous êtes.",
+    "codesLeft": {
+      "one": "{{count}} code de secours restant",
+      "other": "{{count}} codes de secours restants"
+    },
+    "enable": "Activer la double authentification",
+    "disable": "Désactiver la double authentification",
+    "renewCodes": "Obtenir de nouveaux codes de secours",
+    "enableHelp": "Il vous faut une application d'authentification sur votre téléphone, comme Google Authenticator, Microsoft Authenticator ou 2FAS. Confirmez d'abord votre mot de passe.",
+    "disableHelp": "Votre mot de passe suffira pour se connecter. Confirmez-le pour continuer.",
+    "renewCodesHelp": "Les codes que vous avez cesseront de fonctionner. Confirmez votre mot de passe pour continuer.",
+    "continue": "Continuer",
+    "scan": "Scannez ce code avec votre application d'authentification, puis saisissez les 6 chiffres qu'elle affiche.",
+    "qrCode": "QR code pour ajouter MetaMCP à une application d'authentification",
+    "cannotScan": "Je ne peux pas le scanner",
+    "appCode": "Code à 6 chiffres",
+    "backupCode": "Code de secours",
+    "enabled": "La double authentification est activée",
+    "disabled": "La double authentification est désactivée",
+    "codesTitle": "Gardez ces codes de secours",
+    "codesHelp": "Chacun remplace une fois un code de votre téléphone, si vous le perdez. Ils ne seront plus affichés : mettez-les par exemple dans un gestionnaire de mots de passe.",
+    "copyCodes": "Copier les codes de secours",
+    "downloadCodes": "Télécharger",
+    "codesKept": "Je les ai gardés",
+    "signInTitle": "Saisissez votre code",
+    "signInApp": "Ouvrez votre application d'authentification : elle affiche un code à 6 chiffres pour MetaMCP.",
+    "signInBackup": "Saisissez un des codes gardés à l'activation de la double authentification. Il ne marche qu'une fois.",
+    "trustDevice": "Ne plus demander de code sur cet appareil pendant 30 jours",
+    "useBackup": "Utiliser un code de secours",
+    "useApp": "Utiliser l'application d'authentification"
+  },
+  "access": {
+    "title": "Appareils et applications connectés",
+    "description": "Les navigateurs connectés à MetaMCP, et les clients MCP qui se sont connectés sans clé d'API. Si vous n'en reconnaissez pas un, déconnectez-le et changez votre mot de passe.",
+    "browserOn": "{{browser}} sur {{system}}",
+    "unknownDevice": "Appareil inconnu",
+    "thisOne": "Cet appareil",
+    "lastUsed": "Dernière utilisation",
+    "clientSince": "Client MCP, connecté",
+    "signOut": "Déconnecter",
+    "signOutOf": "Déconnecter {{name}}",
+    "signOutOthers": "Déconnecter partout ailleurs",
+    "signedOut": "Déconnexion effectuée"
+  },
+  "alerts": {
+    "title": "Alertes",
+    "description": "MetaMCP vous écrit une fois par problème, pour les serveurs, namespaces et clés dont vous êtes responsable.",
+    "kinds": "Me prévenir quand",
+    "kind": {
+      "server_error": "un serveur ne répond pas",
+      "server_auth": "un serveur refuse les identifiants de MetaMCP",
+      "vulnerability": "une faille connue touche la version utilisée",
+      "update": "une nouvelle version est disponible",
+      "tools_review": "des outils nouveaux ou modifiés attendent une validation",
+      "api_key_expiry": "une clé d'API va expirer"
+    },
+    "mail": "Par e-mail",
+    "mailHelp": "À {{email}}.",
+    "mailUnavailable": "Ce MetaMCP ne peut pas envoyer d'e-mails : un administrateur doit définir SMTP_URL.",
+    "webhook": "Adresse du webhook",
+    "webhookHelp": "Slack, Discord, Microsoft Teams, ou toute adresse qui accepte du JSON. Conservée chiffrée.",
+    "webhookRemove": "Retirer",
+    "saveError": "La modification n'a pas été enregistrée",
+    "test": "Envoyer une alerte de test",
+    "testing": "Envoi…",
+    "testFailed": "Le test n'a pas été envoyé",
+    "nowhere": "Activez les e-mails ou ajoutez un webhook pour recevoir des alertes.",
+    "sent": {
+      "mail": "E-mail envoyé : regardez votre boîte de réception.",
+      "webhook": "Le webhook a accepté l'alerte."
+    },
+    "notSent": {
+      "mail": "E-mail non envoyé : {{error}}",
+      "webhook": "Webhook non joint : {{error}}"
+    }
+  },
+  "errors": {
+    "INVALID_PASSWORD": "Ce n'est pas votre mot de passe actuel.",
+    "INVALID_CODE": "Code incorrect. L'application en affiche un nouveau toutes les 30 secondes : vérifiez que votre téléphone est à l'heure.",
+    "INVALID_BACKUP_CODE": "Code de secours incorrect, ou déjà utilisé.",
+    "INVALID_TWO_FACTOR_COOKIE": "Le délai est dépassé. Saisissez de nouveau votre mot de passe.",
+    "TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE": "Trop de codes incorrects. Saisissez de nouveau votre mot de passe.",
+    "ACCOUNT_TEMPORARILY_LOCKED": "Trop de codes incorrects : aucun code n'est accepté pendant 15 minutes.",
+    "tooMany": "Trop de tentatives. Attendez une minute, puis réessayez.",
+    "generic": "Cela n'a pas fonctionné. Réessayez."
+  }
+}

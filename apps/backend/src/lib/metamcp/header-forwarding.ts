@@ -136,7 +136,7 @@ export function mergeHeaders(
  * Servers with forward_headers configured cannot use idle/pooled connections.
  */
 export function serverRequiresForwardedHeaders(
-  params: ServerParameters,
+  params: Pick<ServerParameters, "forward_headers">,
 ): boolean {
   return (
     !!params.forward_headers &&

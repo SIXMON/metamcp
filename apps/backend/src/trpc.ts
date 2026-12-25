@@ -2,8 +2,8 @@ import type { BaseContext } from "@repo/trpc";
 import type { AccessPrincipal } from "@repo/zod-types";
 import type { Request, Response } from "express";
 
-import { auth, type Session, type User } from "./auth";
-import { accessService } from "./lib/access/access.service";
+import type { Session, User } from "./auth";
+import { type WebSession, webSessionOf } from "./lib/access/web-session";
 import logger from "./utils/logger";
 
 // Extend the base context with Express request/response and auth data
@@ -23,59 +23,13 @@ export const createContext = async ({
   req: Request;
   res: Response;
 }): Promise<Context> => {
-  let user: User | undefined;
-  let session: Session | undefined;
-  let principal: AccessPrincipal | undefined;
-
+  let found: WebSession | null = null;
   try {
-    // Check if we have cookies in the request
-    if (req.headers.cookie) {
-      // Create a proper Request object for better-auth
-      const sessionUrl = new URL(
-        "/api/auth/get-session",
-        `http://${req.headers.host}`,
-      );
-
-      const headers = new Headers();
-      headers.set("cookie", req.headers.cookie);
-
-      const sessionRequest = new Request(sessionUrl.toString(), {
-        method: "GET",
-        headers,
-      });
-
-      const sessionResponse = await auth.handler(sessionRequest);
-
-      if (sessionResponse.ok) {
-        const sessionData = (await sessionResponse.json()) as {
-          user?: User;
-          session?: Session;
-        };
-
-        if (sessionData?.user && sessionData?.session) {
-          // Disabled or deleted users resolve to no principal and are
-          // therefore treated as anonymous by every procedure.
-          const resolved = await accessService.getPrincipal(
-            sessionData.user.id,
-          );
-          if (resolved) {
-            user = sessionData.user;
-            session = sessionData.session;
-            principal = resolved;
-          }
-        }
-      }
-    }
+    found = await webSessionOf(req);
   } catch (error) {
     // Log error but don't throw - we want to allow unauthenticated requests
     logger.error("Error getting session in tRPC context:", error);
   }
 
-  return {
-    req,
-    res,
-    user,
-    session,
-    principal,
-  };
+  return { req, res, ...found };
 };

@@ -18,5 +18,8 @@
   "sso": "Authentification unique",
   "activity": "Journal d'activité",
   "updates": "Mises à jour",
-  "usage": "Statistiques d'usage"
+  "usage": "Statistiques d'usage",
+  "home": "Accueil",
+  "account": "Mon compte",
+  "accountMenu": "Compte de {{name}}"
 }

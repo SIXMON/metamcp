@@ -71,6 +71,10 @@ export const createAdminRouter = (implementations: {
       z.infer<typeof UserIdRequestSchema>,
       AdminMutationResponse
     >;
+    resetTwoFactor: Impl<
+      z.infer<typeof UserIdRequestSchema>,
+      AdminMutationResponse
+    >;
     delete: Impl<
       z.infer<typeof DeleteUserRequestSchema>,
       AdminMutationResponse
@@ -166,6 +170,12 @@ export const createAdminRouter = (implementations: {
         .output(AdminMutationResponseSchema)
         .mutation(({ input, ctx }) =>
           implementations.users.revokeSessions(input, ctx.principal),
+        ),
+      resetTwoFactor: adminProcedure
+        .input(UserIdRequestSchema)
+        .output(AdminMutationResponseSchema)
+        .mutation(({ input, ctx }) =>
+          implementations.users.resetTwoFactor(input, ctx.principal),
         ),
       delete: adminProcedure
         .input(DeleteUserRequestSchema)

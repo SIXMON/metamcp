@@ -1,0 +1,536 @@
+{
+  "eyebrow": "系统管理",
+  "users": {
+    "title": "用户",
+    "description": "所有可以登录 MetaMCP 的人员：他们的角色、用户组、登录方式以及拥有的资源。",
+    "add": "添加用户",
+    "addTitle": "添加用户",
+    "addDescription": "使用邮箱和密码创建账户。通过 SSO 登录的用户会自动创建。",
+    "name": "姓名",
+    "email": "邮箱",
+    "initialPassword": "初始密码",
+    "passwordHelp": "至少 8 个字符。请通过安全方式告知用户：用户登录后可以自行更改。",
+    "baseRole": "基础角色",
+    "groups": "用户组",
+    "create": "创建用户",
+    "creating": "创建中…",
+    "created": "{{name}} 现在可以登录了",
+    "createError": "无法创建用户",
+    "searchPlaceholder": "按姓名或邮箱搜索",
+    "stats": {
+      "total": "全部用户",
+      "disabled": "已停用"
+    },
+    "filters": {
+      "role": "按角色筛选",
+      "status": "按状态筛选",
+      "group": "按用户组筛选",
+      "allRoles": "全部角色",
+      "allStatuses": "全部状态",
+      "allGroups": "全部用户组"
+    },
+    "status": {
+      "active": "正常",
+      "disabled": "已停用"
+    },
+    "columns": {
+      "user": "用户",
+      "role": "角色",
+      "groups": "用户组",
+      "signIn": "登录方式",
+      "lastSeen": "最近活动",
+      "actions": "操作"
+    },
+    "signIn": {
+      "password": "邮箱和密码",
+      "sso": "单点登录",
+      "ssoWith": "单点登录（{{providers}}）"
+    },
+    "viaGroup": "来自用户组",
+    "never": "从未",
+    "count": {
+      "other": "{{count}} 个用户"
+    },
+    "previousPage": "上一页",
+    "nextPage": "下一页",
+    "empty": {
+      "title": "没有匹配的用户",
+      "description": "请尝试其他搜索条件或清除筛选。"
+    },
+    "actionsFor": "{{name}} 的操作",
+    "changeRole": "基础角色",
+    "roleUpdated": "角色已更新",
+    "updateError": "无法更新用户",
+    "resetPassword": "重置密码",
+    "addPassword": "添加密码",
+    "resetPasswordTitle": "设置新密码",
+    "resetPasswordDescription": "{{name}} 将在所有设备上退出登录，之后使用邮箱登录时需要此密码。",
+    "resetPasswordHelp": "至少 8 个字符。",
+    "newPassword": "新密码",
+    "setPassword": "设置密码",
+    "passwordUpdated": "密码已更新。现有会话已退出登录。",
+    "passwordError": "无法更新密码",
+    "revokeSessions": "在所有设备上退出登录",
+    "sessionsRevoked": "所有会话均已退出登录",
+    "disable": "停用账户",
+    "enable": "启用账户",
+    "disableHelp": "停用会使该用户退出登录、撤销其 MCP OAuth 令牌并暂停其 API 密钥。所有内容都会保留，重新启用账户后即可恢复。",
+    "delete": "删除用户",
+    "deleting": "删除中…",
+    "deleted": "{{name}} 已删除",
+    "deleteError": "无法删除用户",
+    "deleteTitle": "删除 {{name}}？",
+    "deleteDescription": "此操作无法撤消。建议改为停用账户：停用会保留所有内容，并且可以恢复。",
+    "noOwnedResources": "此用户不拥有任何 MCP 服务器、命名空间或端点。",
+    "deleteKeysNote": {
+      "other": "其 {{count}} 个 API 密钥将被删除。"
+    },
+    "transfer": {
+      "legend": "如何处理其 {{servers}} 个 MCP 服务器、{{namespaces}} 个命名空间和 {{endpoints}} 个端点？",
+      "organization": "移交给组织",
+      "organizationHelp": "推荐。由管理员管理，现有共享继续有效。",
+      "user": "移交给其他用户",
+      "userHelp": "所选用户将成为所有者。",
+      "delete": "一并删除",
+      "deleteHelp": "所有使用过这些端点的人都将无法继续使用。",
+      "choose": "选择用户"
+    },
+    "resources": {
+      "mcpServers": "MCP 服务器",
+      "namespaces": "命名空间",
+      "endpoints": "端点",
+      "apiKeys": "API 密钥"
+    },
+    "details": {
+      "role": "角色",
+      "baseRoleHelp": "除非某个用户组授予更高角色，否则以基础角色为准。",
+      "elevated": "实际角色：{{role}}，由 {{groups}} 授予。只有当其退出这些用户组后，基础角色才会生效。",
+      "groups": "用户组",
+      "noGroups": "不属于任何用户组。",
+      "identityProvider": "身份提供商",
+      "syncedAt": "用户组接收时间：{{time}}",
+      "neverSynced": "尚未通过 SSO 登录过。",
+      "noExternalGroups": "身份提供商未发送任何用户组。",
+      "resources": "拥有的资源",
+      "actions": "账户"
+    },
+    "twoFactor": "双重身份验证",
+    "resetTwoFactor": "移除双重身份验证",
+    "resetTwoFactorHelp": "在重新设置之前，{{name}} 将仅凭密码登录。仅当用户同时丢失了手机和备用码、并且您已确认请求者身份时才执行此操作。",
+    "twoFactorReset": "双重身份验证已移除"
+  },
+  "groups": {
+    "title": "用户组",
+    "description": "将人员编组，为他们授予角色以及对 MCP 服务器和命名空间的访问权限。用户组可以根据您的身份提供商自动填充。",
+    "create": "创建用户组",
+    "createTitle": "创建用户组",
+    "editTitle": "编辑用户组",
+    "formDescription": "成员将获得下面的角色（如有）以及共享给该用户组的所有内容。",
+    "name": "名称",
+    "descriptionLabel": "描述",
+    "grantedRole": "授予成员的角色",
+    "grantedRoleHelp": "成员至少拥有此角色。可用于授予整个团队编辑者权限，或将某个 IdP 组映射为管理员。",
+    "adminsRoleLocked": "Administrators 组的成员始终是管理员。",
+    "noRole": "无角色",
+    "noRoleHelp": "成员保留自己的角色；该用户组仅用于共享。",
+    "idpGroups": "身份提供商组",
+    "idpGroupsPlaceholder": "例如 metamcp-admins 或 /engineering/*",
+    "idpGroupsHelp": "每次 SSO 登录时，groups 声明中包含任一这些值的用户将加入此用户组。不区分大小写，* 为通配符。",
+    "removeMapping": "移除 {{tag}}",
+    "systemNameLocked": "系统用户组无法重命名。",
+    "save": "保存",
+    "saved": "用户组已保存",
+    "saveError": "无法保存用户组",
+    "created": "用户组“{{name}}”已创建",
+    "searchPlaceholder": "搜索用户组或 IdP 映射",
+    "system": "系统",
+    "systemGroups": "系统用户组",
+    "customGroups": "您的用户组",
+    "noDescription": "无描述",
+    "allUsers": "全部用户",
+    "memberCount": {
+      "other": "{{count}} 名成员"
+    },
+    "shareCount": {
+      "other": "{{count}} 项共享"
+    },
+    "empty": {
+      "title": "还没有用户组",
+      "description": "为您的团队创建用户组，与其共享命名空间，并将其映射到身份提供商，使成员关系保持同步。"
+    },
+    "back": "全部用户组",
+    "notFound": "此用户组已不存在。",
+    "membersGet": "成员获得",
+    "edit": "编辑",
+    "more": "更多操作",
+    "delete": "删除用户组",
+    "deleteTitle": "删除“{{name}}”？",
+    "deleteDescription": "成员将失去此用户组授予的角色和访问权限。资源不会被删除。",
+    "deleted": "用户组已删除",
+    "deleteError": "无法删除用户组",
+    "tabs": {
+      "members": "成员",
+      "idp": "身份提供商",
+      "access": "访问权限"
+    },
+    "membersSummary": {
+      "other": "{{count}} 名成员，其中 {{oidc}} 名从 SSO 同步"
+    },
+    "addMembers": "添加成员",
+    "addMembersTitle": "向 {{name}} 添加成员",
+    "addMembersDescription": "在此添加的成员即使身份提供商未发送该用户组，也会保留在组中。",
+    "candidates": "用户",
+    "addSelected": {
+      "other": "添加 {{count}} 名成员"
+    },
+    "membersAdded": {
+      "other": "已添加 {{count}} 名成员"
+    },
+    "membersError": "无法更新成员",
+    "memberRemoved": "成员已移除",
+    "removeMember": "将 {{name}} 从用户组中移除",
+    "noMembers": "还没有成员",
+    "noMembersSso": "成员通过 SSO 登录后会显示在这里，也可以手动添加。",
+    "noMembersManual": "手动添加人员，或映射身份提供商组以自动填充。",
+    "oidcRemovalNote": "当身份提供商不再发送该用户组时，SSO 成员会自动移除。在此移除仅在其下次登录之前有效。",
+    "everyoneMembersTitle": "所有用户都是成员",
+    "everyoneMembersDescription": "使用此用户组可将命名空间或服务器共享给整个组织，包括以后加入的人员。",
+    "everyoneNoMapping": "所有用户本就属于“Everyone”，因此无法将其映射到身份提供商组。",
+    "mappingIntro": "每次 SSO 登录时，这些值会与 ID 令牌中的“{{claim}}”声明进行比较。",
+    "examples": {
+      "exact": "精确的组名",
+      "wildcard": "所有 Keycloak 子组",
+      "guid": "Entra ID 组的对象 ID"
+    },
+    "oidcNotConfigured": "尚未配置 OIDC 提供商：启用单点登录后映射才会生效。",
+    "reset": "重置",
+    "saveMappings": "保存映射",
+    "mappingsSaved": "映射已保存。将在每个用户下次登录时生效。",
+    "testerIntro": "粘贴某个用户的用户组（每行一个），检查该用户是否会加入此用户组。",
+    "saveBeforeTest": "请先保存更改再进行测试。",
+    "testMatched": "会加入此用户组（匹配项：{{values}}）。",
+    "testNotMatched": "不会加入此用户组。",
+    "noShares": "没有任何内容共享给此用户组",
+    "noSharesDescription": "打开某个 MCP 服务器或命名空间，使用“共享”为此用户组授予访问权限。"
+  },
+  "roles": {
+    "title": "角色与权限",
+    "description": "选择编辑者和查看者可以执行的操作。管理员始终可以执行所有操作。",
+    "matrixTitle": "权限",
+    "matrixDescription": "更改会立即应用于拥有该角色的所有用户。",
+    "capability": "权限",
+    "adminAlways": "管理员始终允许",
+    "highRisk": "高风险",
+    "sections": {
+      "servers": "MCP 服务器",
+      "publishing": "命名空间、端点与共享",
+      "usage": "使用"
+    },
+    "capabilities": {
+      "mcp_servers": {
+        "create": {
+          "label": "添加远程 MCP 服务器",
+          "description": "连接 SSE 和 Streamable HTTP 服务器，以及导入服务器配置。"
+        },
+        "create_stdio": {
+          "label": "添加和编辑 STDIO 服务器",
+          "description": "STDIO 服务器在 MetaMCP 主机上运行命令：这等同于 shell 访问权限。从注册表安装服务器也需要此权限。"
+        }
+      },
+      "namespaces": {
+        "create": {
+          "label": "创建命名空间",
+          "description": "将自己可使用的 MCP 服务器组合到自己的命名空间中。"
+        }
+      },
+      "endpoints": {
+        "create": {
+          "label": "创建端点",
+          "description": "将自己管理的命名空间发布为 MCP、SSE 和 OpenAPI 端点（始终需要身份验证）。"
+        }
+      },
+      "resources": {
+        "share": {
+          "label": "与他人共享",
+          "description": "将自己管理的资源共享给其他人员、用户组或整个组织。"
+        }
+      },
+      "api_keys": {
+        "create": {
+          "label": "创建 API 密钥",
+          "description": "供 MCP 客户端连接到其可用端点的个人密钥。"
+        }
+      },
+      "inspector": {
+        "use": {
+          "label": "使用 MCP 检查器",
+          "description": "在 Web 界面中浏览和调用共享给自己的服务器和命名空间的工具。能编辑服务器或命名空间的人员始终可以测试它。"
+        }
+      }
+    },
+    "toggleLabel": "{{role}}的“{{capability}}”权限",
+    "restoreDefaults": "恢复默认值",
+    "unsaved": "您有未保存的更改。",
+    "discard": "放弃",
+    "save": "保存更改",
+    "saved": "权限已保存",
+    "saveError": "无法保存权限",
+    "defaultRole": {
+      "title": "新用户的角色",
+      "description": "赋予此后创建的每个账户（邮箱注册、SSO 或管理员创建）。",
+      "help": "从身份提供商映射的用户组可以在登录时授予更高角色。"
+    },
+    "defaultRoleSaved": "默认角色已更新",
+    "adminOnly": {
+      "title": "始终仅限管理员",
+      "users": "管理用户、用户组、角色和单点登录",
+      "settings": "服务器设置和注册开关",
+      "logs": "实时日志和所有用户的审计日志",
+      "organisation": "组织拥有的资源和组织 API 密钥",
+      "openEndpoints": "无需身份验证的端点",
+      "adminTools": "端点上的 MetaMCP 管理工具"
+    }
+  },
+  "sso": {
+    "title": "单点登录",
+    "description": "使用户组和角色与您的身份提供商 (OIDC) 保持同步。",
+    "configured": "OIDC 已配置",
+    "providerId": "提供商",
+    "notConfigured": "OIDC 未配置",
+    "notConfiguredHelp": "设置 OIDC_CLIENT_ID、OIDC_CLIENT_SECRET 和 OIDC_DISCOVERY_URL 以启用单点登录。在此期间您可以先准备用户组映射。",
+    "flow": {
+      "title": "角色分配方式",
+      "step1": "IdP 发送用户组",
+      "step1Help": "每次登录时从 ID 令牌的“{{claim}}”声明中读取。",
+      "step2": "匹配用户组",
+      "step2Help": "每个 MetaMCP 用户组列出其接受的 IdP 值。",
+      "step3": "随之确定角色和访问权限",
+      "step3Help": "用户获得其所在用户组中最高的角色，以及共享给这些组的所有内容。"
+    },
+    "settings": "同步",
+    "groupsClaim": "用户组声明",
+    "groupsClaimHelp": "通常为“groups”。嵌套声明请使用点号路径，例如 realm_access.roles（Keycloak 角色）。请确保该声明已添加到 ID 令牌中。",
+    "save": "保存",
+    "saved": "设置已保存",
+    "saveError": "无法保存设置",
+    "syncGroups": "每次登录时同步用户组成员关系",
+    "syncGroupsHelp": "添加和移除 SSO 成员关系，使其与身份提供商一致。手动添加的成员绝不会被移除。",
+    "requireMatch": "仅允许来自已映射用户组的用户",
+    "requireMatchHelp": "如果用户的组与任何 MetaMCP 用户组都不匹配，则拒绝其 SSO 登录。设有密码的账户不受影响。",
+    "tester": {
+      "title": "测试映射",
+      "description": "粘贴某个用户收到的用户组（每行一个），预览其将获得的用户组和角色。",
+      "placeholder": "metamcp-admins\n/engineering/platform",
+      "run": "测试",
+      "resultingRole": "新用户将获得的角色：",
+      "denied": "此次登录将被拒绝（没有匹配的映射用户组）。",
+      "noMatch": "没有 MetaMCP 用户组匹配这些值。"
+    },
+    "mappings": {
+      "title": "映射",
+      "description": "IdP 组值及其填充的 MetaMCP 用户组。",
+      "manage": "管理用户组",
+      "empty": "尚未有用户组映射到您的身份提供商。打开某个用户组，在其“身份提供商”选项卡中添加 IdP 组。"
+    }
+  },
+  "security": {
+    "title": "静态加密",
+    "description": "MetaMCP 存储的凭据使用数据密钥加密，而数据密钥本身由一个从不进入数据库的密钥保护。",
+    "source": {
+      "dedicated": {
+        "title": "本地密钥 (SECRETS_ENCRYPTION_KEY)",
+        "description": "数据密钥由来自环境变量的专用密钥包装。请将其保存在您的机密存储中：没有它，已存储的凭据将无法读取。"
+      },
+      "derived": {
+        "title": "从 BETTER_AUTH_SECRET 派生的密钥",
+        "description": "机密信息已加密，但所用密钥派生自 BETTER_AUTH_SECRET。请设置专用的 SECRETS_ENCRYPTION_KEY（或使用 OpenBao），以便两个密钥可以独立轮换。",
+        "exampleSecret": "BETTER_AUTH_SECRET 仍为公开的示例值：任何人都能解密您的机密信息。请将 BETTER_AUTH_SECRET 和 SECRETS_ENCRYPTION_KEY 设置为随机值，然后重启。"
+      },
+      "openbao": {
+        "title": "OpenBao / Vault Transit",
+        "description": "数据密钥由一个从不离开 OpenBao 的 Transit 密钥包装。MetaMCP 仅在启动和轮换时调用它：OpenBao 中断不会影响正在运行的实例。"
+      }
+    },
+    "details": {
+      "keyId": "密钥",
+      "address": "地址",
+      "namespace": "命名空间",
+      "transitKey": "Transit 密钥",
+      "auth": "身份验证"
+    },
+    "encryptedTitle": "加密存储 (AES-256-GCM)",
+    "encryptedList": "MCP 服务器的 URL、参数、环境变量值、请求头和承载令牌；上游 OAuth 令牌和客户端密钥；身份提供商令牌。",
+    "hashedTitle": "以指纹形式存储 (SHA-256)",
+    "hashedList": "API 密钥，以及 MetaMCP 的 OAuth 访问令牌、刷新令牌、授权码和客户端密钥：它们仅显示一次，之后无法再读取。",
+    "plaintextPending": {
+      "other": "仍有 {{count}} 个值以明文存储；它们将在下次重启时加密。"
+    },
+    "keysTitle": "数据密钥",
+    "state": {
+      "active": "使用中",
+      "pending": "待启用",
+      "retired": "已停用"
+    },
+    "createdAt": "创建于 {{time}}",
+    "activatesAt": "自 {{time}} 起启用",
+    "values": {
+      "other": "{{count}} 个值"
+    },
+    "rotate": "轮换数据密钥",
+    "rotateTitle": "轮换数据密钥？",
+    "rotateDescription": "将创建一个新的数据密钥。在所有 MetaMCP 实例加载它之后（大约 {{minutes}} 分钟）它开始生效，随后所有已存储的机密信息将用它重新加密。在此期间一切照常运行。",
+    "rotateConfirm": "轮换",
+    "rotated": "新的数据密钥已创建",
+    "rotatedDescription": "密钥 {{key}} 将于 {{time}} 生效；之后机密信息将重新加密。",
+    "rotateError": "无法轮换数据密钥"
+  },
+  "activity": {
+    "title": "活动日志",
+    "description": "记录谁更改了访问权限、配置和资源，以及每一次登录。记录不可修改。",
+    "descriptionRetention": "记录谁更改了访问权限、配置和资源，以及每一次登录。记录不可修改，保留 {{days}} 天。",
+    "export": "导出 CSV",
+    "exportTruncated": "仅导出了最近的 10,000 条匹配记录。",
+    "exportError": "无法导出活动日志",
+    "searchPlaceholder": "搜索人员、目标、IP 地址…",
+    "filters": {
+      "category": "类别",
+      "allCategories": "全部类别",
+      "outcome": "结果",
+      "allOutcomes": "全部结果",
+      "period": "时间范围"
+    },
+    "periods": {
+      "24h": "最近 24 小时",
+      "7d": "最近 7 天",
+      "30d": "最近 30 天",
+      "90d": "最近 90 天",
+      "all": "全部时间"
+    },
+    "categories": {
+      "auth": "登录",
+      "users": "用户",
+      "groups": "用户组",
+      "roles": "角色",
+      "sso": "单点登录",
+      "settings": "设置",
+      "sharing": "共享",
+      "resources": "资源",
+      "api_keys": "API 密钥",
+      "security": "安全"
+    },
+    "outcome": {
+      "success": "成功",
+      "denied": "已拒绝",
+      "failure": "失败"
+    },
+    "actions": {
+      "auth": {
+        "sign_in": "已登录",
+        "sign_in_denied": "登录被拒绝"
+      },
+      "user": {
+        "created": "用户已创建",
+        "provisioned": "用户已由单点登录创建",
+        "updated": "用户已更新",
+        "promoted": "已提升为管理员",
+        "password_reset": "密码已重置",
+        "disabled": "用户已停用",
+        "enabled": "用户已启用",
+        "sessions_revoked": "会话已撤销",
+        "deleted": "用户已删除",
+        "password_changed": "密码已更改",
+        "two_factor_enabled": "双重身份验证已开启",
+        "two_factor_disabled": "双重身份验证已关闭",
+        "two_factor_reset": "双重身份验证已移除"
+      },
+      "group": {
+        "created": "用户组已创建",
+        "updated": "用户组已更新",
+        "deleted": "用户组已删除",
+        "members_added": "成员已添加",
+        "member_removed": "成员已移除",
+        "memberships_synced": "用户组已从身份提供商同步"
+      },
+      "roles": {
+        "permissions_updated": "角色权限已更改"
+      },
+      "sso": {
+        "settings_updated": "单点登录设置已更改"
+      },
+      "settings": {
+        "updated": "设置已更改"
+      },
+      "share": {
+        "granted": "访问权限已授予",
+        "revoked": "访问权限已移除"
+      },
+      "mcp_server": {
+        "created": "MCP 服务器已添加",
+        "updated": "MCP 服务器已更新",
+        "deleted": "MCP 服务器已删除",
+        "update_available": "有可用更新",
+        "version_updated": "版本已更新",
+        "version_update_failed": "版本更新失败",
+        "version_update_held": "版本更新已暂缓",
+        "version_changed": "版本或工具自行发生了变化",
+        "update_policy_changed": "更新策略已更改"
+      },
+      "server_template": {
+        "created": "服务器模板已创建",
+        "updated": "服务器模板已更新",
+        "deleted": "服务器模板已删除"
+      },
+      "namespace": {
+        "created": "命名空间已创建",
+        "updated": "命名空间已更新",
+        "deleted": "命名空间已删除"
+      },
+      "endpoint": {
+        "created": "端点已创建",
+        "updated": "端点已更新",
+        "deleted": "端点已删除"
+      },
+      "api_key": {
+        "created": "API 密钥已创建",
+        "updated": "API 密钥已更新",
+        "deleted": "API 密钥已删除"
+      },
+      "secrets": {
+        "data_key_rotated": "数据密钥已轮换",
+        "data_key_rewrapped": "数据密钥已重新包装"
+      }
+    },
+    "system": {
+      "default": "MetaMCP",
+      "Signin": "登录",
+      "SSOgroupsync": "SSO 用户组同步",
+      "SSOprovisioning": "SSO 账户开通",
+      "ADMINEMAILS": "ADMIN_EMAILS",
+      "Startup": "启动",
+      "Test": "测试"
+    },
+    "today": "今天",
+    "yesterday": "昨天",
+    "showing": "已显示 {{shown}} 条，共 {{total}} 条记录",
+    "loadMore": "加载更多",
+    "sheetDescription": "由 MetaMCP 记录。机密值绝不会存储在活动日志中。",
+    "fields": {
+      "time": "时间",
+      "actor": "操作者",
+      "actorId": "用户 ID",
+      "action": "操作",
+      "category": "类别",
+      "outcome": "结果",
+      "target": "目标",
+      "targetType": "目标类型",
+      "targetId": "目标 ID",
+      "ipAddress": "IP 地址",
+      "userAgent": "User agent",
+      "details": "详细信息"
+    },
+    "empty": {
+      "title": "暂无活动",
+      "description": "目前没有符合这些筛选条件的记录。用户、用户组、角色、共享、资源和设置的变更以及登录记录会显示在这里。"
+    }
+  }
+}

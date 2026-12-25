@@ -1,7 +1,7 @@
 {
   "title": "Uso",
   "description": "Quais ferramentas são chamadas, quanto tempo levam e quais falham.",
-  "descriptionOwn": "As chamadas feitas com suas próprias chaves de API e logins.",
+  "descriptionOwn": "As chamadas feitas com suas próprias API keys e logins.",
   "period": "Período",
   "namespace": "Namespace",
   "allNamespaces": "Todos os namespaces",

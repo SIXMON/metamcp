@@ -10,7 +10,9 @@
     "description": "运行相同内容、但地址或令牌不同的多个服务器可以共用一个模板。"
   },
   "suggestion": {
-    "title": "{{count}} 个服务器运行 {{name}}，各自单独配置",
+    "title": {
+      "other": "{{count}} 个服务器运行 {{name}}，各自有独立配置"
+    },
     "action": "创建模板"
   },
   "card": {
@@ -20,7 +22,9 @@
     "delete": "删除模板",
     "asks": "需要填写",
     "noServers": "还没有服务器使用它",
-    "hidden": "以及 {{count}} 个您看不到的服务器",
+    "hidden": {
+      "other": "以及 {{count}} 个您无法查看的服务器"
+    },
     "waiting": "{{name}} 缺少 {{values}}，在填写之前保持原有配置"
   },
   "editor": {
@@ -32,7 +36,9 @@
     "linesHelp": "每行一个，格式为 NAME=value。",
     "valuesTitle": "每个服务器需要填写的值",
     "valuesEmpty": "暂无。在上方字段中写入 {{example}}，它就会显示在这里。",
-    "newValue": "使用此模板的 {{count}} 个服务器还没有这个值：在您填写之前，它们保持原有配置。",
+    "newValue": {
+      "other": "使用此模板的 {{count}} 个服务器还没有该值：在您填写之前，它们保持原有配置。"
+    },
     "secret": "机密",
     "optional": "可选",
     "valueDescription": "填写说明（可选）",
@@ -42,7 +48,9 @@
     "willFollow": "将使用它的服务器",
     "unchanged": "配置不变",
     "changes": "更改：{{fields}}",
-    "appliesTo": "应用于 {{count}} 个服务器",
+    "appliesTo": {
+      "other": "应用于 {{count}} 个服务器"
+    },
     "save": "保存更改",
     "create": "创建模板",
     "saving": "正在保存…"
@@ -62,7 +70,9 @@
     "description": "它们之间的差异会成为各服务器自己保留的值。",
     "attachDescription": "它们将采用模板的配置，并保留各自的值。",
     "none": "没有可添加的服务器。您必须能编辑它，类型和命令相同，并且尚未使用模板。",
-    "selected": "已选择 {{count}} 个",
+    "selected": {
+      "other": "已选择 {{count}} 个"
+    },
     "continue": "继续",
     "attach": "添加到模板"
   },
@@ -75,7 +85,9 @@
   "result": {
     "saved": "模板已保存",
     "created": "模板已创建",
-    "servers": "已更改 {{count}} 个服务器",
+    "servers": {
+      "other": "已更改 {{count}} 个服务器"
+    },
     "leftOut": "未更改：{{servers}}"
   },
   "server": {
@@ -92,6 +104,8 @@
     "missing": "缺少 {{names}}，在填写之前保持原有配置。",
     "create": "创建模板",
     "editHelp": "其余内容来自模板 {{name}}。",
-    "updatesToo": "其版本来自模板 {{name}}：另外 {{count}} 个服务器会一起更改。"
+    "updatesToo": {
+      "other": "其版本来自模板 {{name}}：另外 {{count}} 个服务器将随之一起变更。"
+    }
   }
 }

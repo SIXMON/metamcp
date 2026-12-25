@@ -29,6 +29,7 @@ import {
   sessionsTable,
   usersTable,
 } from "../schema";
+import { forgetTrustedDevices } from "./account.repo";
 
 export type DatabaseUser = typeof usersTable.$inferSelect;
 
@@ -278,8 +279,9 @@ export class UsersRepository {
 
   /**
    * Signs the user out everywhere: web sessions, and the MetaMCP OAuth
-   * tokens and codes issued from them to MCP clients. API keys are separate
-   * credentials, managed (and revoked) on their own.
+   * tokens and codes issued from them to MCP clients. Devices trusted to skip
+   * the second factor are forgotten. API keys are separate credentials,
+   * managed (and revoked) on their own.
    */
   async revokeSessions(id: string): Promise<void> {
     await db.transaction(async (tx) => {
@@ -290,6 +292,7 @@ export class UsersRepository {
       await tx
         .delete(oauthAuthorizationCodesTable)
         .where(eq(oauthAuthorizationCodesTable.user_id, id));
+      await forgetTrustedDevices(tx, id);
     });
   }
 

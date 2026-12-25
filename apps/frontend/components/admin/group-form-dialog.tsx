@@ -207,7 +207,9 @@ export function GroupFormDialog({
           </div>
           {!isEveryone && (
             <div className="space-y-2">
-              <Label>{t("admin:groups.idpGroups")}</Label>
+              <Label asChild>
+                <p>{t("admin:groups.idpGroups")}</p>
+              </Label>
               <TagInput
                 value={oidcGroups}
                 onChange={setOidcGroups}

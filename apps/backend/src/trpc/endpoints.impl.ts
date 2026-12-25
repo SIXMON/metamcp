@@ -186,6 +186,7 @@ export const endpointsImplementations = {
         enable_oauth: enableOauth,
         use_query_param_auth: input.useQueryParamAuth ?? false,
         enable_metamcp_admin_tools: input.enableMetamcpAdminTools ?? false,
+        enable_tool_search: input.enableToolSearch ?? false,
         user_id: effectiveUserId,
       });
 
@@ -518,6 +519,7 @@ export const endpointsImplementations = {
         enable_oauth: input.enableOauth,
         use_query_param_auth: input.useQueryParamAuth,
         enable_metamcp_admin_tools: input.enableMetamcpAdminTools,
+        enable_tool_search: input.enableToolSearch,
         user_id: ownerDecision.ownerId,
       });
       endpointAccessCache.clear(); // owner / namespace may have changed
@@ -534,6 +536,7 @@ export const endpointsImplementations = {
           "enable_oauth",
           "use_query_param_auth",
           "enable_metamcp_admin_tools",
+          "enable_tool_search",
           "enable_max_rate",
           "max_rate",
           "enable_client_max_rate",

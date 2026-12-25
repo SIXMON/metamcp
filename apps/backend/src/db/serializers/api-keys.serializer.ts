@@ -6,6 +6,7 @@ export class ApiKeysSerializer {
     created_at: Date;
     is_active: boolean;
     scope: "user" | "endpoints";
+    expires_at: Date | null;
   }) {
     return {
       uuid: dbApiKey.uuid,
@@ -14,6 +15,7 @@ export class ApiKeysSerializer {
       created_at: dbApiKey.created_at,
       is_active: dbApiKey.is_active,
       scope: dbApiKey.scope,
+      expires_at: dbApiKey.expires_at,
     };
   }
 

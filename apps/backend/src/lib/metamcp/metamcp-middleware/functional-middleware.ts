@@ -25,6 +25,15 @@ export interface MetaMCPHandlerContext {
   onProgress?: (progress: Progress) => void;
 }
 
+/** What a session knows of the client that opened it. */
+export type CallerContext = Pick<
+  MetaMCPHandlerContext,
+  "endpointName" | "auth"
+> & {
+  /** Show a search tool instead of every tool of the namespace */
+  toolSearch?: boolean;
+};
+
 // Handler function types
 export type ListToolsHandler = (
   request: ListToolsRequest,

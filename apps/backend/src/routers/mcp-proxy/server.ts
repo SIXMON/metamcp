@@ -41,6 +41,12 @@ import {
 } from "../../lib/metamcp/either-protocol-transport";
 import { mcpServerPool } from "../../lib/metamcp/mcp-server-pool";
 import {
+  describeCrash,
+  describeFailure,
+  serverHealth,
+} from "../../lib/metamcp/server-health";
+import { outputOf } from "../../lib/metamcp/server-output";
+import {
   convertDbServerToParams,
   getDefaultEnvironment as getSafeInheritedEnvironment,
   resolveEnvVariables,
@@ -123,6 +129,10 @@ const watchForCrash = ({
       setStdioCooldown(cooldownKey);
     }
     if (serverUuid) {
+      void serverHealth.failed(
+        serverUuid,
+        describeCrash(exitCode, signal, outputOf(transport)),
+      );
       mcpServerPool
         .handleServerCrash(serverUuid, exitCode, signal)
         .catch((error) => {
@@ -131,6 +141,33 @@ const watchForCrash = ({
             error,
           );
         });
+    }
+  };
+};
+
+/**
+ * Learns from an inspector session whether the stored server works: it does
+ * once it answered the initialization. Goes after mcpProxy(), whose handlers
+ * it wraps.
+ */
+const watchHealth = ({ transport, serverUuid }: InspectedServer) => {
+  if (!serverUuid) return;
+  const relay = transport.onmessage;
+  transport.onmessage = (message, extra) => {
+    if ("result" in message && "protocolVersion" in message.result) {
+      void serverHealth.succeeded(serverUuid);
+    }
+    relay?.(message, extra);
+  };
+  const send = transport.send.bind(transport);
+  transport.send = async (message, options) => {
+    try {
+      await send(message, options);
+    } catch (error) {
+      if ("method" in message && message.method === "initialize") {
+        void serverHealth.failed(serverUuid, describeFailure(error), { error });
+      }
+      throw error;
     }
   };
 };
@@ -293,7 +330,7 @@ async function createTransportForStoredServer(
   }
   if (server.error_status === McpServerErrorStatusEnum.enum.ERROR) {
     throw new Error(
-      `Server is in error state and cannot be connected to. Please check the server configuration and try again later.`,
+      "MetaMCP stopped starting this server after too many failures. Fix it, then retry from its page.",
     );
   }
 
@@ -327,7 +364,16 @@ async function createTransportForStoredServer(
   if (!hasLevel(access, "edit")) {
     stderrHiddenTransports.add(transport);
   }
-  await transport.start();
+  try {
+    await transport.start();
+  } catch (error) {
+    void serverHealth.failed(
+      server.uuid,
+      describeFailure(error, outputOf(transport)),
+      { error },
+    );
+    throw error;
+  }
   return { transport, serverUuid: server.uuid };
 }
 
@@ -569,6 +615,7 @@ serverRouter.post("/mcp", async (req, res) => {
             await cleanupSession(newSessionId);
           },
         });
+        watchHealth(inspected);
       } catch (error) {
         logger.error(
           `Error setting up proxy for session ${newSessionId}:`,
@@ -707,53 +754,33 @@ serverRouter.get("/stdio", async (req, res) => {
     if (stderr) {
       stderr.on("data", (chunk: Buffer) => {
         const errorContent = chunk.toString();
-        if (errorContent.includes("MODULE_NOT_FOUND")) {
-          webAppTransport
-            .send({
-              jsonrpc: "2.0",
-              method: "notifications/stderr",
-              params: {
-                content: "Command not found, transports removed",
-              },
-            })
-            .catch((error) => {
-              // Ignore "Not connected" errors during cleanup
-              if (error?.message && !error.message.includes("Not connected")) {
-                logger.error("Error sending stderr notification:", error);
-              }
-            });
-          webAppTransport.close();
-          cleanupSession(webAppTransport.sessionId);
-          logger.error("Command not found, transports removed");
-        } else {
-          // Check for common startup errors that should trigger cooldown
-          if (
-            errorContent.includes("ENOENT") ||
-            errorContent.includes("no such file or directory")
-          ) {
-            if (inspected.cooldownKey) {
-              setStdioCooldown(inspected.cooldownKey);
-            }
+        // Check for common startup errors that should trigger cooldown
+        if (
+          errorContent.includes("ENOENT") ||
+          errorContent.includes("no such file or directory")
+        ) {
+          if (inspected.cooldownKey) {
+            setStdioCooldown(inspected.cooldownKey);
           }
-
-          if (stderrHiddenTransports.has(serverTransport)) {
-            return;
-          }
-          webAppTransport
-            .send({
-              jsonrpc: "2.0",
-              method: "notifications/stderr",
-              params: {
-                content: errorContent,
-              },
-            })
-            .catch((error) => {
-              // Ignore "Not connected" errors as they're expected when connections close
-              if (error?.message && !error.message.includes("Not connected")) {
-                logger.error("Error sending stderr notification:", error);
-              }
-            });
         }
+
+        if (stderrHiddenTransports.has(serverTransport)) {
+          return;
+        }
+        webAppTransport
+          .send({
+            jsonrpc: "2.0",
+            method: "notifications/stderr",
+            params: {
+              content: errorContent,
+            },
+          })
+          .catch((error) => {
+            // Ignore "Not connected" errors as they're expected when connections close
+            if (error?.message && !error.message.includes("Not connected")) {
+              logger.error("Error sending stderr notification:", error);
+            }
+          });
       });
     }
 
@@ -764,6 +791,7 @@ serverRouter.get("/stdio", async (req, res) => {
         await cleanupSession(webAppTransport.sessionId);
       },
     });
+    watchHealth(inspected);
   } catch (error) {
     logger.error("Error in /stdio route:", error);
     sendError(res, 500, "Internal server error");
@@ -857,6 +885,7 @@ serverRouter.get("/sse", async (req, res) => {
           await cleanupSession(webAppTransport.sessionId);
         },
       });
+      watchHealth(inspected);
     }
   } catch (error) {
     logger.error("Error in /sse route:", error);

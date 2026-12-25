@@ -4,6 +4,16 @@ import { z } from "zod";
 export const ToolStatusEnum = z.enum(["ACTIVE", "INACTIVE"]);
 export type ToolStatus = z.infer<typeof ToolStatusEnum>;
 
+/** Hints a server gives about a tool (readOnlyHint, destructiveHint...). */
+export const ToolAnnotationsSchema = z.record(z.string(), z.unknown());
+
+/** What someone reads of a tool to accept it. */
+export const ToolDefinitionSchema = z.object({
+  description: z.string().nullable(),
+  toolSchema: z.record(z.string(), z.unknown()),
+});
+export type ToolDefinition = z.infer<typeof ToolDefinitionSchema>;
+
 // Tool schema
 export const ToolSchema = z.object({
   uuid: z.string().uuid(),
@@ -18,6 +28,7 @@ export const ToolSchema = z.object({
   created_at: z.string().datetime(),
   updated_at: z.string().datetime(),
   mcp_server_uuid: z.string().uuid(),
+  annotations: ToolAnnotationsSchema.nullable().optional(),
 });
 
 export type Tool = z.infer<typeof ToolSchema>;
@@ -40,11 +51,13 @@ export const CreateToolRequestSchema = z.object({
     z.object({
       name: z.string(),
       description: z.string().optional(),
-      inputSchema: z.object({
+      // Kept whole: a namespace that reviews changes compares definitions
+      inputSchema: z.looseObject({
         type: z.literal("object").optional(),
         properties: z.record(z.string(), z.any()).optional(),
         required: z.array(z.string()).optional(),
       }),
+      annotations: ToolAnnotationsSchema.optional(),
     }),
   ),
 });
@@ -90,6 +103,7 @@ export const ToolUpsertInputSchema = z.object({
           required: z.array(z.string()).optional(),
         })
         .optional(),
+      annotations: ToolAnnotationsSchema.nullable().optional(),
     }),
   ),
   mcpServerUuid: z.string(),
@@ -112,6 +126,7 @@ export const DatabaseToolSchema = z.object({
   created_at: z.date(),
   updated_at: z.date(),
   mcp_server_uuid: z.string(),
+  annotations: ToolAnnotationsSchema.nullable().optional(),
 });
 
 export type DatabaseTool = z.infer<typeof DatabaseToolSchema>;

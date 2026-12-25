@@ -7,6 +7,7 @@ import { mcpServerPool } from "./mcp-server-pool";
 import { clearOverrideCache } from "./metamcp-middleware/tool-overrides.functional";
 import { metaMcpServerPool } from "./metamcp-server-pool";
 import { serverErrorTracker } from "./server-error-tracker";
+import { serverHealth } from "./server-health";
 import { serverSnapshots } from "./server-snapshots";
 import { convertDbServerToParams } from "./utils";
 
@@ -17,7 +18,11 @@ import { convertDbServerToParams } from "./utils";
  */
 export async function applyServerConfiguration(
   server: DatabaseMcpServer,
-  options: { resetErrors: boolean },
+  options: {
+    resetErrors: boolean;
+    /** False when only its name or description changed */
+    connectionChanged?: boolean;
+  },
 ): Promise<void> {
   const label = `${server.name} (${server.uuid})`;
 
@@ -36,6 +41,7 @@ export async function applyServerConfiguration(
 
   // What it listed may change with its configuration
   await serverSnapshots.forget(server.uuid);
+  if (options.connectionChanged ?? true) await serverHealth.forget(server.uuid);
 
   const params = await convertDbServerToParams(server);
   if (params) {

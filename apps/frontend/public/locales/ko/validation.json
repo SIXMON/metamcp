@@ -7,30 +7,40 @@
   "urlFormat": "유효한 URL을 입력하세요",
   "invalidFormat": "형식이 올바르지 않습니다",
   "serverName": {
-    "required": "Server 이름을 입력하세요",
-    "invalidCharacters": "Server 이름은 문자, 숫자, 밑줄, 하이픈만 포함할 수 있습니다",
-    "consecutiveUnderscores": "Server 이름에 연속된 밑줄을 사용할 수 없습니다",
-    "alreadyExists": "Server 이름이 이미 존재합니다. Server 이름은 범위 내에서 고유해야 합니다."
+    "required": "서버 이름을 입력하세요",
+    "invalidCharacters": "서버 이름은 문자, 숫자, 밑줄, 하이픈만 포함할 수 있습니다",
+    "consecutiveUnderscores": "서버 이름에 연속된 밑줄을 사용할 수 없습니다",
+    "alreadyExists": "서버 이름이 이미 존재합니다. 서버 이름은 범위 내에서 고유해야 합니다."
   },
   "command": {
-    "required": "stdio Server에는 Command가 필요합니다",
+    "required": "stdio 서버에는 Command가 필요합니다",
     "invalidCommand": "유효한 Command를 입력하세요"
   },
   "url": {
     "required": "SSE 및 Streamable HTTP 유형에는 URL이 필요합니다",
     "invalidUrl": "SSE 및 Streamable HTTP 유형에는 유효한 URL을 입력해야 합니다"
   },
+  "oauthClientId": {
+    "required": "사전 등록된 OAuth 필드를 하나라도 입력하면 클라이언트 ID가 필요합니다"
+  },
+  "oauthAuthorizationEndpoint": {
+    "invalid": "인증 엔드포인트는 유효한 URL이어야 합니다"
+  },
+  "oauthTokenEndpoint": {
+    "invalid": "토큰 엔드포인트는 유효한 URL이어야 합니다",
+    "required": "인증 엔드포인트를 설정하면 토큰 엔드포인트가 필요합니다"
+  },
   "namespaceName": {
-    "required": "Namespace 이름을 입력하세요",
-    "invalidCharacters": "Namespace 이름은 문자, 숫자, 밑줄, 하이픈만 포함할 수 있습니다"
+    "required": "네임스페이스 이름을 입력하세요",
+    "invalidCharacters": "네임스페이스 이름은 문자, 숫자, 밑줄, 하이픈만 포함할 수 있습니다"
   },
   "endpointName": {
-    "required": "Endpoint 이름을 입력하세요",
-    "invalidCharacters": "Endpoint 이름은 URL 호환 형식이어야 합니다",
+    "required": "엔드포인트 이름을 입력하세요",
+    "invalidCharacters": "엔드포인트 이름은 URL 호환 형식이어야 합니다",
     "urlCompatible": "이름은 URL 호환 형식이어야 합니다"
   },
   "apiKeyName": {
-    "required": "API Key 이름을 입력하세요"
+    "required": "API 키 이름을 입력하세요"
   },
   "description": {
     "tooLong": "설명이 너무 깁니다"
@@ -40,12 +50,38 @@
     "mismatch": "비밀번호가 일치하지 않습니다"
   },
   "forwardHeaders": {
-    "invalidHeaderName": "잘못되었거나 금지된 Header 이름입니다. 금지: Host, Cookie, Set-Cookie, Connection, Proxy-*, Sec-* 등"
+    "invalidHeaderName": "잘못되었거나 금지된 헤더 이름입니다. 금지: Host, Cookie, Set-Cookie, Connection, Proxy-*, Sec-* 등"
   },
   "generic": {
     "invalid": "유효하지 않은 값입니다",
     "required": "필수 입력 항목입니다",
     "tooShort": "너무 짧습니다",
     "tooLong": "너무 깁니다"
+  },
+  "maxRateSeconds": {
+    "required": "최대 속도의 기간(초)을 입력하세요",
+    "tooSmall": "최대 속도의 기간(초)은 0보다 커야 합니다",
+    "tooLarge": "최대 속도의 기간(초)은 1000000보다 작아야 합니다"
+  },
+  "maxRate": {
+    "required": "최대 속도를 입력하세요",
+    "tooSmall": "최대 속도는 0보다 커야 합니다",
+    "tooLarge": "최대 속도는 1000000보다 작아야 합니다"
+  },
+  "clientMaxRateSeconds": {
+    "required": "최대 속도의 기간(초)을 입력하세요",
+    "tooSmall": "최대 속도의 기간(초)은 0보다 커야 합니다",
+    "tooLarge": "최대 속도의 기간(초)은 1000000보다 작아야 합니다"
+  },
+  "clientMaxRate": {
+    "required": "최대 속도를 입력하세요",
+    "tooSmall": "최대 속도는 0보다 커야 합니다",
+    "tooLarge": "최대 속도는 1000000보다 작아야 합니다"
+  },
+  "apiKeyScope": {
+    "endpointsRequired": "엔드포인트를 하나 이상 선택하세요."
+  },
+  "endpointNamespace": {
+    "required": "네임스페이스를 선택하세요"
   }
 }

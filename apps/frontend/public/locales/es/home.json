@@ -1,0 +1,101 @@
+{
+  "toDeal": "Por atender",
+  "nothing": "Nada por atender: sus servidores responden y sus API keys son válidas.",
+  "loadError": "No se pudo cargar esta página: {{error}}",
+  "retry": "Reintentar",
+  "items": {
+    "server_error": "{{name}} no responde",
+    "server_auth": "{{name}} pide iniciar sesión",
+    "vulnerability": {
+      "one": "{{name}} tiene una vulnerabilidad conocida",
+      "other": "{{name}} tiene {{count}} vulnerabilidades conocidas"
+    },
+    "tools_review": {
+      "one": "{{name}}: {{count}} herramienta espera su aprobación",
+      "other": "{{name}}: {{count}} herramientas esperan su aprobación"
+    },
+    "api_key_expiry": "La API key {{name}} caduca pronto",
+    "api_key_expired": "La API key {{name}} ha caducado",
+    "update": {
+      "one": "{{count}} servidor tiene una actualización",
+      "other": "{{count}} servidores tienen una actualización"
+    }
+  },
+  "details": {
+    "since": "Último fallo",
+    "fix": "La versión {{version}} está disponible.",
+    "held": "Los clientes no las ven hasta entonces."
+  },
+  "severity": {
+    "low": "Gravedad baja.",
+    "moderate": "Gravedad moderada.",
+    "medium": "Gravedad moderada.",
+    "high": "Gravedad alta.",
+    "critical": "Gravedad crítica."
+  },
+  "setup": {
+    "title": "Conecte su primer cliente",
+    "text": "MetaMCP reúne sus servidores MCP tras una sola dirección, que Claude, Cursor u otro cliente usa con una API key.",
+    "shared": "Hay endpoints compartidos con usted. Elija uno y pegue su configuración en su cliente.",
+    "nothing": "Aún no hay nada compartido con usted. Pida a un administrador acceso a un servidor o a un endpoint.",
+    "showEndpoints": "Mostrar la configuración",
+    "start": "Comenzar",
+    "another": "Publicar otro servidor",
+    "done": "(hecho)",
+    "steps": {
+      "server": "Un servidor MCP",
+      "endpoint": "Una dirección que lo publique",
+      "key": "Una API key para el cliente",
+      "call": "Una primera herramienta llamada"
+    }
+  },
+  "wizard": {
+    "title": "Conectar un cliente",
+    "description": "De un servidor MCP a una configuración para pegar en Claude, Cursor o VS Code.",
+    "notAllowed": "Su rol no permite publicar servidores. Pida a un administrador que comparta un endpoint con usted.",
+    "steps": {
+      "server": "Servidor",
+      "check": "Prueba",
+      "publish": "Dirección",
+      "connect": "Cliente"
+    },
+    "titles": {
+      "server": "¿Qué servidor?",
+      "check": "¿Funciona?",
+      "publish": "Asígnele una dirección",
+      "connect": "Configure su cliente"
+    },
+    "pickServer": "Elija un servidor que ya tenga o añada otro.",
+    "addAnother": "Añadir otro servidor",
+    "catalogue": "Explorar el catálogo",
+    "example": "Rellenar un ejemplo",
+    "exampleHelp": "Este da la hora y convierte zonas horarias. No necesita ninguna cuenta.",
+    "addAndTest": "Añadir y probar",
+    "testing": "MetaMCP se está conectando a {{name}}. El primer arranque puede tardar un minuto, mientras se descarga su paquete.",
+    "works": {
+      "one": "{{name}} funciona y ofrece {{count}} herramienta",
+      "other": "{{name}} funciona y ofrece {{count}} herramientas"
+    },
+    "moreTools": {
+      "one": "y {{count}} más",
+      "other": "y {{count}} más"
+    },
+    "continue": "Continuar",
+    "editServer": "Cambiar su configuración",
+    "otherServer": "Elegir otro servidor",
+    "signInHelp": "Inicie sesión desde su página y vuelva aquí para probarlo de nuevo.",
+    "openServer": "Abrir su página",
+    "serverGone": "Este servidor ya no existe o ya no está compartido con usted.",
+    "publishHelp": "MetaMCP crea un namespace que contiene este servidor, un endpoint que lo publica y una API key para su cliente. Más adelante puede añadir otros servidores al namespace.",
+    "name": "Nombre",
+    "nameInvalid": "Use solo letras, dígitos, guiones y guiones bajos: el nombre forma parte de la dirección.",
+    "nameTaken": "“{{name}}” ya se usa en este MetaMCP. Elija otro nombre.",
+    "publish": "Crear la dirección",
+    "publishing": "Creando…",
+    "keyHelp": "Ya está en la configuración de arriba. MetaMCP solo guarda una huella de la API key, así que no se puede volver a mostrar.",
+    "waiting": "Esperando a que su cliente llame a su primera herramienta. Pídale algo que este servidor pueda hacer.",
+    "called": "Su cliente llamó a su primera herramienta: todo funciona.",
+    "finish": "Finalizar",
+    "chooseTools": "Elegir las herramientas que exponer"
+  }
+}

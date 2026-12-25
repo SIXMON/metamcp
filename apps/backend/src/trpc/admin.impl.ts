@@ -31,6 +31,7 @@ import {
 } from "@repo/zod-types";
 
 import { auth } from "../auth";
+import { accountRepository } from "../db/repositories/account.repo";
 import {
   type DatabaseGroup,
   groupsRepository,
@@ -110,6 +111,7 @@ async function toAdminUsers(users: DatabaseUser[]): Promise<AdminUser[]> {
         source: group.source,
       })),
       authMethods: authMethods.get(user.id) ?? [],
+      twoFactorEnabled: user.twoFactorEnabled,
       externalGroups: user.externalGroups ?? [],
       externalGroupsSyncedAt: user.externalGroupsSyncedAt ?? null,
       createdAt: user.createdAt,
@@ -399,6 +401,26 @@ export const adminImplementations = {
         target: userTarget(user),
       });
       return ok("Sessions revoked");
+    },
+
+    /** For someone who lost both their phone and their backup codes. */
+    resetTwoFactor: async (
+      input: UserIdRequest,
+      principal: AccessPrincipal,
+    ): Promise<AdminMutationResponse> => {
+      const user = await usersRepository.findById(input.id);
+      if (!user) return fail("User not found");
+      if (await accountRepository.removeTwoFactor(user.id)) {
+        logger.info(
+          `Admin ${principal.userId} removed the second factor of ${user.id}`,
+        );
+        await activityLog.record({
+          actor: principal,
+          action: "user.two_factor_reset",
+          target: userTarget(user),
+        });
+      }
+      return ok("Two-factor authentication removed");
     },
 
     delete: guardAdminChange(

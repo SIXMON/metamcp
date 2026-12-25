@@ -42,7 +42,7 @@ export const createEndpointFormSchema = z
       .min(1, "validation:endpointName.required")
       .regex(/^[a-zA-Z0-9_-]+$/, "validation:endpointName.urlCompatible"),
     description: z.string().optional(),
-    namespaceUuid: z.string().uuid("Please select a valid namespace"),
+    namespaceUuid: z.string().uuid("validation:endpointNamespace.required"),
     enableApiKeyAuth: z.boolean(),
     enableClientMaxRate: z.boolean(),
     enableMaxRate: z.boolean(),
@@ -64,6 +64,7 @@ export const createEndpointFormSchema = z
     enableOauth: z.boolean(),
     useQueryParamAuth: z.boolean(),
     enableMetamcpAdminTools: z.boolean().default(false),
+    enableToolSearch: z.boolean().default(false),
     createMcpServer: z.boolean(),
     user_id: z.string().nullable().optional(),
   })
@@ -76,7 +77,7 @@ export const editEndpointFormSchema = z
       .min(1, "validation:endpointName.required")
       .regex(/^[a-zA-Z0-9_-]+$/, "validation:endpointName.urlCompatible"),
     description: z.string().optional(),
-    namespaceUuid: z.string().uuid("Please select a valid namespace"),
+    namespaceUuid: z.string().uuid("validation:endpointNamespace.required"),
     enableApiKeyAuth: z.boolean().optional(),
     enableClientMaxRate: z.boolean(),
     enableMaxRate: z.boolean(),
@@ -98,6 +99,7 @@ export const editEndpointFormSchema = z
     enableOauth: z.boolean().optional(),
     useQueryParamAuth: z.boolean().optional(),
     enableMetamcpAdminTools: z.boolean().optional(),
+    enableToolSearch: z.boolean().optional(),
     user_id: z.string().nullable().optional(),
   })
   .superRefine(requireRateLimitValues);
@@ -130,6 +132,7 @@ export const CreateEndpointRequestSchema = z.object({
   enableOauth: z.boolean().default(false),
   useQueryParamAuth: z.boolean().default(false),
   enableMetamcpAdminTools: z.boolean().default(false),
+  enableToolSearch: z.boolean().optional(),
   createMcpServer: z.boolean().default(true),
   user_id: z.string().nullable().optional(),
 });
@@ -160,6 +163,7 @@ export const EndpointSchema = z.object({
   enable_oauth: z.boolean(),
   use_query_param_auth: z.boolean(),
   enable_metamcp_admin_tools: z.boolean(),
+  enable_tool_search: z.boolean(),
   created_at: z.string(),
   updated_at: z.string(),
   user_id: z.string().nullable(),
@@ -220,6 +224,7 @@ export const UpdateEndpointRequestSchema = z.object({
   enableOauth: z.boolean().optional(),
   useQueryParamAuth: z.boolean().optional(),
   enableMetamcpAdminTools: z.boolean().optional(),
+  enableToolSearch: z.boolean().optional(),
   user_id: z.string().nullable().optional(),
 });
 
@@ -275,6 +280,7 @@ export const EndpointCreateInputSchema = z.object({
   enable_oauth: z.boolean().optional().default(false),
   use_query_param_auth: z.boolean().optional().default(false),
   enable_metamcp_admin_tools: z.boolean().optional().default(false),
+  enable_tool_search: z.boolean().optional().default(false),
   user_id: z.string().nullable().optional(),
 });
 
@@ -295,6 +301,7 @@ export const EndpointUpdateInputSchema = z.object({
   enable_oauth: z.boolean().optional(),
   use_query_param_auth: z.boolean().optional(),
   enable_metamcp_admin_tools: z.boolean().optional(),
+  enable_tool_search: z.boolean().optional(),
   user_id: z.string().nullable().optional(),
 });
 
@@ -319,6 +326,7 @@ export const DatabaseEndpointSchema = z.object({
   enable_oauth: z.boolean(),
   use_query_param_auth: z.boolean(),
   enable_metamcp_admin_tools: z.boolean(),
+  enable_tool_search: z.boolean(),
   created_at: z.date(),
   updated_at: z.date(),
   user_id: z.string().nullable(),

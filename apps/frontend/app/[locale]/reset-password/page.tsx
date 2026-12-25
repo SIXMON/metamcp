@@ -1,9 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { type FormEvent, useEffect, useState } from "react";
 
 import { AuthError, AuthHeading, AuthPage } from "@/components/auth-page";
+import { Link } from "@/components/link";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { NewPasswordInput } from "@/components/ui/new-password-input";

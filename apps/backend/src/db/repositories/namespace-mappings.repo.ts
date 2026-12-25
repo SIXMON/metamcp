@@ -2,14 +2,18 @@ import {
   NamespaceServerStatusUpdate,
   NamespaceToolOverridesUpdate,
   NamespaceToolStatusUpdate,
+  ToolStatus,
 } from "@repo/zod-types";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 
 import { db } from "../index";
 import {
   namespaceServerMappingsTable,
   namespaceToolMappingsTable,
 } from "../schema";
+
+/** Someone decided: the tool no longer waits for a review. */
+const REVIEWED = { pending_since: null, accepted_definition: null };
 
 export class NamespaceMappingsRepository {
   async updateServerStatus(input: NamespaceServerStatusUpdate) {
@@ -32,9 +36,7 @@ export class NamespaceMappingsRepository {
   async updateToolStatus(input: NamespaceToolStatusUpdate) {
     const [updatedMapping] = await db
       .update(namespaceToolMappingsTable)
-      .set({
-        status: input.status,
-      })
+      .set({ status: input.status, ...REVIEWED })
       .where(
         and(
           eq(namespaceToolMappingsTable.namespace_uuid, input.namespaceUuid),
@@ -45,6 +47,25 @@ export class NamespaceMappingsRepository {
       .returning();
 
     return updatedMapping;
+  }
+
+  /** Returns the uuids of the tools found in the namespace. */
+  async updateToolsStatus(input: {
+    namespaceUuid: string;
+    toolUuids: string[];
+    status: ToolStatus;
+  }): Promise<string[]> {
+    const updated = await db
+      .update(namespaceToolMappingsTable)
+      .set({ status: input.status, ...REVIEWED })
+      .where(
+        and(
+          eq(namespaceToolMappingsTable.namespace_uuid, input.namespaceUuid),
+          inArray(namespaceToolMappingsTable.tool_uuid, input.toolUuids),
+        ),
+      )
+      .returning({ uuid: namespaceToolMappingsTable.tool_uuid });
+    return updated.map(({ uuid }) => uuid);
   }
 
   async updateToolOverrides(input: NamespaceToolOverridesUpdate) {
@@ -125,46 +146,6 @@ export class NamespaceMappingsRepository {
       );
 
     return mapping;
-  }
-
-  /**
-   * Bulk upsert namespace tool mappings for a namespace
-   * Used when refreshing tools from MetaMCP connection
-   */
-  async bulkUpsertNamespaceToolMappings(input: {
-    namespaceUuid: string;
-    toolMappings: Array<{
-      toolUuid: string;
-      serverUuid: string;
-      status?: "ACTIVE" | "INACTIVE";
-    }>;
-  }) {
-    if (!input.toolMappings || input.toolMappings.length === 0) {
-      return [];
-    }
-
-    const mappingsToInsert = input.toolMappings.map((mapping) => ({
-      namespace_uuid: input.namespaceUuid,
-      tool_uuid: mapping.toolUuid,
-      mcp_server_uuid: mapping.serverUuid,
-      status: (mapping.status || "ACTIVE") as "ACTIVE" | "INACTIVE",
-    }));
-
-    // Upsert the mappings - if they exist, update the status; if not, insert them
-    return await db
-      .insert(namespaceToolMappingsTable)
-      .values(mappingsToInsert)
-      .onConflictDoUpdate({
-        target: [
-          namespaceToolMappingsTable.namespace_uuid,
-          namespaceToolMappingsTable.tool_uuid,
-        ],
-        set: {
-          status: sql`excluded.status`,
-          mcp_server_uuid: sql`excluded.mcp_server_uuid`,
-        },
-      })
-      .returning();
   }
 }
 

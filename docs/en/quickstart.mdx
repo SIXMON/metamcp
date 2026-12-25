@@ -63,12 +63,26 @@ Once the containers are running:
 1. **Open your browser** and go to `http://localhost:12008` (or your configured `APP_URL`)
 2. **Create an account** or log in
 3. **Explore the dashboard** - you'll see sections for MCP Servers, Namespaces, and Endpoints
-4. **(Optional) Disable signup** You may only allow you and your team access MetaMCP, so once you setup the accounts, you can disable new user registration in Settings page.
+4. **Follow the assistant** on the home page: it adds a server, tests it, and gives you the configuration to paste in your client. The steps below do the same by hand.
+5. **(Optional) Disable signup** You may only allow you and your team access MetaMCP, so once you setup the accounts, you can disable new user registration in Settings page.
 
-## Step 3: Configure Your First MCP Server
+## Step 3: Connect a client
+
+**Home → Connect a client** takes you from an MCP server to a client that uses it:
+
+1. **Server**: pick one, or add one. An example that needs no account can be filled in for you.
+2. **Test**: MetaMCP starts it and lists its tools, or shows why it fails.
+3. **Address**: a name is enough. MetaMCP creates the namespace, the endpoint, and an API key limited to that endpoint.
+4. **Client**: copy the configuration for Claude Code, Claude Desktop, Cursor or VS Code. The page tells you as soon as your client has called a first tool.
+
+## The same by hand
+
+The steps below show what the assistant does for you, and where to change it later.
+
+### Add a server and a namespace
 
 <AccordionGroup>
-  <Accordion icon="server" title="Step 3.1: Add a MCP Server">
+  <Accordion icon="server" title="Add an MCP server">
     1. Navigate to **MCP Servers** in the sidebar (or you can quickly add one from **Explore & Search** page)
     2. Click **"Add Server"** button (top right)
     3. In the dialog that opens, fill out the server configuration:
@@ -96,7 +110,7 @@ Once the containers are running:
     </Note>
   </Accordion>
 
-  <Accordion icon="package" title="Step 3.2: Create a Namespace">
+  <Accordion icon="package" title="Create a namespace">
     **Why Namespaces?** Namespaces group multiple MCP servers together and provide a unified endpoint for external access.
     
     1. Go to **Namespaces** in the sidebar
@@ -127,7 +141,7 @@ Once the containers are running:
 
 </AccordionGroup>
 
-## Step 4: Manage Tools in Your Namespace
+### Manage the tools of your namespace
 
 <AccordionGroup>
   <Accordion icon="wrench" title="Review and Disable Unused Tools">
@@ -168,7 +182,7 @@ Once the containers are running:
   </Accordion>
 </AccordionGroup>
 
-## Step 5: Create an Endpoint
+### Create an endpoint
 
 <AccordionGroup>
   <Accordion icon="link" title="Create Your Public Endpoint">
@@ -212,7 +226,7 @@ Once the containers are running:
   </Accordion>
 </AccordionGroup>
 
-## Step 6: Generate API Key
+### Generate an API key
 
 <AccordionGroup>
   <Accordion icon="key" title="Create API Key">
@@ -236,7 +250,7 @@ Once the containers are running:
   </Accordion>
 </AccordionGroup>
 
-## Step 7: Managing Your Configuration
+## Managing your configuration
 
 <AccordionGroup>
   <Accordion icon="settings" title="Managing MCP Servers">

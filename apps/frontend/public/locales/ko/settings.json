@@ -18,7 +18,7 @@
   "mcpMaxTotalTimeout": "MCP 최대 총 타임아웃",
   "mcpMaxTotalTimeoutDescription": "MCP 요청에 대한 최대 총 타임아웃(밀리초, 1-86400초)",
   "mcpMaxAttempts": "MCP 최대 충돌 시도",
-  "mcpMaxAttemptsDescription": "MCP Server를 ERROR로 표시하기 전 최대 충돌 시도 횟수(1-10회)",
+  "mcpMaxAttemptsDescription": "MCP 서버를 ERROR로 표시하기 전 최대 충돌 시도 횟수(1-10회)",
   "enableSessionLifetime": "세션 수명 및 세션 자동 정리 활성화 (베타)",
   "enableSessionLifetimeDescription": "비활성화하면 세션이 자동으로 만료되지 않습니다. 활성화하면 지정된 시간 후 세션이 정리됩니다.",
   "sessionLifetime": "세션 수명",

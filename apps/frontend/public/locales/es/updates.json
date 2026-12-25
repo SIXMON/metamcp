@@ -32,7 +32,7 @@
   },
   "empty": {
     "title": "Aún no hay servidores",
-    "description": "Los servidores que añadas o que compartan contigo aparecen aquí con su versión.",
+    "description": "Los servidores que añada o que compartan con usted aparecen aquí con su versión.",
     "filtered": "Ningún servidor coincide con este filtro."
   },
   "loadError": "No se pudieron cargar las versiones",
@@ -48,7 +48,7 @@
     "unchecked": "Sin comprobar",
     "check_failed": "Comprobación fallida",
     "untracked": "Sin seguimiento",
-    "held": "Pendiente de tu revisión",
+    "held": "Pendiente de su revisión",
     "skipped": "Versión omitida",
     "running_trial": "Probando {{version}}…",
     "running_update": "Actualizando a {{version}}…"
@@ -96,7 +96,7 @@
     "notify": "Avisarme",
     "notifyHelp": "Se muestra aquí y en el registro de actividad. No se instala nada.",
     "auto": "Instalarla",
-    "autoHelp": "Se prueba primero. Queda pendiente de tu revisión si no arranca o cambia las herramientas más de lo permitido.",
+    "autoHelp": "Se prueba primero. Queda pendiente de su revisión si no arranca o cambia las herramientas más de lo permitido.",
     "ignore": "No hacer nada",
     "ignoreHelp": "Este servidor deja de comprobarse.",
     "level": "Hasta",

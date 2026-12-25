@@ -15,6 +15,8 @@ import {
   UpdateNamespaceServerStatusResponseSchema,
   UpdateNamespaceToolOverridesRequestSchema,
   UpdateNamespaceToolOverridesResponseSchema,
+  UpdateNamespaceToolsStatusRequestSchema,
+  UpdateNamespaceToolsStatusResponseSchema,
   UpdateNamespaceToolStatusRequestSchema,
   UpdateNamespaceToolStatusResponseSchema,
 } from "@repo/zod-types";
@@ -62,6 +64,10 @@ export const createNamespacesRouter = (
       input: z.infer<typeof UpdateNamespaceToolStatusRequestSchema>,
       principal: AccessPrincipal,
     ) => Promise<z.infer<typeof UpdateNamespaceToolStatusResponseSchema>>;
+    updateToolsStatus: (
+      input: z.infer<typeof UpdateNamespaceToolsStatusRequestSchema>,
+      principal: AccessPrincipal,
+    ) => Promise<z.infer<typeof UpdateNamespaceToolsStatusResponseSchema>>;
     updateToolOverrides: (
       input: z.infer<typeof UpdateNamespaceToolOverridesRequestSchema>,
       principal: AccessPrincipal,
@@ -136,6 +142,14 @@ export const createNamespacesRouter = (
         return await implementations.updateToolStatus(input, ctx.principal);
       }),
 
+    // Protected: Update the status of several tools within namespace
+    updateToolsStatus: protectedProcedure
+      .input(UpdateNamespaceToolsStatusRequestSchema)
+      .output(UpdateNamespaceToolsStatusResponseSchema)
+      .mutation(async ({ input, ctx }) => {
+        return await implementations.updateToolsStatus(input, ctx.principal);
+      }),
+
     // Protected: Update tool overrides within namespace
     updateToolOverrides: protectedProcedure
       .input(UpdateNamespaceToolOverridesRequestSchema)
@@ -144,7 +158,7 @@ export const createNamespacesRouter = (
         return await implementations.updateToolOverrides(input, ctx.principal);
       }),
 
-    // Protected: Refresh tools from MetaMCP connection
+    // Protected: Take over what the servers list now
     refreshTools: protectedProcedure
       .input(RefreshNamespaceToolsRequestSchema)
       .output(RefreshNamespaceToolsResponseSchema)

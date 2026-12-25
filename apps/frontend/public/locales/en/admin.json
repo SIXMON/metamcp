@@ -115,7 +115,11 @@
       "noExternalGroups": "The identity provider sent no groups.",
       "resources": "Owns",
       "actions": "Account"
-    }
+    },
+    "twoFactor": "Two-factor authentication",
+    "resetTwoFactor": "Remove two-factor authentication",
+    "resetTwoFactorHelp": "{{name}} will sign in with their password alone, until they set it up again. Do this for someone who lost both their phone and their backup codes, once you are sure who is asking.",
+    "twoFactorReset": "Two-factor authentication removed"
   },
   "groups": {
     "title": "Groups",
@@ -230,33 +234,45 @@
       "usage": "Usage"
     },
     "capabilities": {
-      "mcp_servers.create": {
-        "label": "Add remote MCP servers",
-        "description": "Connect SSE and Streamable HTTP servers, and import server configurations."
+      "mcp_servers": {
+        "create": {
+          "label": "Add remote MCP servers",
+          "description": "Connect SSE and Streamable HTTP servers, and import server configurations."
+        },
+        "create_stdio": {
+          "label": "Add and edit STDIO servers",
+          "description": "STDIO servers run a command on the MetaMCP host: this is equivalent to shell access. Also needed to install servers from the registry."
+        }
       },
-      "mcp_servers.create_stdio": {
-        "label": "Add and edit STDIO servers",
-        "description": "STDIO servers run a command on the MetaMCP host: this is equivalent to shell access. Also needed to install servers from the registry."
+      "namespaces": {
+        "create": {
+          "label": "Create namespaces",
+          "description": "Combine the MCP servers they can use into their own namespaces."
+        }
       },
-      "namespaces.create": {
-        "label": "Create namespaces",
-        "description": "Combine the MCP servers they can use into their own namespaces."
+      "endpoints": {
+        "create": {
+          "label": "Create endpoints",
+          "description": "Publish namespaces they manage as MCP, SSE and OpenAPI endpoints (always authenticated)."
+        }
       },
-      "endpoints.create": {
-        "label": "Create endpoints",
-        "description": "Publish namespaces they manage as MCP, SSE and OpenAPI endpoints (always authenticated)."
+      "resources": {
+        "share": {
+          "label": "Share with others",
+          "description": "Share what they manage with other people, groups or the whole organisation."
+        }
       },
-      "resources.share": {
-        "label": "Share with others",
-        "description": "Share what they manage with other people, groups or the whole organisation."
+      "api_keys": {
+        "create": {
+          "label": "Create API keys",
+          "description": "Personal keys used by MCP clients to connect to the endpoints they can use."
+        }
       },
-      "api_keys.create": {
-        "label": "Create API keys",
-        "description": "Personal keys used by MCP clients to connect to the endpoints they can use."
-      },
-      "inspector.use": {
-        "label": "Use the MCP inspector",
-        "description": "Browse and call, from the web UI, the tools of servers and namespaces shared with them. Anyone who can edit a server or namespace can always test it."
+      "inspector": {
+        "use": {
+          "label": "Use the MCP inspector",
+          "description": "Browse and call, from the web UI, the tools of servers and namespaces shared with them. Anyone who can edit a server or namespace can always test it."
+        }
       }
     },
     "toggleLabel": "{{capability}} for {{role}}",
@@ -430,7 +446,11 @@
         "disabled": "User disabled",
         "enabled": "User enabled",
         "sessions_revoked": "Sessions revoked",
-        "deleted": "User deleted"
+        "deleted": "User deleted",
+        "password_changed": "Password changed",
+        "two_factor_enabled": "Two-factor authentication turned on",
+        "two_factor_disabled": "Two-factor authentication turned off",
+        "two_factor_reset": "Two-factor authentication removed"
       },
       "group": {
         "created": "Group created",

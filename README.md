@@ -32,10 +32,14 @@ This is the [SIXMON](https://github.com/SIXMON) fork of MetaMCP, published as `g
 
 - **Access control**: roles (administrator, editor, viewer), groups, sharing of MCP servers and namespaces, OIDC group mapping ([docs](docs/en/concepts/access-control.mdx)). Administrators manage the organisation, not the personal resources of users.
 - **Secrets at rest**: stored credentials encrypted with a local key or OpenBao / Vault Transit, API keys and tokens stored as digests ([docs](docs/en/deployment/secrets-encryption.mdx)).
-- **Activity log** of administration events ([docs](docs/en/concepts/activity-log.mdx)), and a French locale.
+- **Activity log** of administration events ([docs](docs/en/concepts/activity-log.mdx)), and an interface in six languages: English, French, Spanish, Portuguese, Korean and Chinese.
 - **Scoped API keys**: a key limited to some endpoints only reaches their MCP servers.
 - **Security hardening** from a full review ([docs](docs/en/deployment/security.mdx)).
 - **Versions and updates of MCP servers**: which version runs, known vulnerabilities, updates tried before they are installed, on demand or automatically ([docs](docs/en/concepts/mcp-updates.mdx)).
+- **Alerts**: a home page, mails and webhooks about servers in error, vulnerabilities and expiring keys ([docs](docs/en/concepts/alerts.mdx)).
+- **Control over tools**: approval of new and changed tools, read-only namespaces ([docs](docs/en/concepts/namespaces.mdx)), and tool search for large ones ([docs](docs/en/concepts/endpoints.mdx#tool-search)).
+- **Two-factor authentication** for accounts with a password, end dates for API keys ([docs](docs/en/concepts/access-control.mdx)).
+- **An assistant** that takes you from a first MCP server to a connected client.
 - **Low memory use**: MCP servers start on demand and are released when unused ([docs](docs/en/deployment/performance.mdx)).
 
 Coming from upstream 2.4? Follow [Upgrading from v2.4](docs/en/deployment/upgrading.mdx).

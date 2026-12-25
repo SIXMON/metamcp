@@ -1,0 +1,109 @@
+{
+  "roles": {
+    "admin": "管理员",
+    "editor": "编辑者",
+    "viewer": "查看者"
+  },
+  "roleDescriptions": {
+    "admin": "完全控制此实例：用户、用户组、设置、日志和组织资源。其他用户的个人资源仍归其本人所有。",
+    "editor": "创建并共享自己的 MCP 服务器、命名空间和端点。",
+    "viewer": "使用共享给自己的资源。可以创建个人 API 密钥。"
+  },
+  "levels": {
+    "use": "可使用",
+    "edit": "可编辑",
+    "manage": "可管理"
+  },
+  "levelDescriptions": {
+    "use": "通过端点和检查器进行连接。可查看配置，但看不到其中的机密信息。",
+    "edit": "还可以更改配置、工具和凭据。",
+    "manage": "还可以删除它并决定谁有访问权限。"
+  },
+  "reasons": {
+    "owner": "所有者",
+    "admin": "管理员权限",
+    "adminTooltip": "您是管理员，因此可以查看和管理此资源。",
+    "share": "共享给您"
+  },
+  "source": {
+    "oidc": "SSO",
+    "manual": "手动",
+    "oidcTooltip": "每次登录时从身份提供商同步。当 IdP 不再发送该用户组时自动移除。",
+    "manualTooltip": "由管理员添加。SSO 同步绝不会将其移除。"
+  },
+  "owner": {
+    "column": "所有者",
+    "you": "您",
+    "organization": "组织"
+  },
+  "ownership": {
+    "label": "所有者",
+    "me": "我",
+    "meHelp": "在您共享之前仅您可见。",
+    "organization": "组织",
+    "organizationHelp": "由管理员管理。仅您共享给的人员和用户组可见。"
+  },
+  "organizationKey": "组织（不绑定到任何用户）",
+  "organizationKeyHelp": "组织密钥不绑定到个人，只能访问共享给所有人的命名空间。建议使用个人密钥，以便调用可追溯到个人。",
+  "stdioRequiresPermission": "需要 STDIO 服务器权限",
+  "stdioLocked": "只有拥有 STDIO 服务器权限的人员才能更改 STDIO 服务器的命令、参数和环境变量（它运行在 MetaMCP 主机上）。",
+  "endpointAuthRequired": "必须至少保留一种身份验证方式。只有管理员可以发布无需身份验证的端点。",
+  "share": {
+    "action": "共享",
+    "title": "共享“{{name}}”",
+    "ownedBy": "所有者",
+    "kind": {
+      "mcp_server": "MCP 服务器",
+      "namespace": "命名空间"
+    },
+    "searchPlaceholder": "添加人员或用户组…",
+    "levelForNew": "新增人员和用户组的访问级别",
+    "levelFor": "{{name}} 的访问级别",
+    "results": "匹配的人员和用户组",
+    "searching": "搜索中…",
+    "noResults": "没有匹配的人员或用户组。",
+    "subjectType": {
+      "user": "人员",
+      "group": "用户组"
+    },
+    "everyone": "组织中的所有人",
+    "everyoneHint": "所有已登录的用户，包括现在和将来的用户",
+    "memberCount": {
+      "other": "{{count}} 名成员"
+    },
+    "withAccess": "拥有访问权限的人员和用户组",
+    "organizationHint": "由管理员管理",
+    "ownerRole": "所有者",
+    "loading": "正在加载访问权限…",
+    "notShared": "尚未共享：只有所有者和管理员可以看到它。",
+    "readOnlyHint": "只有管理此资源的人员才能查看和更改访问权限。",
+    "remove": "移除 {{name}} 的访问权限",
+    "added": "已共享给 {{name}}",
+    "error": "无法更新访问权限",
+    "sharedWith": {
+      "other": "已共享给 {{count}} 个对象"
+    },
+    "explain": {
+      "mcp_server": "可以使用此服务器的人员可以将它添加到自己的命名空间并进行检查。除非拥有编辑权限，否则他们看不到其机密信息。",
+      "namespace": "共享命名空间后，他人可以通过其端点使用其中 MCP 服务器的工具，但看不到这些服务器的凭据。"
+    }
+  },
+  "readOnly": {
+    "title": {
+      "mcp_server": "由 {{owner}} 共享给您",
+      "namespace": "由 {{owner}} 共享给您"
+    },
+    "description": {
+      "mcp_server": "您可以使用和检查此 MCP 服务器。如需更改，请向其所有者申请编辑权限。",
+      "namespace": "您可以通过端点使用此命名空间。其服务器和工具由所有者配置。"
+    },
+    "secretsHidden": "环境变量值、请求头和令牌已隐藏。"
+  },
+  "denied": {
+    "title": "此区域受限",
+    "description": "您的角色无权访问此页面。",
+    "yourRole": "您的角色：",
+    "contact": "如需访问，请联系 MetaMCP 管理员。",
+    "back": "返回 MCP 服务器"
+  }
+}

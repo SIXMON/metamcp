@@ -478,9 +478,12 @@ export default function UsersPage() {
                       />
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
-                          <span className="truncate font-medium">
+                          <button
+                            type="button"
+                            className="truncate text-left font-medium"
+                          >
                             {user.name}
-                          </span>
+                          </button>
                           {isSelf && (
                             <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-primary">
                               {t("access:owner.you")}

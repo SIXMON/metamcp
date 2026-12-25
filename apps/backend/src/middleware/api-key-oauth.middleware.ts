@@ -111,6 +111,35 @@ function extractAuthToken(
   return { source: "none", isOAuthLikeToken: false };
 }
 
+/** Lets a request through with a valid key that may reach the endpoint. */
+async function passApiKey(
+  authReq: ApiKeyAuthenticatedRequest,
+  apiKey: Awaited<ReturnType<ApiKeysRepository["validateApiKey"]>>,
+  endpoint: DatabaseEndpoint,
+  res: express.Response,
+  next: express.NextFunction,
+) {
+  authReq.apiKeyUserId = apiKey.user_id || undefined;
+  authReq.apiKeyUuid = apiKey.key_uuid;
+  authReq.apiKeyScope = apiKey.scope;
+  authReq.authMethod = "api_key";
+
+  const access = await checkApiKeyAccess(apiKey, endpoint);
+  if (!access.allowed) {
+    return res.status(403).json({
+      error: "Access denied",
+      message: access.message,
+      timestamp: new Date().toISOString(),
+    });
+  }
+  if (apiKey.key_uuid) {
+    apiKeysRepository.markUsed(apiKey.key_uuid).catch((error) => {
+      logger.warn("Could not record the use of an API key:", error);
+    });
+  }
+  return next();
+}
+
 /**
  * Enhanced authentication middleware organized by 4 clear conditions
  * to prevent infinite retry issues with MCP inspector
@@ -147,25 +176,7 @@ export const authenticateApiKey = async (
       const apiKeyResult = await apiKeysRepository.validateApiKey(token);
 
       if (apiKeyResult?.valid) {
-        // API key valid - perform access control and pass
-        authReq.apiKeyUserId = apiKeyResult.user_id || undefined;
-        authReq.apiKeyUuid = apiKeyResult.key_uuid;
-        authReq.apiKeyScope = apiKeyResult.scope;
-        authReq.authMethod = "api_key";
-
-        const accessCheckResult = await checkApiKeyAccess(
-          apiKeyResult,
-          endpoint,
-        );
-        if (!accessCheckResult.allowed) {
-          return res.status(403).json({
-            error: "Access denied",
-            message: accessCheckResult.message,
-            timestamp: new Date().toISOString(),
-          });
-        }
-
-        return next();
+        return await passApiKey(authReq, apiKeyResult, endpoint, res, next);
       } else {
         // API key invalid - check rate limiting
         const rateLimitId = getAuthRateLimitIdentifier(req, endpoint);
@@ -219,25 +230,7 @@ export const authenticateApiKey = async (
       const apiKeyResult = await apiKeysRepository.validateApiKey(token);
 
       if (apiKeyResult?.valid) {
-        // API key valid - perform access control and pass
-        authReq.apiKeyUserId = apiKeyResult.user_id || undefined;
-        authReq.apiKeyUuid = apiKeyResult.key_uuid;
-        authReq.apiKeyScope = apiKeyResult.scope;
-        authReq.authMethod = "api_key";
-
-        const accessCheckResult = await checkApiKeyAccess(
-          apiKeyResult,
-          endpoint,
-        );
-        if (!accessCheckResult.allowed) {
-          return res.status(403).json({
-            error: "Access denied",
-            message: accessCheckResult.message,
-            timestamp: new Date().toISOString(),
-          });
-        }
-
-        return next();
+        return await passApiKey(authReq, apiKeyResult, endpoint, res, next);
       } else {
         // Both OAuth and API key failed - check rate limiting
         const rateLimitId = getAuthRateLimitIdentifier(req, endpoint);

@@ -1,0 +1,105 @@
+{
+  "title": "My account",
+  "loadError": "Your account could not be loaded: {{error}}",
+  "password": {
+    "title": "Password",
+    "description": "To sign in to MetaMCP with your email address.",
+    "change": "Change password",
+    "current": "Current password",
+    "keys": "Your API keys keep working.",
+    "changed": "Password changed",
+    "signOutOthersHelp": "Recommended if someone may know the old one. MCP clients signed in to MetaMCP will have to sign in again."
+  },
+  "twoFactor": {
+    "title": "Two-factor authentication",
+    "description": "A code from your phone is asked for after the password. Someone who finds your password cannot sign in with it alone.",
+    "on": "On",
+    "off": "Off",
+    "ssoOnly": "You sign in through your organisation: two-factor authentication is set up there.",
+    "ssoToo": "No code is asked for when you sign in through your organisation, which checks who you are itself.",
+    "codesLeft": {
+      "one": "{{count}} backup code left",
+      "other": "{{count}} backup codes left"
+    },
+    "enable": "Turn on two-factor authentication",
+    "disable": "Turn off two-factor authentication",
+    "renewCodes": "Get new backup codes",
+    "enableHelp": "You need an authenticator app on your phone, such as Google Authenticator, Microsoft Authenticator or 2FAS. Confirm your password first.",
+    "disableHelp": "Your password alone will be enough to sign in. Confirm it to continue.",
+    "renewCodesHelp": "The codes you have now will stop working. Confirm your password to continue.",
+    "continue": "Continue",
+    "scan": "Scan this code with your authenticator app, then type the 6 digits it shows.",
+    "qrCode": "QR code to add MetaMCP to an authenticator app",
+    "cannotScan": "I cannot scan it",
+    "appCode": "6-digit code",
+    "backupCode": "Backup code",
+    "enabled": "Two-factor authentication is on",
+    "disabled": "Two-factor authentication is off",
+    "codesTitle": "Keep these backup codes",
+    "codesHelp": "Each one replaces a code of your phone once, if you lose it. They are not shown again: put them in a password manager, for example.",
+    "copyCodes": "Copy the backup codes",
+    "downloadCodes": "Download",
+    "codesKept": "I have kept them",
+    "signInTitle": "Enter your code",
+    "signInApp": "Open your authenticator app: it shows a 6-digit code for MetaMCP.",
+    "signInBackup": "Type one of the codes you kept when you turned on two-factor authentication. It works once.",
+    "trustDevice": "Do not ask for a code on this device for 30 days",
+    "useBackup": "Use a backup code",
+    "useApp": "Use the authenticator app"
+  },
+  "access": {
+    "title": "Signed-in devices and apps",
+    "description": "Browsers signed in to MetaMCP, and MCP clients that signed in without an API key. If you do not recognise one, sign it out and change your password.",
+    "browserOn": "{{browser}} on {{system}}",
+    "unknownDevice": "Unknown device",
+    "thisOne": "This device",
+    "lastUsed": "Last used",
+    "clientSince": "MCP client, signed in",
+    "signOut": "Sign out",
+    "signOutOf": "Sign out {{name}}",
+    "signOutOthers": "Sign out everywhere else",
+    "signedOut": "Signed out"
+  },
+  "alerts": {
+    "title": "Alerts",
+    "description": "MetaMCP writes to you once per problem, about the servers, namespaces and keys you are in charge of.",
+    "kinds": "Tell me when",
+    "kind": {
+      "server_error": "a server does not answer",
+      "server_auth": "a server refuses the credentials MetaMCP has",
+      "vulnerability": "a known vulnerability affects the version in use",
+      "update": "a new version is available",
+      "tools_review": "new or changed tools wait for approval",
+      "api_key_expiry": "an API key is about to expire"
+    },
+    "mail": "By mail",
+    "mailHelp": "To {{email}}.",
+    "mailUnavailable": "This MetaMCP cannot send mail: an administrator has to set SMTP_URL.",
+    "webhook": "Webhook address",
+    "webhookHelp": "Slack, Discord, Microsoft Teams, or any address that accepts JSON. Kept encrypted.",
+    "webhookRemove": "Remove",
+    "saveError": "The change was not saved",
+    "test": "Send a test alert",
+    "testing": "Sending…",
+    "testFailed": "The test was not sent",
+    "nowhere": "Turn on mail or add a webhook to receive alerts.",
+    "sent": {
+      "mail": "Mail sent: check your inbox.",
+      "webhook": "The webhook accepted the alert."
+    },
+    "notSent": {
+      "mail": "Mail not sent: {{error}}",
+      "webhook": "Webhook not reached: {{error}}"
+    }
+  },
+  "errors": {
+    "INVALID_PASSWORD": "This is not your current password.",
+    "INVALID_CODE": "Wrong code. The app shows a new one every 30 seconds: check that your phone is on time.",
+    "INVALID_BACKUP_CODE": "Wrong backup code, or already used.",
+    "INVALID_TWO_FACTOR_COOKIE": "It took too long. Enter your password again.",
+    "TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE": "Too many wrong codes. Enter your password again.",
+    "ACCOUNT_TEMPORARILY_LOCKED": "Too many wrong codes: no code is accepted for 15 minutes.",
+    "tooMany": "Too many attempts. Wait a minute, then try again.",
+    "generic": "This did not work. Try again."
+  }
+}

@@ -107,6 +107,7 @@ vi.mock("./client", () => ({
 }));
 
 import { mcpServerPool } from "./mcp-server-pool";
+import type { CallerContext } from "./metamcp-middleware/functional-middleware";
 import { createServer } from "./metamcp-proxy";
 
 const A = "00000000-0000-4000-8000-00000000000a";
@@ -177,12 +178,16 @@ function mapTool(
 let sessions = 0;
 const opened: Array<() => Promise<void>> = [];
 
-async function connect(headers?: Record<string, string>): Promise<Client> {
+async function connect(
+  headers?: Record<string, string>,
+  context?: CallerContext,
+): Promise<Client> {
   const { server, cleanup } = await createServer(
     "ns",
     `session-${++sessions}`,
     false,
     headers,
+    context,
   );
   const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: "test", version: "1" });
@@ -269,6 +274,51 @@ describe("tools of a namespace", () => {
     await expect(client.callTool({ name: "files__read" })).rejects.toThrow(
       "Unknown tool",
     );
+  });
+});
+
+describe("tool search", () => {
+  it("shows two tools, that reach only what the namespace exposes", async () => {
+    const wipe = vi.fn(() => "wiped");
+    addServer(A, "files", upstream("files", { read: () => "content", wipe }));
+    mapTool(A, "read", { overrideName: "open" });
+    mapTool(A, "wipe", { status: "INACTIVE" });
+    const client = await connect(undefined, {
+      endpointName: "files",
+      toolSearch: true,
+    });
+
+    const { tools } = await client.listTools();
+    expect(tools.map((tool) => tool.name)).toEqual([
+      "search_tools",
+      "call_tool",
+    ]);
+    const search = async (query: string) =>
+      textOf(
+        await client.callTool({ name: "search_tools", arguments: { query } }),
+      );
+    const call = (name: string) =>
+      client.callTool({ name: "call_tool", arguments: { name } });
+
+    expect(JSON.parse(await search("open")).tools).toMatchObject([
+      { name: "files__open", inputSchema: { type: "object" } },
+    ]);
+    expect(await search("wipe")).not.toContain("files__wipe");
+    expect(textOf(await call("files__open"))).toBe("content");
+    expect(await call("files__wipe")).toMatchObject({ isError: true });
+    expect(wipe).not.toHaveBeenCalled();
+    // A client that knows a tool may still call it itself
+    expect(textOf(await client.callTool({ name: "files__open" }))).toBe(
+      "content",
+    );
+  });
+
+  it("is not there unless the endpoint asks for it", async () => {
+    addServer(A, "files", upstream("files", { read: () => "content" }));
+    const client = await connect();
+    await expect(
+      client.callTool({ name: "search_tools", arguments: { query: "read" } }),
+    ).rejects.toThrow("Invalid tool name");
   });
 });
 

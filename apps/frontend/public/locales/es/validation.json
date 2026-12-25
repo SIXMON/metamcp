@@ -7,18 +7,28 @@
   "urlFormat": "Por favor, ingrese una URL válida",
   "invalidFormat": "Formato inválido",
   "serverName": {
-    "required": "El nombre del server es obligatorio",
-    "invalidCharacters": "El nombre del server solo debe contener letras, números, guiones bajos y guiones",
-    "consecutiveUnderscores": "El nombre del server no puede contener guiones bajos consecutivos",
-    "alreadyExists": "El nombre del server ya existe. Los nombres de server deben ser únicos dentro de su alcance."
+    "required": "El nombre del servidor es obligatorio",
+    "invalidCharacters": "El nombre del servidor solo debe contener letras, números, guiones bajos y guiones",
+    "consecutiveUnderscores": "El nombre del servidor no puede contener guiones bajos consecutivos",
+    "alreadyExists": "El nombre del servidor ya existe. Los nombres de servidor deben ser únicos dentro de su alcance."
   },
   "command": {
-    "required": "El comando es obligatorio para servers stdio",
+    "required": "El comando es obligatorio para servidores stdio",
     "invalidCommand": "Por favor, ingrese un comando válido"
   },
   "url": {
     "required": "La URL es obligatoria para tipos SSE y Streamable HTTP",
     "invalidUrl": "La URL debe ser válida para tipos SSE y Streamable HTTP"
+  },
+  "oauthClientId": {
+    "required": "Client ID es obligatorio cuando se rellena algún campo de OAuth preregistrado"
+  },
+  "oauthAuthorizationEndpoint": {
+    "invalid": "El endpoint de autorización debe ser una URL válida"
+  },
+  "oauthTokenEndpoint": {
+    "invalid": "El endpoint de token debe ser una URL válida",
+    "required": "El endpoint de token es obligatorio cuando se define el endpoint de autorización"
   },
   "namespaceName": {
     "required": "El nombre del namespace es obligatorio",
@@ -39,6 +49,9 @@
     "tooShort": "La contraseña debe tener al menos 8 caracteres",
     "mismatch": "Las contraseñas no coinciden"
   },
+  "forwardHeaders": {
+    "invalidHeaderName": "Nombre de header no válido o prohibido. Prohibidos: Host, Cookie, Set-Cookie, Connection, Proxy-*, Sec-*, etc."
+  },
   "generic": {
     "invalid": "Valor inválido",
     "required": "Este campo es obligatorio",
@@ -47,8 +60,8 @@
   },
   "maxRateSeconds": {
     "required": "Los segundos de tasa máxima son obligatorios",
-    "tooSmall": "La tasa máxima debe ser mayor que 0",
-    "tooLarge": "La tasa máxima debe ser menor que 1000000"
+    "tooSmall": "El período debe ser mayor que 0 segundos",
+    "tooLarge": "El período debe ser menor que 1000000 segundos"
   },
   "maxRate": {
     "required": "La tasa máxima es obligatoria",
@@ -57,12 +70,18 @@
   },
   "clientMaxRateSeconds": {
     "required": "Los segundos de tasa máxima son obligatorios",
-    "tooSmall": "La tasa máxima debe ser mayor que 0",
-    "tooLarge": "La tasa máxima debe ser menor que 1000000"
+    "tooSmall": "El período debe ser mayor que 0 segundos",
+    "tooLarge": "El período debe ser menor que 1000000 segundos"
   },
   "clientMaxRate": {
     "required": "La tasa máxima es obligatoria",
     "tooSmall": "La tasa máxima debe ser mayor que 0",
     "tooLarge": "La tasa máxima debe ser menor que 1000000"
+  },
+  "apiKeyScope": {
+    "endpointsRequired": "Seleccione al menos un endpoint."
+  },
+  "endpointNamespace": {
+    "required": "Elija un namespace"
   }
 }

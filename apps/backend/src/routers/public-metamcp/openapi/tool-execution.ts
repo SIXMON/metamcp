@@ -6,24 +6,10 @@ import logger from "@/utils/logger";
 import { publicErrorMessage } from "../../../lib/errors";
 import { mcpServerPool } from "../../../lib/metamcp/mcp-server-pool";
 import { ACCESS_DENIED_META } from "../../../lib/metamcp/metamcp-middleware/filter-tools.functional";
-import { MetaMCPHandlerContext } from "../../../lib/metamcp/metamcp-middleware/functional-middleware";
 import { metaMcpServerPool } from "../../../lib/metamcp/metamcp-server-pool";
+import { callerContext } from "../caller-context";
 import { createMiddlewareEnabledHandlers } from "./handlers";
 import { ToolExecutionRequest } from "./types";
-
-function getRequestContext(
-  req: ToolExecutionRequest,
-): Pick<MetaMCPHandlerContext, "endpointName" | "auth"> {
-  return {
-    endpointName: req.endpointName,
-    auth: {
-      method: req.authMethod || "none",
-      apiKeyUuid: req.apiKeyUuid,
-      apiKeyUserId: req.apiKeyUserId,
-      oauthUserId: req.oauthUserId,
-    },
-  };
-}
 
 // Refactored tool execution logic to use middleware
 export const executeToolWithMiddleware = async (
@@ -54,7 +40,7 @@ export const executeToolWithMiddleware = async (
     // Create middleware-enabled handlers
     const { handlerContext, callToolWithMiddleware } =
       createMiddlewareEnabledHandlers(sessionId, namespaceUuid, {
-        ...getRequestContext(req),
+        ...callerContext(req),
         signal: abort.signal,
       });
 

@@ -23,6 +23,8 @@ export const createAppRouter = (implementations: {
       admin: frontendRouters.admin,
       shares: frontendRouters.shares,
       oauthConsent: frontendRouters.oauthConsent,
+      attention: frontendRouters.attention,
+      account: frontendRouters.account,
     }),
   });
 };
