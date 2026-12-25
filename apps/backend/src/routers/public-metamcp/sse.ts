@@ -18,28 +18,14 @@ import {
 import { buildAdminToolsOptions } from "../../lib/admin-mcp/build-admin-tools-options";
 import { sendError } from "../../lib/errors";
 import { extractClientHeaders } from "../../lib/metamcp/header-forwarding";
-import { MetaMCPHandlerContext } from "../../lib/metamcp/metamcp-middleware/functional-middleware";
 import { metaMcpServerPool } from "../../lib/metamcp/metamcp-server-pool";
 import { SessionLifetimeManagerImpl } from "../../lib/session-lifetime-manager";
+import { callerContext } from "./caller-context";
 
 const sseRouter = express.Router();
 
 // Session lifetime manager for SSE sessions
 const sessionManager = new SessionLifetimeManagerImpl<Transport>("SSE");
-
-function getRequestContext(
-  req: ApiKeyAuthenticatedRequest,
-): Pick<MetaMCPHandlerContext, "endpointName" | "auth"> {
-  return {
-    endpointName: req.endpointName,
-    auth: {
-      method: req.authMethod || "none",
-      apiKeyUuid: req.apiKeyUuid,
-      apiKeyUserId: req.apiKeyUserId,
-      oauthUserId: req.oauthUserId,
-    },
-  };
-}
 
 // Cleanup function for a specific session
 const cleanupSession = async (sessionId: string, transport?: Transport) => {
@@ -116,7 +102,7 @@ sseRouter.get(
         false,
         clientRequestHeaders,
         adminTools,
-        getRequestContext(authReq),
+        callerContext(authReq),
       );
       if (!mcpServerInstance) {
         throw new Error("Failed to get MetaMCP server instance from pool");

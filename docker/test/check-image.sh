@@ -1,7 +1,8 @@
 #!/bin/bash
 # Starts a MetaMCP image on an empty database, and checks that it works and
 # that a malicious STDIO server cannot reach MetaMCP's secrets, with each way
-# to isolate servers and without any.
+# to isolate servers and without any. Then goes through the interface in Chrome
+# (CHROME_PATH says where it is, if it is not found).
 # Usage: docker/test/check-image.sh <image>
 set -euo pipefail
 
@@ -38,7 +39,8 @@ cleanup() {
 trap cleanup EXIT
 
 # <number> <isolation setting> [docker run options...]
-# `method`, when set, is how servers must be isolated
+# `method`, when set, is how servers must be isolated; `script` is what to run
+# against it
 check() {
     local app="$name-app$1" db="$name-db$1" port=$((port + $1)) isolation=$2
     shift 2
@@ -66,7 +68,7 @@ check() {
         return 1
     fi
     echo "MCP_PROCESS_ISOLATION=$isolation $* (servers isolated from each other: $isolated)"
-    if ! node "$here/check-image.mjs" "http://localhost:$port" "$isolated"; then
+    if ! node "$here/${script:-check-image.mjs}" "http://localhost:$port" "$isolated"; then
         docker logs "$app" 2>&1 | tail -40
         return 1
     fi
@@ -101,6 +103,8 @@ checks+=($!)
 
 method="one Linux user per server" check 3 true --user root \
     --security-opt seccomp="$work/no-landlock.json" >"$work/log3" 2>&1 &
+checks+=($!)
+script=check-browser.mjs check 4 true >"$work/log4" 2>&1 &
 checks+=($!)
 
 failed=0

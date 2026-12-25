@@ -4,7 +4,15 @@ import {
   EndpointCreateInput,
   EndpointUpdateInput,
 } from "@repo/zod-types";
-import { and, desc, eq, inArray, isNull, or } from "drizzle-orm";
+import {
+  and,
+  desc,
+  eq,
+  getTableColumns,
+  inArray,
+  isNull,
+  or,
+} from "drizzle-orm";
 
 import { db } from "../index";
 import { endpointsTable, namespacesTable } from "../schema";
@@ -30,6 +38,7 @@ export class EndpointsRepository {
         enable_oauth: input.enable_oauth ?? false,
         use_query_param_auth: input.use_query_param_auth ?? false,
         enable_metamcp_admin_tools: input.enable_metamcp_admin_tools ?? false,
+        enable_tool_search: input.enable_tool_search ?? false,
         user_id: input.user_id,
       })
       .returning();
@@ -43,28 +52,7 @@ export class EndpointsRepository {
 
   async findAll(): Promise<DatabaseEndpoint[]> {
     return await db
-      .select({
-        uuid: endpointsTable.uuid,
-        name: endpointsTable.name,
-        description: endpointsTable.description,
-        namespace_uuid: endpointsTable.namespace_uuid,
-        enable_api_key_auth: endpointsTable.enable_api_key_auth,
-        enable_oauth: endpointsTable.enable_oauth,
-        enable_max_rate: endpointsTable.enable_max_rate,
-        enable_client_max_rate: endpointsTable.enable_client_max_rate,
-        max_rate: endpointsTable.max_rate,
-        client_max_rate: endpointsTable.client_max_rate,
-        max_rate_seconds: endpointsTable.max_rate_seconds,
-        client_max_rate_seconds: endpointsTable.client_max_rate_seconds,
-        client_max_rate_strategy: endpointsTable.client_max_rate_strategy,
-        client_max_rate_strategy_key:
-          endpointsTable.client_max_rate_strategy_key,
-        use_query_param_auth: endpointsTable.use_query_param_auth,
-        enable_metamcp_admin_tools: endpointsTable.enable_metamcp_admin_tools,
-        created_at: endpointsTable.created_at,
-        updated_at: endpointsTable.updated_at,
-        user_id: endpointsTable.user_id,
-      })
+      .select()
       .from(endpointsTable)
       .orderBy(desc(endpointsTable.created_at));
   }
@@ -90,34 +78,8 @@ export class EndpointsRepository {
 
     return await db
       .select({
-        uuid: endpointsTable.uuid,
-        name: endpointsTable.name,
-        description: endpointsTable.description,
-        namespace_uuid: endpointsTable.namespace_uuid,
-        enable_api_key_auth: endpointsTable.enable_api_key_auth,
-        enable_oauth: endpointsTable.enable_oauth,
-        enable_max_rate: endpointsTable.enable_max_rate,
-        enable_client_max_rate: endpointsTable.enable_client_max_rate,
-        max_rate: endpointsTable.max_rate,
-        client_max_rate: endpointsTable.client_max_rate,
-        max_rate_seconds: endpointsTable.max_rate_seconds,
-        client_max_rate_seconds: endpointsTable.client_max_rate_seconds,
-        client_max_rate_strategy: endpointsTable.client_max_rate_strategy,
-        client_max_rate_strategy_key:
-          endpointsTable.client_max_rate_strategy_key,
-        use_query_param_auth: endpointsTable.use_query_param_auth,
-        enable_metamcp_admin_tools: endpointsTable.enable_metamcp_admin_tools,
-        created_at: endpointsTable.created_at,
-        updated_at: endpointsTable.updated_at,
-        user_id: endpointsTable.user_id,
-        namespace: {
-          uuid: namespacesTable.uuid,
-          name: namespacesTable.name,
-          description: namespacesTable.description,
-          created_at: namespacesTable.created_at,
-          updated_at: namespacesTable.updated_at,
-          user_id: namespacesTable.user_id,
-        },
+        ...getTableColumns(endpointsTable),
+        namespace: getTableColumns(namespacesTable),
       })
       .from(endpointsTable)
       .innerJoin(
@@ -141,28 +103,7 @@ export class EndpointsRepository {
   // Find endpoints owned by a specific user
   async findByUserId(userId: string): Promise<DatabaseEndpoint[]> {
     return await db
-      .select({
-        uuid: endpointsTable.uuid,
-        name: endpointsTable.name,
-        description: endpointsTable.description,
-        namespace_uuid: endpointsTable.namespace_uuid,
-        enable_api_key_auth: endpointsTable.enable_api_key_auth,
-        enable_oauth: endpointsTable.enable_oauth,
-        enable_max_rate: endpointsTable.enable_max_rate,
-        enable_client_max_rate: endpointsTable.enable_client_max_rate,
-        max_rate: endpointsTable.max_rate,
-        client_max_rate: endpointsTable.client_max_rate,
-        max_rate_seconds: endpointsTable.max_rate_seconds,
-        client_max_rate_seconds: endpointsTable.client_max_rate_seconds,
-        client_max_rate_strategy: endpointsTable.client_max_rate_strategy,
-        client_max_rate_strategy_key:
-          endpointsTable.client_max_rate_strategy_key,
-        use_query_param_auth: endpointsTable.use_query_param_auth,
-        enable_metamcp_admin_tools: endpointsTable.enable_metamcp_admin_tools,
-        created_at: endpointsTable.created_at,
-        updated_at: endpointsTable.updated_at,
-        user_id: endpointsTable.user_id,
-      })
+      .select()
       .from(endpointsTable)
       .where(eq(endpointsTable.user_id, userId))
       .orderBy(desc(endpointsTable.created_at));
@@ -197,36 +138,8 @@ export class EndpointsRepository {
   async findAllWithNamespaces(): Promise<DatabaseEndpointWithNamespace[]> {
     const endpointsData = await db
       .select({
-        // Endpoint fields
-        uuid: endpointsTable.uuid,
-        name: endpointsTable.name,
-        description: endpointsTable.description,
-        namespace_uuid: endpointsTable.namespace_uuid,
-        enable_api_key_auth: endpointsTable.enable_api_key_auth,
-        enable_oauth: endpointsTable.enable_oauth,
-        enable_max_rate: endpointsTable.enable_max_rate,
-        enable_client_max_rate: endpointsTable.enable_client_max_rate,
-        max_rate: endpointsTable.max_rate,
-        client_max_rate: endpointsTable.client_max_rate,
-        max_rate_seconds: endpointsTable.max_rate_seconds,
-        client_max_rate_seconds: endpointsTable.client_max_rate_seconds,
-        client_max_rate_strategy: endpointsTable.client_max_rate_strategy,
-        client_max_rate_strategy_key:
-          endpointsTable.client_max_rate_strategy_key,
-        use_query_param_auth: endpointsTable.use_query_param_auth,
-        enable_metamcp_admin_tools: endpointsTable.enable_metamcp_admin_tools,
-        created_at: endpointsTable.created_at,
-        updated_at: endpointsTable.updated_at,
-        user_id: endpointsTable.user_id,
-        // Namespace fields
-        namespace: {
-          uuid: namespacesTable.uuid,
-          name: namespacesTable.name,
-          description: namespacesTable.description,
-          created_at: namespacesTable.created_at,
-          updated_at: namespacesTable.updated_at,
-          user_id: namespacesTable.user_id,
-        },
+        ...getTableColumns(endpointsTable),
+        namespace: getTableColumns(namespacesTable),
       })
       .from(endpointsTable)
       .innerJoin(
@@ -240,28 +153,7 @@ export class EndpointsRepository {
 
   async findByUuid(uuid: string): Promise<DatabaseEndpoint | undefined> {
     const [endpoint] = await db
-      .select({
-        uuid: endpointsTable.uuid,
-        name: endpointsTable.name,
-        description: endpointsTable.description,
-        namespace_uuid: endpointsTable.namespace_uuid,
-        enable_api_key_auth: endpointsTable.enable_api_key_auth,
-        enable_oauth: endpointsTable.enable_oauth,
-        enable_max_rate: endpointsTable.enable_max_rate,
-        enable_client_max_rate: endpointsTable.enable_client_max_rate,
-        max_rate: endpointsTable.max_rate,
-        client_max_rate: endpointsTable.client_max_rate,
-        max_rate_seconds: endpointsTable.max_rate_seconds,
-        client_max_rate_seconds: endpointsTable.client_max_rate_seconds,
-        client_max_rate_strategy: endpointsTable.client_max_rate_strategy,
-        client_max_rate_strategy_key:
-          endpointsTable.client_max_rate_strategy_key,
-        use_query_param_auth: endpointsTable.use_query_param_auth,
-        enable_metamcp_admin_tools: endpointsTable.enable_metamcp_admin_tools,
-        created_at: endpointsTable.created_at,
-        updated_at: endpointsTable.updated_at,
-        user_id: endpointsTable.user_id,
-      })
+      .select()
       .from(endpointsTable)
       .where(eq(endpointsTable.uuid, uuid));
 
@@ -273,36 +165,8 @@ export class EndpointsRepository {
   ): Promise<DatabaseEndpointWithNamespace | undefined> {
     const [endpointData] = await db
       .select({
-        // Endpoint fields
-        uuid: endpointsTable.uuid,
-        name: endpointsTable.name,
-        description: endpointsTable.description,
-        namespace_uuid: endpointsTable.namespace_uuid,
-        enable_api_key_auth: endpointsTable.enable_api_key_auth,
-        enable_oauth: endpointsTable.enable_oauth,
-        enable_max_rate: endpointsTable.enable_max_rate,
-        enable_client_max_rate: endpointsTable.enable_client_max_rate,
-        max_rate: endpointsTable.max_rate,
-        client_max_rate: endpointsTable.client_max_rate,
-        max_rate_seconds: endpointsTable.max_rate_seconds,
-        client_max_rate_seconds: endpointsTable.client_max_rate_seconds,
-        client_max_rate_strategy: endpointsTable.client_max_rate_strategy,
-        client_max_rate_strategy_key:
-          endpointsTable.client_max_rate_strategy_key,
-        use_query_param_auth: endpointsTable.use_query_param_auth,
-        enable_metamcp_admin_tools: endpointsTable.enable_metamcp_admin_tools,
-        created_at: endpointsTable.created_at,
-        updated_at: endpointsTable.updated_at,
-        user_id: endpointsTable.user_id,
-        // Namespace fields
-        namespace: {
-          uuid: namespacesTable.uuid,
-          name: namespacesTable.name,
-          description: namespacesTable.description,
-          created_at: namespacesTable.created_at,
-          updated_at: namespacesTable.updated_at,
-          user_id: namespacesTable.user_id,
-        },
+        ...getTableColumns(endpointsTable),
+        namespace: getTableColumns(namespacesTable),
       })
       .from(endpointsTable)
       .innerJoin(
@@ -316,28 +180,7 @@ export class EndpointsRepository {
 
   async findByName(name: string): Promise<DatabaseEndpoint | undefined> {
     const [endpoint] = await db
-      .select({
-        uuid: endpointsTable.uuid,
-        name: endpointsTable.name,
-        description: endpointsTable.description,
-        namespace_uuid: endpointsTable.namespace_uuid,
-        enable_api_key_auth: endpointsTable.enable_api_key_auth,
-        enable_oauth: endpointsTable.enable_oauth,
-        enable_max_rate: endpointsTable.enable_max_rate,
-        enable_client_max_rate: endpointsTable.enable_client_max_rate,
-        max_rate: endpointsTable.max_rate,
-        client_max_rate: endpointsTable.client_max_rate,
-        max_rate_seconds: endpointsTable.max_rate_seconds,
-        client_max_rate_seconds: endpointsTable.client_max_rate_seconds,
-        client_max_rate_strategy: endpointsTable.client_max_rate_strategy,
-        client_max_rate_strategy_key:
-          endpointsTable.client_max_rate_strategy_key,
-        use_query_param_auth: endpointsTable.use_query_param_auth,
-        enable_metamcp_admin_tools: endpointsTable.enable_metamcp_admin_tools,
-        created_at: endpointsTable.created_at,
-        updated_at: endpointsTable.updated_at,
-        user_id: endpointsTable.user_id,
-      })
+      .select()
       .from(endpointsTable)
       .where(eq(endpointsTable.name, name));
 
@@ -350,28 +193,7 @@ export class EndpointsRepository {
     userId: string | null,
   ): Promise<DatabaseEndpoint | undefined> {
     const [endpoint] = await db
-      .select({
-        uuid: endpointsTable.uuid,
-        name: endpointsTable.name,
-        description: endpointsTable.description,
-        namespace_uuid: endpointsTable.namespace_uuid,
-        enable_api_key_auth: endpointsTable.enable_api_key_auth,
-        enable_oauth: endpointsTable.enable_oauth,
-        enable_max_rate: endpointsTable.enable_max_rate,
-        enable_client_max_rate: endpointsTable.enable_client_max_rate,
-        max_rate: endpointsTable.max_rate,
-        client_max_rate: endpointsTable.client_max_rate,
-        max_rate_seconds: endpointsTable.max_rate_seconds,
-        client_max_rate_seconds: endpointsTable.client_max_rate_seconds,
-        client_max_rate_strategy: endpointsTable.client_max_rate_strategy,
-        client_max_rate_strategy_key:
-          endpointsTable.client_max_rate_strategy_key,
-        use_query_param_auth: endpointsTable.use_query_param_auth,
-        enable_metamcp_admin_tools: endpointsTable.enable_metamcp_admin_tools,
-        created_at: endpointsTable.created_at,
-        updated_at: endpointsTable.updated_at,
-        user_id: endpointsTable.user_id,
-      })
+      .select()
       .from(endpointsTable)
       .where(
         and(
@@ -414,6 +236,7 @@ export class EndpointsRepository {
         client_max_rate_strategy_key: input.client_max_rate_strategy_key,
         use_query_param_auth: input.use_query_param_auth,
         enable_metamcp_admin_tools: input.enable_metamcp_admin_tools,
+        enable_tool_search: input.enable_tool_search,
         user_id: input.user_id,
         updated_at: new Date(),
       })

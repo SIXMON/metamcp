@@ -16,10 +16,7 @@ import { TRPCError } from "@trpc/server";
 
 import { mcpServersRepository } from "../db/repositories";
 import { mcpServerUpdatesRepository } from "../db/repositories/mcp-server-updates.repo";
-import {
-  type ServerTemplateRow,
-  serverTemplatesRepository,
-} from "../db/repositories/server-templates.repo";
+import { serverTemplatesRepository } from "../db/repositories/server-templates.repo";
 import { accessService } from "../lib/access/access.service";
 import { hasCapability } from "../lib/access/policy";
 import {
@@ -29,11 +26,14 @@ import {
 } from "../lib/access/resource-guards";
 import { activityLog } from "../lib/activity/activity-log.service";
 import { configService } from "../lib/config.service";
+import {
+  accessibleServers,
+  describeServers,
+} from "../lib/mcp-updates/describe-servers";
 import { parseServerLaunch } from "../lib/mcp-updates/package-launch";
 import { RegistryError } from "../lib/mcp-updates/registries";
 import { forEachLimited } from "../lib/mcp-updates/scheduler";
 import { mcpUpdates, UpdateError } from "../lib/mcp-updates/update.service";
-import { describeServerVersion } from "../lib/mcp-updates/version-view";
 import { canManageTemplate } from "../lib/server-templates/template.service";
 
 /**
@@ -44,15 +44,6 @@ import { canManageTemplate } from "../lib/server-templates/template.service";
  * server that follows a template is the template's: it takes the right to
  * change that one, and changes all its servers.
  */
-
-const canChangeVersion = (
-  principal: AccessPrincipal,
-  access: ResourceAccess | null | undefined,
-  template: ServerTemplateRow | undefined,
-): boolean =>
-  hasLevel(access, "edit") &&
-  (!template || canManageTemplate(principal, template)) &&
-  hasCapability(principal, "mcp_servers.create_stdio");
 
 async function serverFor(
   uuid: string,
@@ -108,52 +99,6 @@ async function serverToUpdate(
     });
   }
   return server;
-}
-
-async function describeServers(
-  principal: AccessPrincipal,
-  servers: DatabaseMcpServer[],
-): Promise<McpServerVersion[]> {
-  const uuids = servers.map((server) => server.uuid);
-  const [accessMap, rows, reported, templates] = await Promise.all([
-    accessService.resolveAccess(principal, "mcp_server", servers),
-    mcpServerUpdatesRepository.findByServerUuids(uuids),
-    mcpServerUpdatesRepository.findReportedVersions(uuids),
-    serverTemplatesRepository.findByUuids(
-      servers.map((server) => server.template_uuid),
-    ),
-  ]);
-  const templateUses = await serverTemplatesRepository.countServers([
-    ...templates.keys(),
-  ]);
-  return servers.flatMap((server) => {
-    const access = accessMap.get(server.uuid);
-    if (!access) return [];
-    const template = templates.get(server.template_uuid ?? "");
-    return [
-      describeServerVersion({
-        server,
-        row: rows.get(server.uuid),
-        reportedVersion: reported.get(server.uuid),
-        job: mcpUpdates.jobOf(server.uuid),
-        canSeeConfiguration: hasLevel(access, "edit"),
-        canUpdate: canChangeVersion(principal, access, template),
-        template: template
-          ? {
-              name: template.name,
-              serverCount: templateUses.get(template.uuid) ?? 1,
-            }
-          : null,
-      }),
-    ];
-  });
-}
-
-async function accessibleServers(
-  principal: AccessPrincipal,
-): Promise<DatabaseMcpServer[]> {
-  const filter = await accessService.accessibleFilter(principal, "mcp_server");
-  return mcpServersRepository.findAllByAccess(filter);
 }
 
 /** Runs what may be refused for a reason the user can act on. */

@@ -24,7 +24,8 @@ export function OwnershipSelect({
 }: {
   value: string | null | undefined;
   onChange: (value: null | undefined) => void;
-  id?: string;
+  /** For its label */
+  id: string;
 }) {
   const { t } = useTranslations();
   const current = value === null ? "organization" : "me";
@@ -79,7 +80,8 @@ export function OwnerTransferSelect({
   onChange: (value: string | null) => void;
   currentOwner: { id: string; name: string } | null | undefined;
   currentUserId: string;
-  id?: string;
+  /** For its label */
+  id: string;
 }) {
   const { t } = useTranslations();
   const selected =

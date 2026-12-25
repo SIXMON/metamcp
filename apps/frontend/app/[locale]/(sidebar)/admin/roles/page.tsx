@@ -283,7 +283,7 @@ export default function RolesPage() {
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="space-y-3 rounded-xl border bg-card p-5">
           <div className="space-y-1">
-            <h2 className="font-semibold">
+            <h2 id="default-role" className="font-semibold">
               {t("admin:roles.defaultRole.title")}
             </h2>
             <p className="text-sm text-muted-foreground">
@@ -292,6 +292,7 @@ export default function RolesPage() {
           </div>
           {sso.data ? (
             <RoleSelect
+              labelledBy="default-role"
               value={sso.data.defaultRole}
               disabled={updateDefaultRole.isPending}
               onChange={(role) =>

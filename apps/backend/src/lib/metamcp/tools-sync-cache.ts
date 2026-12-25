@@ -1,25 +1,16 @@
 import crypto from "crypto";
 
-/** A tool as persisted (name, description, input schema), or just a name. */
+import { stableStringify } from "../stable-json";
+
+/** A tool as persisted, or just a name. */
 export type SyncedTool =
   | string
-  | { name: string; description?: string; inputSchema?: unknown };
-
-/** JSON with sorted object keys, so equal schemas always hash the same. */
-function stableStringify(value: unknown): string {
-  if (Array.isArray(value)) {
-    return `[${value.map(stableStringify).join(",")}]`;
-  }
-  if (value && typeof value === "object") {
-    const entries = Object.entries(value as Record<string, unknown>)
-      .filter(([, entry]) => entry !== undefined)
-      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-    return `{${entries
-      .map(([key, entry]) => `${JSON.stringify(key)}:${stableStringify(entry)}`)
-      .join(",")}}`;
-  }
-  return JSON.stringify(value) ?? "null";
-}
+  | {
+      name: string;
+      description?: string;
+      inputSchema?: unknown;
+      annotations?: unknown;
+    };
 
 /**
  * Simple in-memory cache for tool synchronization
@@ -29,8 +20,9 @@ export class ToolsSyncCache {
   private cache: Map<string, string> = new Map();
 
   /**
-   * Hash of the tools of a server. Descriptions and input schemas are part
-   * of it: they are stored too, so a change must trigger a new sync.
+   * Hash of the tools of a server. Descriptions, input schemas and
+   * annotations are part of it: they are stored too, so a change must
+   * trigger a new sync.
    */
   hashTools(tools: readonly SyncedTool[]): string {
     const serialized = tools
@@ -41,6 +33,7 @@ export class ToolsSyncCache {
               name: tool.name,
               description: tool.description ?? "",
               inputSchema: tool.inputSchema ?? null,
+              annotations: tool.annotations ?? null,
             }),
       )
       // Sort to ensure consistent hash regardless of order

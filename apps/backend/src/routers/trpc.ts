@@ -6,8 +6,10 @@ import helmet from "helmet";
 
 import { createContext } from "../trpc";
 import { accessImplementations } from "../trpc/access.impl";
+import { accountImplementations } from "../trpc/account.impl";
 import { adminImplementations } from "../trpc/admin.impl";
 import { apiKeysImplementations } from "../trpc/api-keys.impl";
+import { attentionImplementations } from "../trpc/attention.impl";
 import { configImplementations } from "../trpc/config.impl";
 import { endpointsImplementations } from "../trpc/endpoints.impl";
 import { logsImplementations } from "../trpc/logs.impl";
@@ -39,6 +41,8 @@ const appRouter = createAppRouter({
     admin: adminImplementations,
     shares: sharesImplementations,
     oauthConsent: oauthConsentImplementations,
+    attention: attentionImplementations,
+    account: accountImplementations,
   },
 });
 

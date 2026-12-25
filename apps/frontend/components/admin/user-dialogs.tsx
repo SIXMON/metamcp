@@ -36,11 +36,14 @@ export function RoleSelect({
   value,
   onChange,
   id,
+  labelledBy,
   disabled,
 }: {
   value: Role;
   onChange: (role: Role) => void;
   id?: string;
+  /** Without a <label> for this id: what names it */
+  labelledBy?: string;
   disabled?: boolean;
 }) {
   const { t } = useTranslations();
@@ -50,7 +53,7 @@ export function RoleSelect({
       onValueChange={(next) => onChange(next as Role)}
       disabled={disabled}
     >
-      <SelectTrigger id={id} className="w-full">
+      <SelectTrigger id={id} aria-labelledby={labelledBy} className="w-full">
         <SelectValue />
       </SelectTrigger>
       <SelectContent>

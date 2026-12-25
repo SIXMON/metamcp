@@ -115,7 +115,11 @@
       "noExternalGroups": "Le fournisseur d'identité n'a envoyé aucun groupe.",
       "resources": "Propriétaire de",
       "actions": "Compte"
-    }
+    },
+    "twoFactor": "Double authentification",
+    "resetTwoFactor": "Retirer la double authentification",
+    "resetTwoFactorHelp": "{{name}} se connectera avec son seul mot de passe, jusqu'à la remettre en place. À faire pour une personne qui a perdu à la fois son téléphone et ses codes de secours, une fois sûr de qui vous le demande.",
+    "twoFactorReset": "Double authentification retirée"
   },
   "groups": {
     "title": "Groupes",
@@ -230,33 +234,45 @@
       "usage": "Utilisation"
     },
     "capabilities": {
-      "mcp_servers.create": {
-        "label": "Ajouter des serveurs MCP distants",
-        "description": "Connecter des serveurs SSE et Streamable HTTP, et importer des configurations de serveurs."
+      "mcp_servers": {
+        "create": {
+          "label": "Ajouter des serveurs MCP distants",
+          "description": "Connecter des serveurs SSE et Streamable HTTP, et importer des configurations de serveurs."
+        },
+        "create_stdio": {
+          "label": "Ajouter et modifier des serveurs STDIO",
+          "description": "Les serveurs STDIO exécutent une commande sur l'hôte MetaMCP : cela équivaut à un accès shell. Également nécessaire pour installer des serveurs depuis le registre."
+        }
       },
-      "mcp_servers.create_stdio": {
-        "label": "Ajouter et modifier des serveurs STDIO",
-        "description": "Les serveurs STDIO exécutent une commande sur l'hôte MetaMCP : cela équivaut à un accès shell. Également nécessaire pour installer des serveurs depuis le registre."
+      "namespaces": {
+        "create": {
+          "label": "Créer des namespaces",
+          "description": "Regrouper les serveurs MCP qu'ils peuvent utiliser dans leurs propres namespaces."
+        }
       },
-      "namespaces.create": {
-        "label": "Créer des namespaces",
-        "description": "Regrouper les serveurs MCP qu'ils peuvent utiliser dans leurs propres namespaces."
+      "endpoints": {
+        "create": {
+          "label": "Créer des endpoints",
+          "description": "Publier les namespaces qu'ils gèrent sous forme d'endpoints MCP, SSE et OpenAPI (toujours authentifiés)."
+        }
       },
-      "endpoints.create": {
-        "label": "Créer des endpoints",
-        "description": "Publier les namespaces qu'ils gèrent sous forme d'endpoints MCP, SSE et OpenAPI (toujours authentifiés)."
+      "resources": {
+        "share": {
+          "label": "Partager avec d'autres",
+          "description": "Partager ce qu'ils gèrent avec d'autres personnes, des groupes ou toute l'organisation."
+        }
       },
-      "resources.share": {
-        "label": "Partager avec d'autres",
-        "description": "Partager ce qu'ils gèrent avec d'autres personnes, des groupes ou toute l'organisation."
+      "api_keys": {
+        "create": {
+          "label": "Créer des clés API",
+          "description": "Clés personnelles utilisées par les clients MCP pour se connecter aux endpoints qu'ils peuvent utiliser."
+        }
       },
-      "api_keys.create": {
-        "label": "Créer des clés API",
-        "description": "Clés personnelles utilisées par les clients MCP pour se connecter aux endpoints qu'ils peuvent utiliser."
-      },
-      "inspector.use": {
-        "label": "Utiliser l'inspecteur MCP",
-        "description": "Parcourir et appeler, depuis l'interface web, les outils des serveurs et namespaces partagés avec eux. Toute personne pouvant modifier un serveur ou un namespace peut toujours le tester."
+      "inspector": {
+        "use": {
+          "label": "Utiliser l'inspecteur MCP",
+          "description": "Parcourir et appeler, depuis l'interface web, les outils des serveurs et namespaces partagés avec eux. Toute personne pouvant modifier un serveur ou un namespace peut toujours le tester."
+        }
       }
     },
     "toggleLabel": "{{capability}} pour {{role}}",
@@ -430,7 +446,11 @@
         "disabled": "Utilisateur désactivé",
         "enabled": "Utilisateur activé",
         "sessions_revoked": "Sessions révoquées",
-        "deleted": "Utilisateur supprimé"
+        "deleted": "Utilisateur supprimé",
+        "password_changed": "Mot de passe changé",
+        "two_factor_enabled": "Double authentification activée",
+        "two_factor_disabled": "Double authentification désactivée",
+        "two_factor_reset": "Double authentification retirée"
       },
       "group": {
         "created": "Groupe créé",

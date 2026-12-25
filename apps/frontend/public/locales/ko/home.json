@@ -1,0 +1,96 @@
+{
+  "toDeal": "처리할 항목",
+  "nothing": "처리할 항목이 없습니다. 서버가 정상 응답하고 키도 유효합니다.",
+  "loadError": "이 페이지를 불러오지 못했습니다: {{error}}",
+  "retry": "다시 시도",
+  "items": {
+    "server_error": "{{name}}이(가) 응답하지 않습니다",
+    "server_auth": "{{name}}에서 로그인을 요청합니다",
+    "vulnerability": {
+      "other": "{{name}}에 알려진 취약점 {{count}}개가 있습니다"
+    },
+    "tools_review": {
+      "other": "{{name}}: 도구 {{count}}개가 승인을 기다립니다"
+    },
+    "api_key_expiry": "API 키 {{name}}이(가) 곧 만료됩니다",
+    "api_key_expired": "API 키 {{name}}이(가) 만료되었습니다",
+    "update": {
+      "other": "업데이트가 있는 서버 {{count}}개"
+    }
+  },
+  "details": {
+    "since": "마지막 실패",
+    "fix": "{{version}} 버전을 사용할 수 있습니다.",
+    "held": "그때까지 클라이언트에는 표시되지 않습니다."
+  },
+  "severity": {
+    "low": "심각도 낮음.",
+    "moderate": "심각도 보통.",
+    "medium": "심각도 보통.",
+    "high": "심각도 높음.",
+    "critical": "심각도 치명적."
+  },
+  "setup": {
+    "title": "첫 클라이언트 연결하기",
+    "text": "MetaMCP는 MCP 서버들을 하나의 주소 뒤에 모으며, Claude, Cursor 등의 클라이언트가 키로 이 주소를 사용합니다.",
+    "shared": "공유받은 엔드포인트가 있습니다. 하나를 선택해 해당 구성을 클라이언트에 붙여넣으세요.",
+    "nothing": "아직 공유받은 항목이 없습니다. 관리자에게 서버나 엔드포인트 접근 권한을 요청하세요.",
+    "showEndpoints": "구성 보기",
+    "start": "시작",
+    "another": "다른 서버 게시",
+    "done": "(완료)",
+    "steps": {
+      "server": "MCP 서버",
+      "endpoint": "서버를 게시하는 주소",
+      "key": "클라이언트용 키",
+      "call": "첫 도구 호출"
+    }
+  },
+  "wizard": {
+    "title": "클라이언트 연결",
+    "description": "MCP 서버에서 시작해 Claude, Cursor, VS Code에 붙여넣을 구성까지 안내합니다.",
+    "notAllowed": "현재 역할로는 서버를 게시할 수 없습니다. 관리자에게 엔드포인트 공유를 요청하세요.",
+    "steps": {
+      "server": "서버",
+      "check": "테스트",
+      "publish": "주소",
+      "connect": "클라이언트"
+    },
+    "titles": {
+      "server": "어떤 서버인가요?",
+      "check": "작동하나요?",
+      "publish": "주소 지정",
+      "connect": "클라이언트 설정"
+    },
+    "pickServer": "이미 있는 서버를 선택하거나 다른 서버를 추가하세요.",
+    "addAnother": "다른 서버 추가",
+    "catalogue": "카탈로그 둘러보기",
+    "example": "예시 채우기",
+    "exampleHelp": "시각을 알려 주고 시간대를 변환하는 서버입니다. 계정이 필요 없습니다.",
+    "addAndTest": "추가 및 테스트",
+    "testing": "MetaMCP가 {{name}}에 연결하는 중입니다. 처음 시작할 때는 패키지를 다운로드하느라 1분 정도 걸릴 수 있습니다.",
+    "works": {
+      "other": "{{name}}이(가) 작동하며 도구 {{count}}개를 제공합니다"
+    },
+    "moreTools": {
+      "other": "외 {{count}}개"
+    },
+    "continue": "계속",
+    "editServer": "설정 변경",
+    "otherServer": "다른 서버 선택",
+    "signInHelp": "서버 페이지에서 로그인한 다음 여기로 돌아와 다시 테스트하세요.",
+    "openServer": "서버 페이지 열기",
+    "serverGone": "이 서버는 더 이상 존재하지 않거나 더 이상 나에게 공유되어 있지 않습니다.",
+    "publishHelp": "MetaMCP가 이 서버를 담은 네임스페이스, 이를 게시하는 엔드포인트, 클라이언트용 키를 만듭니다. 나중에 네임스페이스에 다른 서버를 추가할 수 있습니다.",
+    "name": "이름",
+    "nameInvalid": "문자, 숫자, 하이픈, 밑줄만 사용하세요. 이름은 주소의 일부가 됩니다.",
+    "nameTaken": "“{{name}}”은(는) 이 MetaMCP에서 이미 사용 중입니다. 다른 이름을 선택하세요.",
+    "publish": "주소 만들기",
+    "publishing": "만드는 중…",
+    "keyHelp": "위의 구성에 이미 들어 있습니다. MetaMCP는 키의 지문만 보관하므로 다시 표시할 수 없습니다.",
+    "waiting": "클라이언트의 첫 도구 호출을 기다리는 중입니다. 이 서버가 할 수 있는 일을 클라이언트에 요청해 보세요.",
+    "called": "클라이언트가 첫 도구를 호출했습니다. 모두 정상 작동합니다.",
+    "finish": "완료",
+    "chooseTools": "제공할 도구 선택"
+  }
+}

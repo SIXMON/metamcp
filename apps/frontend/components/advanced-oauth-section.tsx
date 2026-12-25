@@ -187,7 +187,10 @@ export function AdvancedOAuthSection({
           </div>
 
           <div className="flex flex-col gap-2">
-            <label className="text-sm font-medium">
+            <label
+              htmlFor="oauth-token-endpoint-auth-method"
+              className="text-sm font-medium"
+            >
               {t("mcp-servers:advancedOauth.tokenEndpointAuthMethod")}
             </label>
             <Select
@@ -200,7 +203,7 @@ export function AdvancedOAuthSection({
                 setOauthField("oauth_token_endpoint_auth_method", value)
               }
             >
-              <SelectTrigger>
+              <SelectTrigger id="oauth-token-endpoint-auth-method">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

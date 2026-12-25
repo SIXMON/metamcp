@@ -156,6 +156,7 @@ export const AdminUserSchema = z.object({
   disabledAt: z.date().nullable(),
   groups: z.array(AdminUserGroupSchema),
   authMethods: z.array(z.string()),
+  twoFactorEnabled: z.boolean(),
   externalGroups: z.array(z.string()),
   externalGroupsSyncedAt: z.date().nullable(),
   createdAt: z.date(),

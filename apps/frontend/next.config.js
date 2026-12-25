@@ -27,8 +27,8 @@ const nextConfig = {
 
     return [
       {
-        source: "/health",
-        destination: `${backendUrl}/health`,
+        source: "/health/:path*",
+        destination: `${backendUrl}/health/:path*`,
       },
       // Metrics for Prometheus: refused without METRICS_TOKEN
       {

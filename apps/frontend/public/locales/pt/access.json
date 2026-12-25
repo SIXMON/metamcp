@@ -1,0 +1,111 @@
+{
+  "roles": {
+    "admin": "Administrador",
+    "editor": "Editor",
+    "viewer": "Leitor"
+  },
+  "roleDescriptions": {
+    "admin": "Controle total da instância: usuários, grupos, configurações, logs e recursos da organização. Os recursos pessoais dos outros usuários continuam sendo deles.",
+    "editor": "Cria e compartilha os próprios servidores MCP, namespaces e endpoints.",
+    "viewer": "Usa o que é compartilhado com a pessoa. Pode criar API keys pessoais."
+  },
+  "levels": {
+    "use": "Pode usar",
+    "edit": "Pode editar",
+    "manage": "Pode gerenciar"
+  },
+  "levelDescriptions": {
+    "use": "Conectar-se pelos endpoints e pelo Inspector. A configuração fica visível sem os segredos.",
+    "edit": "Também alterar a configuração, as ferramentas e as credenciais.",
+    "manage": "Também excluir e escolher quem tem acesso."
+  },
+  "reasons": {
+    "owner": "Proprietário",
+    "admin": "Acesso de administrador",
+    "adminTooltip": "Você pode ver e gerenciar este recurso porque é administrador.",
+    "share": "Compartilhado com você"
+  },
+  "source": {
+    "oidc": "SSO",
+    "manual": "Manual",
+    "oidcTooltip": "Sincronizado do provedor de identidade a cada login. Removido automaticamente quando o IdP deixa de enviar o grupo.",
+    "manualTooltip": "Adicionado por um administrador. Nunca é removido pela sincronização do SSO."
+  },
+  "owner": {
+    "column": "Proprietário",
+    "you": "Você",
+    "organization": "Organização"
+  },
+  "ownership": {
+    "label": "Proprietário",
+    "me": "Eu",
+    "meHelp": "Privado até você compartilhar.",
+    "organization": "Organização",
+    "organizationHelp": "Gerenciado pelos administradores. Visível apenas para as pessoas e os grupos com quem você compartilhar."
+  },
+  "organizationKey": "Organização (não vinculada a um usuário)",
+  "organizationKeyHelp": "As keys da organização não são vinculadas a uma pessoa e alcançam apenas namespaces compartilhados com todos. Prefira keys pessoais para que as chamadas continuem atribuíveis.",
+  "stdioRequiresPermission": "Requer a permissão de servidores STDIO",
+  "stdioLocked": "O comando, os argumentos e o ambiente de um servidor STDIO só podem ser alterados por quem tem a permissão de servidores STDIO (ele é executado no host do MetaMCP).",
+  "endpointAuthRequired": "Pelo menos um método de autenticação precisa permanecer ativado. Apenas administradores podem publicar um endpoint sem autenticação.",
+  "share": {
+    "action": "Compartilhar",
+    "title": "Compartilhar “{{name}}”",
+    "ownedBy": "Propriedade de",
+    "kind": {
+      "mcp_server": "Servidor MCP",
+      "namespace": "Namespace"
+    },
+    "searchPlaceholder": "Adicionar pessoas ou grupos…",
+    "levelForNew": "Nível de acesso para novas pessoas e grupos",
+    "levelFor": "Nível de acesso de {{name}}",
+    "results": "Pessoas e grupos correspondentes",
+    "searching": "Pesquisando…",
+    "noResults": "Nenhuma pessoa ou grupo correspondente.",
+    "subjectType": {
+      "user": "Pessoa",
+      "group": "Grupo"
+    },
+    "everyone": "Todos na organização",
+    "everyoneHint": "Todo usuário conectado, agora e no futuro",
+    "memberCount": {
+      "one": "{{count}} membro",
+      "other": "{{count}} membros"
+    },
+    "withAccess": "Pessoas e grupos com acesso",
+    "organizationHint": "Gerenciado pelos administradores",
+    "ownerRole": "Proprietário",
+    "loading": "Carregando acessos…",
+    "notShared": "Ainda não compartilhado: apenas o proprietário e os administradores podem ver.",
+    "readOnlyHint": "Apenas quem gerencia este recurso pode ver e alterar quem tem acesso.",
+    "remove": "Remover o acesso de {{name}}",
+    "added": "Compartilhado com {{name}}",
+    "error": "Não foi possível atualizar o acesso",
+    "sharedWith": {
+      "one": "Compartilhado com 1",
+      "other": "Compartilhado com {{count}}"
+    },
+    "explain": {
+      "mcp_server": "Quem pode usar este servidor pode adicioná-lo aos próprios namespaces e inspecioná-lo. Nunca vê os segredos, a menos que possa editá-lo.",
+      "namespace": "Compartilhar um namespace permite que as pessoas usem as ferramentas dos servidores MCP dele pelos endpoints, sem ver as credenciais dos servidores."
+    }
+  },
+  "readOnly": {
+    "title": {
+      "mcp_server": "Compartilhado com você por {{owner}}",
+      "namespace": "Compartilhado com você por {{owner}}"
+    },
+    "description": {
+      "mcp_server": "Você pode usar e inspecionar este servidor MCP. Peça ao proprietário acesso de edição para alterá-lo.",
+      "namespace": "Você pode usar este namespace pelos endpoints. Os servidores e as ferramentas são configurados pelo proprietário."
+    },
+    "secretsHidden": "Os valores de ambiente, headers e tokens estão ocultos."
+  },
+  "denied": {
+    "title": "Esta área é restrita",
+    "description": "Sua função não dá acesso a esta página.",
+    "yourRole": "Sua função:",
+    "contact": "Se precisar dele, peça a um administrador do MetaMCP.",
+    "back": "Voltar para os servidores MCP"
+  }
+}

@@ -94,6 +94,10 @@ Before turning it on:
 - MetaMCP closes `/run/secrets` to other users. When it finds that servers can still read a mounted secret, it says so at startup.
 - The folder of a deleted server is removed at the next start of MetaMCP.
 
+## MCP servers that change
+
+A server can rewrite its tools after you added it, on purpose or because it was taken over. Three settings limit what this allows: [approve new and changed tools](/en/concepts/namespaces#approve-new-and-changed-tools) in the namespaces that matter, keep others [read-only](/en/concepts/namespaces#read-only-namespaces), and [pin the versions](/en/concepts/mcp-updates#pin-your-servers) of STDIO servers.
+
 ## API keys in URLs
 
 An endpoint can accept its API key in the URL (`?api_key=...`, off by default), for MCP clients that can only be configured with a URL. A URL ends up in proxy access logs, browser history and error reports: prefer the `Authorization: Bearer` header, and enable this option only on endpoints whose clients need it, with a key limited to those endpoints.
@@ -125,6 +129,7 @@ MetaMCP is an OAuth 2.1 authorization server for MCP clients:
 
 - Pages cannot be framed (`X-Frame-Options: DENY`, `frame-ancestors 'none'`). Set `Strict-Transport-Security` on the proxy that terminates TLS.
 - The inspector proxy (`/mcp-proxy`) only accepts requests carrying the `X-MetaMCP-Inspector` header sent by the web application, and refuses those flagged cross-site by the browser: a malicious page cannot drive it with the user's cookies.
+- Accounts with a password can be protected by [two-factor authentication](/en/concepts/access-control#two-factor-authentication).
 - "Disable email/password sign-in" (SSO only) is enforced by the API, not only by the login form.
 - The registry search of the **Explore** page goes through the MetaMCP server, which sends the search terms only, never the user's cookies.
 

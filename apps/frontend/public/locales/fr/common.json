@@ -79,6 +79,23 @@
     "page": "Page",
     "of": "sur",
     "goToPage": "Aller à la page {{page}}",
-    "morePages": "Autres pages"
-  }
+    "morePages": "Autres pages",
+    "previousPage": "Aller à la page précédente",
+    "nextPage": "Aller à la page suivante"
+  },
+  "sidebar": {
+    "title": "Menu",
+    "description": "Pages de MetaMCP",
+    "toggle": "Afficher ou masquer le menu",
+    "skip": "Aller au contenu"
+  },
+  "theme": {
+    "label": "Thème",
+    "light": "Clair",
+    "dark": "Sombre",
+    "system": "Système"
+  },
+  "openMenu": "Actions pour {{name}}",
+  "saving": "Enregistrement…",
+  "saveChanges": "Enregistrer"
 }

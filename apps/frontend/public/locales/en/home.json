@@ -1,0 +1,101 @@
+{
+  "toDeal": "To deal with",
+  "nothing": "Nothing to deal with: your servers answer and your keys are valid.",
+  "loadError": "This page could not be loaded: {{error}}",
+  "retry": "Try again",
+  "items": {
+    "server_error": "{{name}} does not answer",
+    "server_auth": "{{name}} asks to sign in",
+    "vulnerability": {
+      "one": "{{name}} has a known vulnerability",
+      "other": "{{name}} has {{count}} known vulnerabilities"
+    },
+    "tools_review": {
+      "one": "{{name}}: {{count}} tool waits for your approval",
+      "other": "{{name}}: {{count}} tools wait for your approval"
+    },
+    "api_key_expiry": "The API key {{name}} expires soon",
+    "api_key_expired": "The API key {{name}} has expired",
+    "update": {
+      "one": "{{count}} server has an update",
+      "other": "{{count}} servers have an update"
+    }
+  },
+  "details": {
+    "since": "Last failure",
+    "fix": "Version {{version}} is available.",
+    "held": "Clients do not see them until then."
+  },
+  "severity": {
+    "low": "Low severity.",
+    "moderate": "Moderate severity.",
+    "medium": "Moderate severity.",
+    "high": "High severity.",
+    "critical": "Critical severity."
+  },
+  "setup": {
+    "title": "Connect your first client",
+    "text": "MetaMCP puts your MCP servers behind a single address, that Claude, Cursor or another client uses with a key.",
+    "shared": "Endpoints are shared with you. Pick one, then paste its configuration in your client.",
+    "nothing": "Nothing is shared with you yet. Ask an administrator for access to a server or an endpoint.",
+    "showEndpoints": "Show the configuration",
+    "start": "Start",
+    "another": "Publish another server",
+    "done": "(done)",
+    "steps": {
+      "server": "An MCP server",
+      "endpoint": "An address that publishes it",
+      "key": "A key for the client",
+      "call": "A first tool called"
+    }
+  },
+  "wizard": {
+    "title": "Connect a client",
+    "description": "From an MCP server to a configuration to paste in Claude, Cursor or VS Code.",
+    "notAllowed": "Your role does not allow publishing servers. Ask an administrator to share an endpoint with you.",
+    "steps": {
+      "server": "Server",
+      "check": "Test",
+      "publish": "Address",
+      "connect": "Client"
+    },
+    "titles": {
+      "server": "Which server?",
+      "check": "Does it work?",
+      "publish": "Give it an address",
+      "connect": "Set up your client"
+    },
+    "pickServer": "Pick a server you already have, or add another one.",
+    "addAnother": "Add another server",
+    "catalogue": "Browse the catalogue",
+    "example": "Fill in an example",
+    "exampleHelp": "This one gives the time and converts time zones. It needs no account.",
+    "addAndTest": "Add and test",
+    "testing": "MetaMCP is connecting to {{name}}. The first start can take a minute, while its package is downloaded.",
+    "works": {
+      "one": "{{name}} works and offers {{count}} tool",
+      "other": "{{name}} works and offers {{count}} tools"
+    },
+    "moreTools": {
+      "one": "and {{count}} more",
+      "other": "and {{count}} more"
+    },
+    "continue": "Continue",
+    "editServer": "Change its settings",
+    "otherServer": "Pick another server",
+    "signInHelp": "Sign in from its page, then come back here to test it again.",
+    "openServer": "Open its page",
+    "serverGone": "This server does not exist anymore, or is no longer shared with you.",
+    "publishHelp": "MetaMCP creates a namespace holding this server, an endpoint that publishes it, and a key for your client. You can add other servers to the namespace later.",
+    "name": "Name",
+    "nameInvalid": "Use letters, digits, hyphens and underscores only: the name is part of the address.",
+    "nameTaken": "“{{name}}” is already used on this MetaMCP. Choose another name.",
+    "publish": "Create the address",
+    "publishing": "Creating…",
+    "keyHelp": "It is already in the configuration above. MetaMCP only keeps a fingerprint of it, so it cannot be shown again.",
+    "waiting": "Waiting for your client to call its first tool. Ask it for something this server can do.",
+    "called": "Your client called its first tool: everything works.",
+    "finish": "Finish",
+    "chooseTools": "Choose the tools to expose"
+  }
+}

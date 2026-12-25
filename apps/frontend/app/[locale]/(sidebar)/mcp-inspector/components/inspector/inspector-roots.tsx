@@ -152,10 +152,11 @@ export function InspectorRoots({ enabled = true }: InspectorRootsProps) {
         </h4>
         <div className="space-y-3">
           <div>
-            <label className="text-xs font-medium">
+            <label htmlFor="inspector-root-uri" className="text-xs font-medium">
               {t("inspector:rootsComponent.uriLabel")}
             </label>
             <Input
+              id="inspector-root-uri"
               value={newRootUri}
               onChange={(e) => setNewRootUri(e.target.value)}
               placeholder={t("inspector:rootsComponent.uriPlaceholder")}
@@ -163,10 +164,14 @@ export function InspectorRoots({ enabled = true }: InspectorRootsProps) {
             />
           </div>
           <div>
-            <label className="text-xs font-medium">
+            <label
+              htmlFor="inspector-root-name"
+              className="text-xs font-medium"
+            >
               {t("inspector:rootsComponent.nameLabel")}
             </label>
             <Input
+              id="inspector-root-name"
               value={newRootName}
               onChange={(e) => setNewRootName(e.target.value)}
               placeholder={t("inspector:rootsComponent.namePlaceholder")}

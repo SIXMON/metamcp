@@ -18,5 +18,8 @@
   "sso": "Single sign-on",
   "activity": "Activity log",
   "updates": "Updates",
-  "usage": "Usage"
+  "usage": "Usage",
+  "home": "Home",
+  "account": "My account",
+  "accountMenu": "Account of {{name}}"
 }

@@ -1,6 +1,6 @@
 import type { ApiKeyAuthenticatedRequest } from "@/middleware/api-key-oauth.middleware";
 
-import type { MetaMCPHandlerContext } from "../../lib/metamcp/metamcp-middleware/functional-middleware";
+import type { CallerContext } from "../../lib/metamcp/metamcp-middleware/functional-middleware";
 import { nonNegativeIntFromEnv } from "../../lib/session-lifetime-manager";
 
 // Streamable HTTP sessions outlive the requests that use them, and most MCP
@@ -16,12 +16,11 @@ export const MAX_SESSIONS_PER_CLIENT = nonNegativeIntFromEnv(
   100,
 );
 
-/** Endpoint and credentials of a request, for the audit log. */
-export function callerContext(
-  req: ApiKeyAuthenticatedRequest,
-): Pick<MetaMCPHandlerContext, "endpointName" | "auth"> {
+/** Endpoint and credentials of a request. */
+export function callerContext(req: ApiKeyAuthenticatedRequest): CallerContext {
   return {
     endpointName: req.endpointName,
+    toolSearch: req.endpoint.enable_tool_search,
     auth: {
       method: req.authMethod || "none",
       apiKeyUuid: req.apiKeyUuid,

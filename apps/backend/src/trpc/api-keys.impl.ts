@@ -97,6 +97,16 @@ async function checkScopeEndpoints(
         .join(", ")}.`;
 }
 
+/** Refuses a date in the past: the key would not work. */
+function expiryDate(value: string | null | undefined): Date | null | undefined {
+  if (!value) return value === null ? null : undefined;
+  const date = new Date(value);
+  if (date <= new Date()) {
+    throw new Error("The expiry date of an API key must be in the future.");
+  }
+  return date;
+}
+
 export const apiKeysImplementations = {
   create: async (
     input: z.input<typeof CreateApiKeyRequestSchema>,
@@ -121,6 +131,7 @@ export const apiKeysImplementations = {
       }
     }
     const apiKeyUserId = input.user_id === null ? null : principal.userId;
+    const expiresAt = expiryDate(input.expires_at);
     const scopeError = await checkScopeEndpoints(
       scope,
       input.endpoint_uuids,
@@ -137,6 +148,7 @@ export const apiKeysImplementations = {
         scope,
         endpoint_uuids:
           scope === "endpoints" ? input.endpoint_uuids : undefined,
+        expires_at: expiresAt,
       });
       await activityLog.record({
         actor: principal,
@@ -149,6 +161,7 @@ export const apiKeysImplementations = {
           ...(result.scope === "endpoints"
             ? { endpoints: input.endpoint_uuids?.length ?? 0 }
             : {}),
+          ...(expiresAt ? { expiresAt: expiresAt.toISOString() } : {}),
         },
       });
 
@@ -182,6 +195,7 @@ export const apiKeysImplementations = {
       throw new Error("Failed to update API key or API key not found");
     }
     const nextScope = input.scope ?? existing.scope;
+    const expiresAt = expiryDate(input.expires_at);
     if (input.scope !== undefined || input.endpoint_uuids !== undefined) {
       if (nextScope === "endpoints" && input.endpoint_uuids === undefined) {
         throw new Error(
@@ -204,6 +218,7 @@ export const apiKeysImplementations = {
         scope: input.scope,
         endpoint_uuids:
           nextScope === "endpoints" ? input.endpoint_uuids : undefined,
+        expires_at: expiresAt,
       });
       // Cached access decisions may involve this key
       endpointAccessCache.clear();
@@ -217,6 +232,9 @@ export const apiKeysImplementations = {
           ...(existing.user_id === null ? { owner: "organisation" } : {}),
           ...(input.name !== undefined ? { name: input.name } : {}),
           ...(input.is_active !== undefined ? { active: input.is_active } : {}),
+          ...(expiresAt !== undefined
+            ? { expiresAt: expiresAt?.toISOString() ?? "never" }
+            : {}),
           ...(input.scope !== undefined || input.endpoint_uuids !== undefined
             ? {
                 scope: result.scope,

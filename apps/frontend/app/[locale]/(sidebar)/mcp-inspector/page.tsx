@@ -3,7 +3,7 @@
 import { McpServer, McpServerTypeEnum } from "@repo/zod-types";
 import { useMemoizedFn } from "ahooks";
 import { ChevronDown, Edit, Eye, SearchCode, Server } from "lucide-react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import React, { Suspense, useMemo, useRef, useState } from "react";
 
 import { EditMcpServer } from "@/components/edit-mcp-server";
@@ -18,6 +18,7 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { hasAccessLevel, useAccess } from "@/hooks/useAccess";
 import { useConnection } from "@/hooks/useConnection";
+import { useRouter } from "@/hooks/useRouter";
 import { useTranslations } from "@/hooks/useTranslations";
 import { Notification } from "@/lib/notificationTypes";
 import { trpc } from "@/lib/trpc";
@@ -199,7 +200,7 @@ function McpInspectorContent() {
         <Separator />
 
         {/* MCP Server Selection */}
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
           <span className="text-sm font-medium">
             {t("inspector:serverSelection")}
           </span>
@@ -207,7 +208,7 @@ function McpInspectorContent() {
             <DropdownMenuTrigger asChild>
               <Button
                 variant="outline"
-                className="justify-between min-w-[300px]"
+                className="w-full justify-between sm:w-[300px]"
               >
                 <span>
                   {selectedServer
@@ -247,7 +248,7 @@ function McpInspectorContent() {
 
           {/* Connection Status and Controls */}
           {selectedServer && (
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="text-sm text-muted-foreground">
                 {t("inspector:connectionStatus")}
               </span>

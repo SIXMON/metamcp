@@ -109,7 +109,8 @@ spec:
             failureThreshold: 5
           livenessProbe:
             httpGet:
-              path: /health
+              # Restarting MetaMCP would not bring its database back
+              path: /health/live
               port: http
             initialDelaySeconds: 30
             periodSeconds: 30

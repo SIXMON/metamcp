@@ -1,0 +1,46 @@
+---
+title: "Home and alerts"
+description: "What needs your attention, on the home page, by mail or through a webhook"
+---
+
+The **Home** page lists what needs you: only about the servers, namespaces and API keys you are in charge of, the most urgent first. Each entry opens the page where you can deal with it, and leaves the list by itself once it is solved.
+
+| Entry | When |
+| --- | --- |
+| **Server in error** | Its last connection failed, or MetaMCP stopped starting it after repeated crashes |
+| **Sign-in needed** | The server refuses the credentials MetaMCP has for it |
+| **Vulnerability** | A known vulnerability affects the version in use |
+| **Update** | A newer version is available, or a trial needs your review |
+| **Tools to approve** | New or changed tools wait in a namespace that [asks for approval](/en/concepts/namespaces#approve-new-and-changed-tools) |
+| **API key** | A key expired, or will within 7 days |
+
+Until a client has called a first tool, the page also shows what is left to set up, and opens the [assistant](/en/quickstart#step-3-connect-a-client).
+
+## Receive alerts
+
+Under **My account → Alerts**, everyone chooses what they want to be told about, and where:
+
+- **By mail**, once an administrator has set [`SMTP_URL`](/en/concepts/access-control#forgotten-passwords). It is then on for everybody, except for new versions, until each person decides otherwise.
+- **Through a webhook**: Slack, Discord, Microsoft Teams, or any address that accepts JSON. MetaMCP recognises the first three and writes to each in its own format. The address is encrypted in the database and never shown again. Only people allowed to add MCP servers can set one, since it makes MetaMCP connect to an address of their choice.
+
+**Send a test alert** tells right away whether both work.
+
+MetaMCP checks every five minutes. A server that seems down is tried once more before anyone is told, and each problem is announced once: again only if it comes back after being solved.
+
+Other webhooks receive this JSON in a `POST` request:
+
+```json
+{
+  "source": "metamcp",
+  "title": "MetaMCP: The MCP server \"github\" does not answer.",
+  "text": "…",
+  "alerts": [
+    {
+      "kind": "server_error",
+      "subject": { "uuid": "…", "name": "github" },
+      "text": "The MCP server \"github\" does not answer.",
+      "url": "https://metamcp.example.com/en/mcp-servers/…"
+    }
+  ]
+}
+```

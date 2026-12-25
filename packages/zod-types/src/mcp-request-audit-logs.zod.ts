@@ -8,7 +8,12 @@ export const ListMcpRequestAuditLogsRequestSchema = z.object({
   endpointName: z.string().optional(),
   apiKeyUuid: z.string().uuid().optional(),
   namespaceUuid: z.string().uuid().optional(),
+  mcpServerUuid: z.string().uuid().optional(),
+  toolName: z.string().optional(),
   status: McpRequestAuditLogStatusSchema.optional(),
+  /** Calls made from this moment on, and before the other one. */
+  from: z.iso.datetime({ offset: true }).optional(),
+  to: z.iso.datetime({ offset: true }).optional(),
 });
 
 export const McpRequestAuditLogEntrySchema = z.object({
@@ -48,6 +53,17 @@ export const ListMcpRequestAuditLogsResponseSchema = z.object({
         name: z.string().nullable(),
         count: z.number().int().min(0),
       }),
+    ),
+    servers: z.array(
+      z.object({
+        uuid: z.string().uuid().nullable(),
+        name: z.string().nullable(),
+        count: z.number().int().min(0),
+      }),
+    ),
+    /** The most called ones. */
+    tools: z.array(
+      z.object({ name: z.string(), count: z.number().int().min(0) }),
     ),
     statuses: z.array(
       z.object({

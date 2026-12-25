@@ -7,6 +7,7 @@ import {
   FileTerminal,
   Fingerprint,
   History,
+  House,
   Key,
   Link as LinkIcon,
   LucideIcon,
@@ -24,11 +25,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import { RoleBadge } from "@/components/access/access-badges";
-import { UserAvatar } from "@/components/access/user-avatar";
-import { LanguageSwitcher } from "@/components/language-switcher";
+import { AccountMenu } from "@/components/account-menu";
 import { LogsStatusIndicator } from "@/components/logs-status-indicator";
-import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import {
   Sidebar,
@@ -46,11 +44,9 @@ import {
   SidebarProvider,
   SidebarTrigger,
 } from "@/components/ui/sidebar";
-import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { useAccess } from "@/hooks/useAccess";
 import { useServerVersions } from "@/hooks/useServerVersions";
 import { useTranslations } from "@/hooks/useTranslations";
-import { authClient } from "@/lib/auth-client";
 import { getLocalizedPath, getPathnameWithoutLocale } from "@/lib/i18n";
 import { hasUpdate, needsAttention } from "@/lib/server-versions";
 import { trpc } from "@/lib/trpc";
@@ -66,7 +62,7 @@ type MenuItem = {
 };
 
 function isActivePath(current: string, path: string): boolean {
-  return current === path || current.startsWith(`${path}/`);
+  return current === path || (path !== "/" && current.startsWith(`${path}/`));
 }
 
 function NavItems({ items }: { items: MenuItem[] }) {
@@ -114,87 +110,17 @@ function LiveLogsMenuItem() {
   );
 }
 
-function UserInfoFooter() {
-  const { t } = useTranslations();
-  const { me } = useAccess();
-  const version = trpc.frontend.config.getVersion.useQuery(undefined, {
-    staleTime: Infinity,
-  });
-
-  const handleSignOut = async () => {
-    await authClient.signOut();
-    window.location.href = "/login";
-  };
-
-  return (
-    <SidebarFooter>
-      <div className="flex flex-col gap-4 p-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <LanguageSwitcher />
-            <ThemeToggle />
-          </div>
-          {version.data && (
-            <p className="text-xs text-muted-foreground">v{version.data}</p>
-          )}
-        </div>
-        <Separator />
-        {me && (
-          <div className="flex flex-col gap-3">
-            <div className="flex items-center gap-3">
-              <UserAvatar
-                name={me.name}
-                email={me.email}
-                image={me.image}
-                seed={me.userId}
-              />
-              <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                <span className="truncate text-sm font-medium">
-                  {me.name || me.email}
-                </span>
-                <span className="truncate text-xs text-muted-foreground">
-                  {me.email}
-                </span>
-              </div>
-            </div>
-            <div className="flex flex-wrap items-center gap-1.5">
-              <RoleBadge role={me.role} />
-              {me.groups
-                .filter((group) => group.systemKey !== "everyone")
-                .slice(0, 2)
-                .map((group) => (
-                  <span
-                    key={group.uuid}
-                    className="inline-flex h-6 max-w-[9rem] items-center truncate rounded-md border px-2 text-xs text-muted-foreground"
-                    title={group.name}
-                  >
-                    {group.name}
-                  </span>
-                ))}
-            </div>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleSignOut}
-              className="w-full"
-            >
-              {t("auth:signOut")}
-            </Button>
-          </div>
-        )}
-      </div>
-    </SidebarFooter>
-  );
-}
-
 export default function SidebarLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const { t } = useTranslations();
+  const { t, locale } = useTranslations();
   const { me, isAdmin, can } = useAccess();
   const { data: versions } = useServerVersions();
+  const attention = trpc.frontend.attention.get.useQuery(undefined, {
+    staleTime: 60_000,
+  });
   // `me` is only known once hydrated, like the count must be
   const updates = me
     ? versions?.filter(
@@ -203,7 +129,18 @@ export default function SidebarLayout({
       ).length
     : undefined;
 
+  // Updates have a count of their own
+  const toDeal = me
+    ? attention.data?.items.filter(({ kind }) => kind !== "update").length
+    : undefined;
+
   const applicationItems: MenuItem[] = [
+    {
+      title: t("navigation:home"),
+      path: "/",
+      icon: House,
+      count: toDeal,
+    },
     {
       title: t("navigation:exploreMcpServers"),
       path: "/search",
@@ -253,20 +190,27 @@ export default function SidebarLayout({
 
   return (
     <SidebarProvider>
+      <a
+        href="#content"
+        className="sr-only z-50 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
+      >
+        {t("common:sidebar.skip")}
+      </a>
       <Sidebar>
-        <SidebarHeader className="flex flex-col justify-center items-center px-2 py-4">
-          <div className="flex items-center justify-center w-full mb-2">
-            <div className="flex items-center gap-4">
-              <Image
-                src="/favicon.ico"
-                alt="MetaMCP Logo"
-                width={256}
-                height={256}
-                className="h-12 w-12"
-              />
-              <h2 className="text-2xl font-semibold">MetaMCP</h2>
-            </div>
-          </div>
+        <SidebarHeader className="px-4 py-3">
+          <Link
+            href={getLocalizedPath("/", locale)}
+            className="flex items-center gap-3 rounded-md outline-hidden focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+          >
+            <Image
+              src="/favicon.ico"
+              alt=""
+              width={256}
+              height={256}
+              className="size-9"
+            />
+            <span className="text-xl font-semibold">MetaMCP</span>
+          </Link>
         </SidebarHeader>
 
         <SidebarContent>
@@ -294,16 +238,20 @@ export default function SidebarLayout({
           )}
         </SidebarContent>
 
-        <UserInfoFooter />
+        <SidebarFooter className="border-t">
+          <AccountMenu />
+        </SidebarFooter>
       </Sidebar>
-      <SidebarInset>
-        <header className="flex h-16 shrink-0 items-center gap-2 transition-[width,height] ease-linear group-has-[[data-collapsible=icon]]/sidebar-wrapper:h-12">
+      <SidebarInset id="content" tabIndex={-1} className="outline-none">
+        <header className="flex h-14 shrink-0 items-center gap-2 transition-[width,height] ease-linear group-has-[[data-collapsible=icon]]/sidebar-wrapper:h-12">
           <div className="flex items-center gap-2 px-4">
             <SidebarTrigger className="ml-1 cursor-pointer" />
             <Separator orientation="vertical" className="mr-2 h-4" />
           </div>
         </header>
-        <div className="flex flex-1 flex-col gap-4 p-4 pt-0">{children}</div>
+        <div className="flex min-w-0 flex-1 flex-col gap-4 p-4 pt-0">
+          {children}
+        </div>
       </SidebarInset>
     </SidebarProvider>
   );

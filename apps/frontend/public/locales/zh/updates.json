@@ -4,8 +4,12 @@
   "checkAll": "立即检查",
   "checkOne": "立即检查",
   "checking": "正在检查…",
-  "checked": "已检查 {{count}} 个服务器",
-  "checkedWithFailures": "已检查 {{count}} 个服务器，{{failed}} 个失败",
+  "checked": {
+    "other": "已检查 {{count}} 个服务器"
+  },
+  "checkedWithFailures": {
+    "other": "已检查 {{count}} 个服务器，{{failed}} 个失败"
+  },
   "checkFailed": "检查失败",
   "neverChecked": "尚未检查",
   "filterLabel": "显示",
@@ -34,7 +38,9 @@
   "status": {
     "up_to_date": "已是最新",
     "update_available": "有可用更新",
-    "commits_behind": "落后 {{count}} 个提交",
+    "commits_behind": {
+      "other": "落后 {{count}} 个提交"
+    },
     "unknown": "版本未知",
     "unchecked": "尚未检查",
     "check_failed": "检查失败",
@@ -99,8 +105,12 @@
   },
   "deprecated": "版本已撤回",
   "advisories": {
-    "title": "当前运行的版本有 {{count}} 个已知漏洞",
-    "short": "{{count}} 个已知漏洞"
+    "title": {
+      "other": "当前运行的版本有 {{count}} 个已知漏洞"
+    },
+    "short": {
+      "other": "{{count}} 个已知漏洞"
+    }
   },
   "dialog": {
     "title": "更改 {{name}} 的版本",
@@ -116,7 +126,9 @@
     "update": "安装 {{version}}",
     "updateAnyway": "仍然安装",
     "close": "关闭",
-    "testPassed": "可以启动，提供 {{count}} 个工具。",
+    "testPassed": {
+      "other": "它可以启动，提供 {{count}} 个工具。"
+    },
     "testFailed": "此版本在这里无法工作。当前版本未受影响。",
     "updateFailed": "更新失败。当前版本未受影响。",
     "updated": "{{name}} 现在运行 {{version}}",

@@ -211,6 +211,13 @@
       "when": 1798026118671,
       "tag": "0029_git_repositories",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1798196753595,
+      "tag": "0030_tool_reviews_and_alerts",
+      "breakpoints": true
     }
   ]
 }

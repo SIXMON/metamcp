@@ -4,7 +4,18 @@ import {
   type UnusedTools,
   USAGE_PERIODS,
 } from "@repo/zod-types";
-import { and, asc, count, desc, eq, exists, gte, lt, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  exists,
+  gte,
+  isNull,
+  lt,
+  sql,
+} from "drizzle-orm";
 
 import { db } from "../index";
 import {
@@ -219,6 +230,7 @@ export class ToolUsageRepository {
         .where(
           and(
             eq(mapping.status, "ACTIVE"),
+            isNull(toolsTable.missing_since),
             accessibleWhere(
               namespaces,
               namespacesTable.user_id,

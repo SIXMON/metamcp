@@ -18,6 +18,8 @@ import {
   UpdateNamespaceServerStatusResponseSchema,
   UpdateNamespaceToolOverridesRequestSchema,
   UpdateNamespaceToolOverridesResponseSchema,
+  UpdateNamespaceToolsStatusRequestSchema,
+  UpdateNamespaceToolsStatusResponseSchema,
   UpdateNamespaceToolStatusRequestSchema,
   UpdateNamespaceToolStatusResponseSchema,
 } from "@repo/zod-types";
@@ -32,6 +34,7 @@ import {
   namespacesRepository,
   toolsRepository,
 } from "../db/repositories";
+import { mcpServerHealthRepository } from "../db/repositories/mcp-server-health.repo";
 import { resourceSharesRepository } from "../db/repositories/resource-shares.repo";
 import { NamespacesSerializer } from "../db/serializers";
 import { accessService } from "../lib/access/access.service";
@@ -53,11 +56,11 @@ import {
 } from "../lib/access/sharing-rules";
 import { activityLog } from "../lib/activity/activity-log.service";
 import { publicErrorMessage } from "../lib/errors";
-import {
-  clearOverrideCache,
-  mapOverrideNameToOriginal,
-} from "../lib/metamcp/metamcp-middleware/tool-overrides.functional";
+import { clearOverrideCache } from "../lib/metamcp/metamcp-middleware/tool-overrides.functional";
 import { metaMcpServerPool } from "../lib/metamcp/metamcp-server-pool";
+import { healthOf } from "../lib/metamcp/server-health";
+import { serverSnapshots } from "../lib/metamcp/server-snapshots";
+import { syncServerTools } from "../lib/metamcp/tool-sync";
 
 /** Adds the caller's access, the owner and the share count to namespaces. */
 export async function serializeNamespacesForPrincipal(
@@ -263,6 +266,8 @@ export const namespacesImplementations = {
         description: input.description,
         mcpServerUuids: input.mcpServerUuids,
         user_id: effectiveUserId,
+        new_tools: input.new_tools,
+        read_only: input.read_only,
       });
 
       // Ensure idle MetaMCP server exists for the new namespace to improve performance
@@ -357,11 +362,16 @@ export const namespacesImplementations = {
 
       // Server secrets are only visible to people who can edit that server;
       // using a namespace never reveals the credentials of its servers.
-      const serverAccess = await accessService.resolveAccess(
-        principal,
-        "mcp_server",
-        namespaceWithServers.servers,
-      );
+      const [serverAccess, health] = await Promise.all([
+        accessService.resolveAccess(
+          principal,
+          "mcp_server",
+          namespaceWithServers.servers,
+        ),
+        mcpServerHealthRepository.findByServerUuids(
+          namespaceWithServers.servers.map((server) => server.uuid),
+        ),
+      ]);
       const serialized =
         NamespacesSerializer.serializeNamespaceWithServers(
           namespaceWithServers,
@@ -376,8 +386,15 @@ export const namespacesImplementations = {
           shareCount: namespace.shareCount,
           servers: serialized.servers.map((server) => {
             const access = serverAccess.get(server.uuid) ?? null;
-            const withAccess = { ...server, access: access ?? undefined };
-            return hasLevel(access, "edit")
+            const canEdit = hasLevel(access, "edit");
+            const withAccess = {
+              ...server,
+              access: access ?? undefined,
+              health: healthOf(server, health.get(server.uuid), {
+                withError: canEdit,
+              }),
+            };
+            return canEdit
               ? { ...withAccess, secretsRedacted: false }
               : redactServerSecrets(withAccess);
           }),
@@ -562,6 +579,8 @@ export const namespacesImplementations = {
         description: input.description,
         user_id: ownerDecision.ownerId,
         mcpServerUuids: input.mcpServerUuids,
+        new_tools: input.new_tools,
+        read_only: input.read_only,
       });
       endpointAccessCache.clear(); // owner / namespace may have changed
 
@@ -615,6 +634,8 @@ export const namespacesImplementations = {
           ? ["description"]
           : []),
         ...(result.user_id !== before.user_id ? ["owner"] : []),
+        ...(result.new_tools !== before.new_tools ? ["new_tools"] : []),
+        ...(result.read_only !== before.read_only ? ["read_only"] : []),
       ];
       const nextServers = input.mcpServerUuids ?? beforeServers;
       const addedServers = nextServers.filter(
@@ -774,6 +795,7 @@ export const namespacesImplementations = {
           message: "Tool not found in namespace",
         };
       }
+      clearOverrideCache(input.namespaceUuid);
 
       const tool = await toolsRepository.findByUuid(input.toolUuid);
       await activityLog.record({
@@ -792,6 +814,53 @@ export const namespacesImplementations = {
       };
     } catch (error) {
       logger.error("Error updating tool status:", error);
+      return {
+        success: false as const,
+        message: publicErrorMessage(error, "Internal server error"),
+      };
+    }
+  },
+
+  updateToolsStatus: async (
+    input: z.infer<typeof UpdateNamespaceToolsStatusRequestSchema>,
+    principal: AccessPrincipal,
+  ): Promise<z.infer<typeof UpdateNamespaceToolsStatusResponseSchema>> => {
+    try {
+      const loaded = await loadNamespaceWithAccess(
+        principal,
+        input.namespaceUuid,
+        "edit",
+        "change tool status in this namespace",
+      );
+      if (!loaded.ok) {
+        return { success: false as const, message: loaded.message };
+      }
+
+      const updated = await namespaceMappingsRepository.updateToolsStatus({
+        ...input,
+        toolUuids: [...new Set(input.toolUuids)],
+      });
+      if (updated.length === 0) {
+        return {
+          success: false as const,
+          message: "Tools not found in namespace",
+        };
+      }
+      clearOverrideCache(input.namespaceUuid);
+
+      await activityLog.record({
+        actor: principal,
+        action: "namespace.updated",
+        target: namespaceTarget(loaded.namespace),
+        details: { tools: updated.length, toolStatus: input.status },
+      });
+      return {
+        success: true as const,
+        message: "Tool status updated successfully",
+        updated: updated.length,
+      };
+    } catch (error) {
+      logger.error("Error updating the status of tools:", error);
       return {
         success: false as const,
         message: publicErrorMessage(error, "Internal server error"),
@@ -868,6 +937,11 @@ export const namespacesImplementations = {
     }
   },
 
+  /**
+   * Takes over what the servers listed last. The definitions come from the
+   * servers, never from the caller: every namespace that uses them shares
+   * them.
+   */
   refreshTools: async (
     input: z.infer<typeof RefreshNamespaceToolsRequestSchema>,
     principal: AccessPrincipal,
@@ -884,225 +958,15 @@ export const namespacesImplementations = {
         return { success: false as const, message: loaded.message };
       }
 
-      if (!input.tools || input.tools.length === 0) {
-        return {
-          success: true as const,
-          message: "No tools to refresh",
-          toolsCreated: 0,
-          mappingsCreated: 0,
-        };
-      }
-
-      // Parse tool names to extract server names and actual tool names
-      // Important: The input tools may have overridden names applied by MetaMCP middleware
-      // We need to map them back to original names to avoid overwriting original names in the database
-      const parsedTools: Array<{
-        serverName: string;
-        toolName: string;
-        description: string;
-        inputSchema: Record<string, unknown>;
-      }> = [];
-
-      for (const tool of input.tools) {
-        // Split by "__" - use last occurrence if there are multiple
-        const lastDoubleUnderscoreIndex = tool.name.lastIndexOf("__");
-
-        if (lastDoubleUnderscoreIndex === -1) {
-          logger.warn(
-            `Tool name "${tool.name}" does not contain "__" separator, skipping`,
-          );
-          continue;
-        }
-
-        const serverName = tool.name.substring(0, lastDoubleUnderscoreIndex);
-        const toolName = tool.name.substring(lastDoubleUnderscoreIndex + 2);
-
-        // Check if this tool name might be an override name by looking up the original name
-        // If it is an override name, skip this tool entirely to avoid duplicates
-        try {
-          const fullToolName = `${serverName}__${toolName}`;
-          const originalToolName = await mapOverrideNameToOriginal(
-            fullToolName,
-            input.namespaceUuid,
-          );
-
-          // If we found an original name mapping, this means the current toolName is an override
-          // Skip this tool to avoid creating duplicates
-          if (originalToolName !== fullToolName) {
-            logger.info(
-              `Skipping override tool "${fullToolName}" as it maps to original "${originalToolName}"`,
-            );
-            continue;
-          }
-        } catch (error) {
-          // If mapping fails, continue with the parsed name (it's likely an original tool)
-          logger.warn(
-            `Failed to map override name for tool "${toolName}":`,
-            error,
-          );
-        }
-
-        if (!serverName || !toolName) {
-          logger.warn(`Invalid tool name format "${tool.name}", skipping`);
-          continue;
-        }
-
-        parsedTools.push({
-          serverName,
-          toolName,
-          description: tool.description || "",
-          inputSchema: tool.inputSchema,
-        });
-      }
-
-      if (parsedTools.length === 0) {
-        return {
-          success: true as const,
-          message: "No valid tools to refresh after parsing",
-          toolsCreated: 0,
-          mappingsCreated: 0,
-        };
-      }
-
-      // Group tools by server name and resolve server UUIDs
-      const toolsByServerName: Record<
-        string,
-        {
-          serverUuid: string;
-          tools: Array<{
-            toolName: string;
-            description: string;
-            inputSchema: Record<string, unknown>;
-          }>;
-        }
-      > = {};
-
-      // Only servers that belong to this namespace can receive tools, and
-      // tool definitions (shared by every namespace using the server) are
-      // only written for servers the caller may edit. For other servers we
-      // only map tools that already exist, so a namespace editor cannot
-      // rewrite the tool descriptions another server's owner published.
-      const namespaceWithServers =
-        await namespacesRepository.findByUuidWithServers(input.namespaceUuid);
-      const serversInNamespace = new Map(
-        (namespaceWithServers?.servers ?? []).map((server) => [
-          server.name,
-          server,
-        ]),
+      const { servers } = (await namespacesRepository.findByUuidWithServers(
+        input.namespaceUuid,
+      )) ?? { servers: [] };
+      const snapshots = await serverSnapshots.fresh(
+        servers.map((server) => server.uuid),
       );
-      const serverAccess = await accessService.resolveAccess(
-        principal,
-        "mcp_server",
-        namespaceWithServers?.servers ?? [],
-      );
-      const findServerByName = async (name: string) =>
-        serversInNamespace.get(name);
-
-      for (const parsedTool of parsedTools) {
-        // Find server by name - first try exact match
-        let server = await findServerByName(parsedTool.serverName);
-
-        // If exact match fails, try to handle nested MetaMCP scenarios
-        // For nested MetaMCP, tool names may be in format "ParentServer__ChildServer__tool"
-        // but we need to find the actual "ParentServer" in the database
-        if (!server && parsedTool.serverName.includes("__")) {
-          // Try the first part before the first "__" (this would be the actual server)
-          const firstDoubleUnderscoreIndex =
-            parsedTool.serverName.indexOf("__");
-          const actualServerName = parsedTool.serverName.substring(
-            0,
-            firstDoubleUnderscoreIndex,
-          );
-
-          server = await findServerByName(actualServerName);
-
-          if (server) {
-            logger.info(
-              `Found nested MetaMCP server mapping: "${parsedTool.serverName}" -> "${actualServerName}"`,
-            );
-            // Update the parsed tool to use the correct server name and adjust tool name
-            const remainingPart = parsedTool.serverName.substring(
-              firstDoubleUnderscoreIndex + 2,
-            );
-            parsedTool.toolName = `${remainingPart}__${parsedTool.toolName}`;
-            parsedTool.serverName = actualServerName;
-          }
-        }
-
-        if (!server) {
-          logger.warn(
-            `Server "${parsedTool.serverName}" not found in database, skipping tool "${parsedTool.toolName}"`,
-          );
-          continue;
-        }
-
-        if (!toolsByServerName[parsedTool.serverName]) {
-          toolsByServerName[parsedTool.serverName] = {
-            serverUuid: server.uuid,
-            tools: [],
-          };
-        }
-
-        toolsByServerName[parsedTool.serverName].tools.push({
-          toolName: parsedTool.toolName,
-          description: parsedTool.description,
-          inputSchema: parsedTool.inputSchema,
-        });
-      }
-
-      if (Object.keys(toolsByServerName).length === 0) {
-        return {
-          success: false as const,
-          message: "No servers found for the provided tools",
-        };
-      }
-
-      let totalToolsCreated = 0;
-      let totalMappingsCreated = 0;
-
-      // Process tools for each server
-      for (const [serverName, serverData] of Object.entries(
-        toolsByServerName,
-      )) {
-        const { serverUuid, tools } = serverData;
-        const canEditServer = hasLevel(serverAccess.get(serverUuid), "edit");
-
-        // Bulk upsert tools to the tools table with the actual tool names
-        // (or, without edit access on the server, reuse the existing rows)
-        const upsertedTools = canEditServer
-          ? await toolsRepository.bulkUpsert({
-              mcpServerUuid: serverUuid,
-              tools: tools.map((tool) => ({
-                name: tool.toolName, // Use the actual tool name, not the prefixed name
-                description: tool.description,
-                inputSchema: tool.inputSchema,
-              })),
-            })
-          : (await toolsRepository.findByMcpServerUuid(serverUuid)).filter(
-              (existing) =>
-                tools.some((tool) => tool.toolName === existing.name),
-            );
-
-        totalToolsCreated += upsertedTools.length;
-
-        // Create namespace tool mappings
-        const toolMappings = upsertedTools.map((tool) => ({
-          toolUuid: tool.uuid,
-          serverUuid: serverUuid,
-          status: "ACTIVE" as const,
-        }));
-
-        const createdMappings =
-          await namespaceMappingsRepository.bulkUpsertNamespaceToolMappings({
-            namespaceUuid: input.namespaceUuid,
-            toolMappings,
-          });
-
-        totalMappingsCreated += createdMappings.length;
-
-        logger.info(
-          `Processed ${tools.length} tools for server "${serverName}" (${serverUuid})`,
-        );
+      const refreshed = servers.filter((server) => snapshots.has(server.uuid));
+      for (const server of refreshed) {
+        await syncServerTools(server, snapshots.get(server.uuid)?.tools ?? []);
       }
 
       // Invalidate idle MetaMCP server for this namespace since tools were refreshed
@@ -1140,9 +1004,7 @@ export const namespacesImplementations = {
 
       return {
         success: true as const,
-        message: `Successfully refreshed ${totalToolsCreated} tools with ${totalMappingsCreated} mappings`,
-        toolsCreated: totalToolsCreated,
-        mappingsCreated: totalMappingsCreated,
+        message: `Refreshed the tools of ${refreshed.length} server(s)`,
       };
     } catch (error) {
       logger.error("Error refreshing namespace tools:", error);

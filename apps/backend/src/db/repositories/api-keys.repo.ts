@@ -4,7 +4,7 @@ import {
   ApiKeyScope,
   ApiKeyUpdateInput,
 } from "@repo/zod-types";
-import { and, desc, eq, inArray, isNull, or, SQL } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, lt, or, SQL, sql } from "drizzle-orm";
 import { customAlphabet } from "nanoid";
 import type { z } from "zod";
 
@@ -56,7 +56,12 @@ const keyColumns = {
   is_active: apiKeysTable.is_active,
   user_id: apiKeysTable.user_id,
   scope: apiKeysTable.scope,
+  expires_at: apiKeysTable.expires_at,
+  last_used_at: apiKeysTable.last_used_at,
 };
+
+/** A key in use is not written down at every request. */
+const LAST_USE_INTERVAL = sql`interval '1 minute'`;
 
 export class ApiKeysRepository {
   /**
@@ -84,6 +89,7 @@ export class ApiKeysRepository {
           user_id: input.user_id,
           is_active: input.is_active ?? true,
           scope,
+          expires_at: input.expires_at,
         })
         .returning({
           uuid: apiKeysTable.uuid,
@@ -208,6 +214,7 @@ export class ApiKeysRepository {
         is_active: apiKeysTable.is_active,
         scope: apiKeysTable.scope,
         owner_disabled: usersTable.disabled,
+        expires_at: apiKeysTable.expires_at,
       })
       .from(apiKeysTable)
       .leftJoin(usersTable, eq(usersTable.id, apiKeysTable.user_id))
@@ -219,6 +226,10 @@ export class ApiKeysRepository {
 
     // Check if key is active
     if (!apiKey.is_active) {
+      return { valid: false };
+    }
+
+    if (apiKey.expires_at && apiKey.expires_at <= new Date()) {
       return { valid: false };
     }
 
@@ -246,6 +257,22 @@ export class ApiKeysRepository {
     };
   }
 
+  /** Call when a key was accepted. */
+  async markUsed(uuid: string): Promise<void> {
+    await db
+      .update(apiKeysTable)
+      .set({ last_used_at: sql`now()` })
+      .where(
+        and(
+          eq(apiKeysTable.uuid, uuid),
+          or(
+            isNull(apiKeysTable.last_used_at),
+            lt(apiKeysTable.last_used_at, sql`now() - ${LAST_USE_INTERVAL}`),
+          ),
+        ),
+      );
+  }
+
   async update(
     uuid: string,
     scope: ApiKeyManagementScope,
@@ -258,6 +285,9 @@ export class ApiKeysRepository {
           ...(input.name && { name: input.name }),
           ...(input.is_active !== undefined && { is_active: input.is_active }),
           ...(input.scope && { scope: input.scope }),
+          ...(input.expires_at !== undefined && {
+            expires_at: input.expires_at,
+          }),
         })
         .where(and(eq(apiKeysTable.uuid, uuid), manageableBy(scope)))
         .returning({
@@ -267,6 +297,7 @@ export class ApiKeysRepository {
           created_at: apiKeysTable.created_at,
           is_active: apiKeysTable.is_active,
           scope: apiKeysTable.scope,
+          expires_at: apiKeysTable.expires_at,
         });
 
       if (!updatedApiKey) {

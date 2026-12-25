@@ -350,9 +350,13 @@ export function InspectorPrompts({
                       <div className="flex items-center gap-2">
                         <MessageSquare className="h-4 w-4 text-purple-500" />
                         <div>
-                          <div className="font-medium text-sm">
+                          <button
+                            type="button"
+                            className="text-left text-sm font-medium"
+                            aria-pressed={selectedPrompt?.name === prompt.name}
+                          >
                             {prompt.name}
-                          </div>
+                          </button>
                           {prompt.description && (
                             <div className="text-xs text-muted-foreground mt-1">
                               {prompt.description}
@@ -370,6 +374,9 @@ export function InspectorPrompts({
                           </span>
                         )}
                         <button
+                          type="button"
+                          aria-label={prompt.name}
+                          aria-expanded={expandedPrompt === prompt.name}
                           onClick={(e) => {
                             e.stopPropagation();
                             setExpandedPrompt(
@@ -453,7 +460,10 @@ export function InspectorPrompts({
                 <div className="space-y-3">
                   {selectedPrompt.arguments.map((arg) => (
                     <div key={arg.name}>
-                      <label className="text-xs font-medium">
+                      <label
+                        htmlFor={`prompt-argument-${arg.name}`}
+                        className="text-xs font-medium"
+                      >
                         {arg.name}
                         {arg.required && (
                           <span className="text-red-500 ml-1">*</span>
@@ -465,6 +475,7 @@ export function InspectorPrompts({
                         </div>
                       )}
                       <Input
+                        id={`prompt-argument-${arg.name}`}
                         value={promptArgs[arg.name] || ""}
                         onChange={(e) =>
                           handleArgChange(arg.name, e.target.value)

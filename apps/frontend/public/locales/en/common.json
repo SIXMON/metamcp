@@ -79,6 +79,23 @@
     "page": "Page",
     "of": "of",
     "goToPage": "Go to page {{page}}",
-    "morePages": "More pages"
-  }
+    "morePages": "More pages",
+    "previousPage": "Go to the previous page",
+    "nextPage": "Go to the next page"
+  },
+  "sidebar": {
+    "title": "Menu",
+    "description": "Pages of MetaMCP",
+    "toggle": "Show or hide the menu",
+    "skip": "Skip to content"
+  },
+  "theme": {
+    "label": "Theme",
+    "light": "Light",
+    "dark": "Dark",
+    "system": "System"
+  },
+  "openMenu": "Actions for {{name}}",
+  "saving": "Saving…",
+  "saveChanges": "Save changes"
 }

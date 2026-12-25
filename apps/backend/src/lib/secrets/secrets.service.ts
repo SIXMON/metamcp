@@ -26,6 +26,7 @@ import {
   decryptSecretJson,
   decryptSecretMap,
   encryptedWithKeyId,
+  encryptSecret,
   generateDataKey,
   getActiveKeyId,
   installKeyring,
@@ -151,6 +152,11 @@ const CONFIGURATION_TABLES = [
     table: "mcp_server_templates",
     columns: sql`${SERVER_COLUMNS}, '{}'::jsonb as template_values`,
   },
+] as const;
+/** The other encrypted columns, one text value each. */
+const TEXT_COLUMNS = [
+  { table: "mcp_server_health", key: "mcp_server_uuid", name: "last_error" },
+  { table: "alert_settings", key: "user_id", name: "webhook_url" },
 ] as const;
 const OAUTH_SESSION_COLUMNS = sql`uuid, client_information, tokens, code_verifier`;
 
@@ -621,7 +627,38 @@ export class SecretsService {
       );
     }
 
+    for (const column of TEXT_COLUMNS) {
+      for (const { id, value } of await this.textValues(column)) {
+        scanned++;
+        if (!this.needsWork(value)) continue;
+        const { table, name } = column;
+        const context = `${table}.${name}`;
+        await attempt(table, id, async () => {
+          const { rowCount } = await db.execute(
+            sql`update ${sql.identifier(table)}
+              set ${sql.identifier(name)} = ${encryptSecret(decryptSecret(value, context), context)}
+              where ${sql.identifier(column.key)} = ${id}
+                and ${sql.identifier(name)} = ${value}`,
+          );
+          return rowCount === 1;
+        });
+      }
+    }
+
     return { scanned, updated, failed };
+  }
+
+  /** The values of a column as stored, for the rows that have one. */
+  private async textValues({
+    table,
+    key,
+    name,
+  }: (typeof TEXT_COLUMNS)[number]): Promise<{ id: string; value: string }[]> {
+    const { rows } = await db.execute<{ id: string; value: string }>(
+      sql`select ${sql.identifier(key)}::text as id, ${sql.identifier(name)} as value
+        from ${sql.identifier(table)} where ${sql.identifier(name)} is not null`,
+    );
+    return rows;
   }
 
   private async countValues(): Promise<{
@@ -647,6 +684,9 @@ export class SecretsService {
       sql`select ${OAUTH_SESSION_COLUMNS} from oauth_sessions`,
     );
     sessions.rows.forEach((row) => oauthSessionValues(row).forEach(count));
+    for (const column of TEXT_COLUMNS) {
+      (await this.textValues(column)).forEach(({ value }) => count(value));
+    }
     return { byKey, plaintext };
   }
 }

@@ -18,7 +18,7 @@
   "mcpMaxTotalTimeout": "Timeout Total Máximo MCP",
   "mcpMaxTotalTimeoutDescription": "Timeout total máximo para requisições MCP em milissegundos (1-86400 segundos)",
   "mcpMaxAttempts": "Tentativas Máximas de Crash MCP",
-  "mcpMaxAttemptsDescription": "Número máximo de tentativas de crash antes de marcar o MCP server como ERRO (1-10 tentativas)",
+  "mcpMaxAttemptsDescription": "Número máximo de tentativas de crash antes de marcar o servidor MCP como ERRO (1-10 tentativas)",
   "enableSessionLifetime": "Ativar Tempo de Vida da Sessão e Limpeza Automática (Beta)",
   "enableSessionLifetimeDescription": "Quando desativado, as sessões nunca expirarão automaticamente. Quando ativado, as sessões serão limpas após o tempo especificado.",
   "sessionLifetime": "Tempo de Vida da Sessão",

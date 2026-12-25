@@ -1,0 +1,105 @@
+{
+  "title": "Minha conta",
+  "loadError": "Não foi possível carregar sua conta: {{error}}",
+  "password": {
+    "title": "Senha",
+    "description": "Para entrar no MetaMCP com seu endereço de e-mail.",
+    "change": "Alterar senha",
+    "current": "Senha atual",
+    "keys": "Suas API keys continuam funcionando.",
+    "changed": "Senha alterada",
+    "signOutOthersHelp": "Recomendado se alguém puder conhecer a antiga. Os clientes MCP conectados ao MetaMCP terão que entrar novamente."
+  },
+  "twoFactor": {
+    "title": "Autenticação de dois fatores",
+    "description": "Um código do seu celular é pedido depois da senha. Quem descobrir sua senha não consegue entrar só com ela.",
+    "on": "Ativada",
+    "off": "Desativada",
+    "ssoOnly": "Você entra pela sua organização: a autenticação de dois fatores é configurada lá.",
+    "ssoToo": "Nenhum código é pedido quando você entra pela sua organização, que verifica por conta própria quem você é.",
+    "codesLeft": {
+      "one": "{{count}} código de backup restante",
+      "other": "{{count}} códigos de backup restantes"
+    },
+    "enable": "Ativar a autenticação de dois fatores",
+    "disable": "Desativar a autenticação de dois fatores",
+    "renewCodes": "Obter novos códigos de backup",
+    "enableHelp": "Você precisa de um aplicativo autenticador no celular, como Google Authenticator, Microsoft Authenticator ou 2FAS. Confirme sua senha primeiro.",
+    "disableHelp": "Só a sua senha bastará para entrar. Confirme-a para continuar.",
+    "renewCodesHelp": "Os códigos que você tem agora deixarão de funcionar. Confirme sua senha para continuar.",
+    "continue": "Continuar",
+    "scan": "Escaneie este código com seu aplicativo autenticador e digite os 6 dígitos que ele mostrar.",
+    "qrCode": "QR code para adicionar o MetaMCP a um aplicativo autenticador",
+    "cannotScan": "Não consigo escanear",
+    "appCode": "Código de 6 dígitos",
+    "backupCode": "Código de backup",
+    "enabled": "A autenticação de dois fatores está ativada",
+    "disabled": "A autenticação de dois fatores está desativada",
+    "codesTitle": "Guarde estes códigos de backup",
+    "codesHelp": "Cada um substitui uma única vez um código do seu celular, caso você o perca. Eles não são mostrados novamente: guarde-os em um gerenciador de senhas, por exemplo.",
+    "copyCodes": "Copiar os códigos de backup",
+    "downloadCodes": "Baixar",
+    "codesKept": "Já os guardei",
+    "signInTitle": "Digite seu código",
+    "signInApp": "Abra seu aplicativo autenticador: ele mostra um código de 6 dígitos para o MetaMCP.",
+    "signInBackup": "Digite um dos códigos que você guardou ao ativar a autenticação de dois fatores. Ele funciona uma única vez.",
+    "trustDevice": "Não pedir código neste dispositivo por 30 dias",
+    "useBackup": "Usar um código de backup",
+    "useApp": "Usar o aplicativo autenticador"
+  },
+  "access": {
+    "title": "Dispositivos e aplicativos conectados",
+    "description": "Navegadores conectados ao MetaMCP e clientes MCP que entraram sem uma API key. Se não reconhecer algum, desconecte-o e altere sua senha.",
+    "browserOn": "{{browser}} no {{system}}",
+    "unknownDevice": "Dispositivo desconhecido",
+    "thisOne": "Este dispositivo",
+    "lastUsed": "Usado pela última vez",
+    "clientSince": "Cliente MCP, conectado",
+    "signOut": "Desconectar",
+    "signOutOf": "Desconectar {{name}}",
+    "signOutOthers": "Desconectar todos os outros",
+    "signedOut": "Desconectado"
+  },
+  "alerts": {
+    "title": "Alertas",
+    "description": "O MetaMCP escreve para você uma vez por problema, sobre os servidores, namespaces e keys sob sua responsabilidade.",
+    "kinds": "Avisar-me quando",
+    "kind": {
+      "server_error": "um servidor não responder",
+      "server_auth": "um servidor recusar as credenciais que o MetaMCP tem",
+      "vulnerability": "uma vulnerabilidade conhecida afetar a versão em uso",
+      "update": "uma nova versão estiver disponível",
+      "tools_review": "ferramentas novas ou alteradas aguardarem aprovação",
+      "api_key_expiry": "uma API key estiver prestes a expirar"
+    },
+    "mail": "Por e-mail",
+    "mailHelp": "Para {{email}}.",
+    "mailUnavailable": "Este MetaMCP não pode enviar e-mails: um administrador precisa definir SMTP_URL.",
+    "webhook": "Endereço do webhook",
+    "webhookHelp": "Slack, Discord, Microsoft Teams ou qualquer endereço que aceite JSON. Guardado criptografado.",
+    "webhookRemove": "Remover",
+    "saveError": "A alteração não foi salva",
+    "test": "Enviar um alerta de teste",
+    "testing": "Enviando…",
+    "testFailed": "O teste não foi enviado",
+    "nowhere": "Ative o e-mail ou adicione um webhook para receber alertas.",
+    "sent": {
+      "mail": "E-mail enviado: verifique sua caixa de entrada.",
+      "webhook": "O webhook aceitou o alerta."
+    },
+    "notSent": {
+      "mail": "E-mail não enviado: {{error}}",
+      "webhook": "Webhook não alcançado: {{error}}"
+    }
+  },
+  "errors": {
+    "INVALID_PASSWORD": "Esta não é a sua senha atual.",
+    "INVALID_CODE": "Código incorreto. O aplicativo mostra um novo a cada 30 segundos: verifique se o relógio do celular está certo.",
+    "INVALID_BACKUP_CODE": "Código de backup incorreto ou já usado.",
+    "INVALID_TWO_FACTOR_COOKIE": "Demorou demais. Digite sua senha novamente.",
+    "TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE": "Muitos códigos incorretos. Digite sua senha novamente.",
+    "ACCOUNT_TEMPORARILY_LOCKED": "Muitos códigos incorretos: nenhum código é aceito durante 15 minutos.",
+    "tooMany": "Muitas tentativas. Aguarde um minuto e tente novamente.",
+    "generic": "Não funcionou. Tente novamente."
+  }
+}

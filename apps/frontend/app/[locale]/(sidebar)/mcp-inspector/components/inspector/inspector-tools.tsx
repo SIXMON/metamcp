@@ -393,9 +393,11 @@ export function InspectorTools({
           {tools.length > 0 ? (
             <div className="space-y-2">
               {tools.map((tool) => (
-                <div
+                <button
                   key={tool.name}
-                  className={`rounded-lg border p-3 cursor-pointer transition-colors ${
+                  type="button"
+                  aria-pressed={selectedTool?.name === tool.name}
+                  className={`block w-full rounded-lg border p-3 text-left cursor-pointer transition-colors ${
                     selectedTool?.name === tool.name
                       ? "border-blue-500 dark:border-blue-400 bg-blue-50 dark:bg-blue-950/20"
                       : "hover:bg-muted/50"
@@ -406,7 +408,7 @@ export function InspectorTools({
                     <Code className="h-4 w-4 text-blue-500 dark:text-blue-400" />
                     <span className="font-mono text-sm">{tool.name}</span>
                   </div>
-                </div>
+                </button>
               ))}
             </div>
           ) : (
@@ -448,7 +450,10 @@ export function InspectorTools({
                   <div className="space-y-3">
                     {argumentInputs.map((input) => (
                       <div key={input.key}>
-                        <label className="text-xs font-medium text-muted-foreground block mb-1">
+                        <label
+                          htmlFor={`tool-argument-${input.key}`}
+                          className="text-xs font-medium text-muted-foreground block mb-1"
+                        >
                           {input.key}
                           {input.required && (
                             <span className="text-red-500 ml-1">*</span>
@@ -461,6 +466,7 @@ export function InspectorTools({
                         )}
                         {input.type === "json" ? (
                           <Textarea
+                            id={`tool-argument-${input.key}`}
                             value={input.value}
                             onChange={(e) =>
                               updateArgumentValue(input.key, e.target.value)
@@ -474,6 +480,7 @@ export function InspectorTools({
                           />
                         ) : (
                           <Input
+                            id={`tool-argument-${input.key}`}
                             type={input.type === "number" ? "number" : "text"}
                             value={input.value}
                             onChange={(e) =>

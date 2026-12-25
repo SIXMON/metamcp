@@ -10,17 +10,11 @@ import {
   Clock,
   Hand,
   LoaderCircle,
-  type LucideIcon,
   PinOff,
   ShieldAlert,
 } from "lucide-react";
-import type { ReactNode } from "react";
 
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+import { StatusChip } from "@/components/status-chip";
 import { useTranslations } from "@/hooks/useTranslations";
 import {
   isCommit,
@@ -32,90 +26,36 @@ import {
 } from "@/lib/server-versions";
 import { cn } from "@/lib/utils";
 
-const TONES = {
-  update: "text-tone-editor bg-tone-editor/10 border-tone-editor/25",
-  good: "text-tone-sso bg-tone-sso/10 border-tone-sso/25",
-  review: "text-tone-admin bg-tone-admin/10 border-tone-admin/25",
-  danger: "text-tone-danger bg-tone-danger/10 border-tone-danger/25",
-  quiet: "text-muted-foreground bg-muted border-border",
-} as const;
-type Tone = keyof typeof TONES;
-
-/** A state, with an explanation reachable with the keyboard when it has one. */
-function Chip({
-  tone,
-  icon: Icon,
-  spin,
-  hint,
-  children,
-}: {
-  tone: Tone;
-  icon: LucideIcon;
-  spin?: boolean;
-  hint?: string | null;
-  children: ReactNode;
-}) {
-  const className = cn(
-    "inline-flex min-h-6 w-fit items-center gap-1 rounded-md border px-2 py-0.5 text-left text-xs font-medium whitespace-nowrap",
-    TONES[tone],
-  );
-  const content = (
-    <>
-      <Icon
-        className={cn(
-          "size-3.5 shrink-0",
-          spin && "animate-spin motion-reduce:animate-none",
-        )}
-        aria-hidden
-      />
-      {children}
-    </>
-  );
-  if (!hint) return <span className={className}>{content}</span>;
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <button type="button" className={cn(className, "cursor-help")}>
-          {content}
-        </button>
-      </TooltipTrigger>
-      <TooltipContent className="max-w-80 whitespace-pre-line">
-        {hint}
-      </TooltipContent>
-    </Tooltip>
-  );
-}
-
 /** What the version of a server calls for, the most pressing first. */
 export function VersionStatusChip({ server }: { server: ServerVersion }) {
   const { t } = useTranslations();
 
   if (server.job && isWorking(server)) {
     return (
-      <Chip tone="update" icon={LoaderCircle} spin>
+      <StatusChip tone="update" icon={LoaderCircle} spin>
         <span role="status">
           {t(`updates:status.running_${server.job.kind}`, {
             version: shortVersion(server.job.version),
           })}
         </span>
-      </Chip>
+      </StatusChip>
     );
   }
   if (server.heldVersion) {
     return (
-      <Chip tone="review" icon={Hand}>
+      <StatusChip tone="review" icon={Hand}>
         {t("updates:status.held")}
-      </Chip>
+      </StatusChip>
     );
   }
   switch (server.status) {
     case "update_available":
       return server.skipped ? (
-        <Chip tone="quiet" icon={BellOff}>
+        <StatusChip tone="quiet" icon={BellOff}>
           {t("updates:status.skipped")}
-        </Chip>
+        </StatusChip>
       ) : (
-        <Chip tone="update" icon={CircleArrowUp}>
+        <StatusChip tone="update" icon={CircleArrowUp}>
           {server.commitsBehind
             ? t("updates:status.commits_behind", {
                 count: server.commitsBehind,
@@ -126,39 +66,39 @@ export function VersionStatusChip({ server }: { server: ServerVersion }) {
               · {t(`updates:change.${server.change}`)}
             </span>
           )}
-        </Chip>
+        </StatusChip>
       );
     case "up_to_date":
       return (
-        <Chip tone="good" icon={CircleCheck}>
+        <StatusChip tone="good" icon={CircleCheck}>
           {t("updates:status.up_to_date")}
-        </Chip>
+        </StatusChip>
       );
     case "check_failed":
       return (
-        <Chip tone="danger" icon={CircleAlert} hint={server.checkError}>
+        <StatusChip tone="danger" icon={CircleAlert} hint={server.checkError}>
           {t("updates:status.check_failed")}
-        </Chip>
+        </StatusChip>
       );
     case "unknown":
       return (
-        <Chip
+        <StatusChip
           tone="quiet"
           icon={CircleHelp}
           hint={t("updates:card.unknownHelp")}
         >
           {t("updates:status.unknown")}
-        </Chip>
+        </StatusChip>
       );
     case "unchecked":
       return (
-        <Chip tone="quiet" icon={Clock}>
+        <StatusChip tone="quiet" icon={Clock}>
           {t("updates:status.unchecked")}
-        </Chip>
+        </StatusChip>
       );
     default:
       return (
-        <Chip
+        <StatusChip
           tone="quiet"
           icon={CircleDashed}
           hint={
@@ -168,7 +108,7 @@ export function VersionStatusChip({ server }: { server: ServerVersion }) {
           }
         >
           {t("updates:status.untracked")}
-        </Chip>
+        </StatusChip>
       );
   }
 }
@@ -179,7 +119,7 @@ export function VersionWarningChips({ server }: { server: ServerVersion }) {
   return (
     <>
       {server.advisories.length > 0 && (
-        <Chip
+        <StatusChip
           tone="danger"
           icon={ShieldAlert}
           hint={server.advisories
@@ -188,17 +128,21 @@ export function VersionWarningChips({ server }: { server: ServerVersion }) {
             .join("\n")}
         >
           {t("updates:advisories.short", { count: server.advisories.length })}
-        </Chip>
+        </StatusChip>
       )}
       {server.deprecated !== null && (
-        <Chip tone="danger" icon={CircleAlert} hint={server.deprecated}>
+        <StatusChip tone="danger" icon={CircleAlert} hint={server.deprecated}>
           {t("updates:deprecated")}
-        </Chip>
+        </StatusChip>
       )}
       {isUnpinned(server) && (
-        <Chip tone="quiet" icon={PinOff} hint={t(`updates:pin.${server.pin}`)}>
+        <StatusChip
+          tone="quiet"
+          icon={PinOff}
+          hint={t(`updates:pin.${server.pin}`)}
+        >
           {t("updates:notPinned")}
-        </Chip>
+        </StatusChip>
       )}
     </>
   );

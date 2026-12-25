@@ -1,9 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
+import { Link } from "@/components/link";
 import { useTranslations } from "@/hooks/useTranslations";
+import { getLocalizedPath } from "@/lib/i18n";
 
 import { getServerSpecificKey, SESSION_KEYS } from "../lib/constants";
 import { vanillaTrpcClient } from "../lib/trpc";
@@ -61,7 +62,7 @@ function comesFromElsewhere(
 }
 
 const OAuthCallback = () => {
-  const { t } = useTranslations();
+  const { t, locale } = useTranslations();
   const hasProcessedRef = useRef(false);
   const [status, setStatus] = useState<CallbackStatus>({ kind: "pending" });
 
@@ -152,7 +153,10 @@ const OAuthCallback = () => {
         // longer need to mirror anything from sessionStorage.
         clearOAuthSessionKeys(serverUrl);
 
-        window.location.href = `/mcp-servers/${mcpServerUuid}`;
+        window.location.href = getLocalizedPath(
+          `/mcp-servers/${mcpServerUuid}`,
+          locale,
+        );
       } catch (error) {
         console.error("OAuth callback error:", error);
         clearOAuthSessionKeys(serverUrl);
@@ -168,7 +172,7 @@ const OAuthCallback = () => {
     };
 
     void handleCallback();
-  }, []);
+  }, [locale]);
 
   if (status.kind === "error") {
     return (

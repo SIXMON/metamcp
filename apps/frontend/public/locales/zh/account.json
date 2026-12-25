@@ -1,0 +1,104 @@
+{
+  "title": "我的账户",
+  "loadError": "无法加载您的账户：{{error}}",
+  "password": {
+    "title": "密码",
+    "description": "用于通过邮箱地址登录 MetaMCP。",
+    "change": "更改密码",
+    "current": "当前密码",
+    "keys": "您的 API 密钥仍然有效。",
+    "changed": "密码已更改",
+    "signOutOthersHelp": "如果有人可能知道旧密码，建议启用。已登录 MetaMCP 的 MCP 客户端需要重新登录。"
+  },
+  "twoFactor": {
+    "title": "双重身份验证",
+    "description": "输入密码后还需要输入手机上的验证码。即使有人获得您的密码，也无法仅凭密码登录。",
+    "on": "已开启",
+    "off": "已关闭",
+    "ssoOnly": "您通过组织登录：双重身份验证在组织那边设置。",
+    "ssoToo": "通过组织登录时不会要求输入验证码，组织会自行核实您的身份。",
+    "codesLeft": {
+      "other": "剩余 {{count}} 个备用码"
+    },
+    "enable": "开启双重身份验证",
+    "disable": "关闭双重身份验证",
+    "renewCodes": "获取新的备用码",
+    "enableHelp": "您需要在手机上安装身份验证器应用，例如 Google Authenticator、Microsoft Authenticator 或 2FAS。请先确认您的密码。",
+    "disableHelp": "仅凭密码即可登录。请确认密码以继续。",
+    "renewCodesHelp": "您现有的备用码将失效。请确认密码以继续。",
+    "continue": "继续",
+    "scan": "使用身份验证器应用扫描此二维码，然后输入应用显示的 6 位数字。",
+    "qrCode": "用于将 MetaMCP 添加到身份验证器应用的二维码",
+    "cannotScan": "我无法扫描",
+    "appCode": "6 位验证码",
+    "backupCode": "备用码",
+    "enabled": "双重身份验证已开启",
+    "disabled": "双重身份验证已关闭",
+    "codesTitle": "请保存这些备用码",
+    "codesHelp": "如果手机丢失，每个备用码可以代替一次手机验证码。它们不会再次显示：例如，可以将其存入密码管理器。",
+    "copyCodes": "复制备用码",
+    "downloadCodes": "下载",
+    "codesKept": "我已保存",
+    "signInTitle": "输入验证码",
+    "signInApp": "打开您的身份验证器应用：它会显示 MetaMCP 的 6 位验证码。",
+    "signInBackup": "输入开启双重身份验证时保存的某个备用码。每个备用码只能使用一次。",
+    "trustDevice": "30 天内在此设备上不再要求输入验证码",
+    "useBackup": "使用备用码",
+    "useApp": "使用身份验证器应用"
+  },
+  "access": {
+    "title": "已登录的设备和应用",
+    "description": "已登录 MetaMCP 的浏览器，以及不使用 API 密钥登录的 MCP 客户端。如果您不认识其中某项，请将其退出登录并更改密码。",
+    "browserOn": "{{system}} 上的 {{browser}}",
+    "unknownDevice": "未知设备",
+    "thisOne": "当前设备",
+    "lastUsed": "上次使用于",
+    "clientSince": "MCP 客户端，登录于",
+    "signOut": "退出登录",
+    "signOutOf": "将 {{name}} 退出登录",
+    "signOutOthers": "退出其他所有登录",
+    "signedOut": "已退出登录"
+  },
+  "alerts": {
+    "title": "告警",
+    "description": "对于您负责的服务器、命名空间和密钥，每个问题 MetaMCP 只通知您一次。",
+    "kinds": "在以下情况通知我",
+    "kind": {
+      "server_error": "某个服务器没有响应",
+      "server_auth": "某个服务器拒绝了 MetaMCP 持有的凭据",
+      "vulnerability": "正在使用的版本受已知漏洞影响",
+      "update": "有新版本可用",
+      "tools_review": "有新增或变更的工具等待审批",
+      "api_key_expiry": "某个 API 密钥即将过期"
+    },
+    "mail": "邮件通知",
+    "mailHelp": "发送至 {{email}}。",
+    "mailUnavailable": "此 MetaMCP 无法发送邮件：需要由管理员设置 SMTP_URL。",
+    "webhook": "Webhook 地址",
+    "webhookHelp": "Slack、Discord、Microsoft Teams 或任何接受 JSON 的地址。加密保存。",
+    "webhookRemove": "移除",
+    "saveError": "更改未保存",
+    "test": "发送测试告警",
+    "testing": "发送中…",
+    "testFailed": "测试告警未发送",
+    "nowhere": "请开启邮件通知或添加 Webhook 以接收告警。",
+    "sent": {
+      "mail": "邮件已发送：请查看收件箱。",
+      "webhook": "Webhook 已接收告警。"
+    },
+    "notSent": {
+      "mail": "邮件未发送：{{error}}",
+      "webhook": "无法连接 Webhook：{{error}}"
+    }
+  },
+  "errors": {
+    "INVALID_PASSWORD": "这不是您的当前密码。",
+    "INVALID_CODE": "验证码错误。应用每 30 秒显示一个新验证码：请检查手机时间是否准确。",
+    "INVALID_BACKUP_CODE": "备用码错误或已被使用。",
+    "INVALID_TWO_FACTOR_COOKIE": "操作超时。请重新输入密码。",
+    "TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE": "验证码错误次数过多。请重新输入密码。",
+    "ACCOUNT_TEMPORARILY_LOCKED": "验证码错误次数过多：15 分钟内不接受任何验证码。",
+    "tooMany": "尝试次数过多。请等待一分钟后重试。",
+    "generic": "操作未成功。请重试。"
+  }
+}

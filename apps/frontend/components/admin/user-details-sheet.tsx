@@ -9,11 +9,25 @@ import {
   LogOut,
   Mail,
   RotateCcw,
+  ShieldCheck,
+  ShieldOff,
 } from "lucide-react";
 import { toast } from "sonner";
 
 import { RoleBadge, SourceBadge } from "@/components/access/access-badges";
 import { UserAvatar } from "@/components/access/user-avatar";
+import { StatusChip } from "@/components/status-chip";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -30,19 +44,62 @@ import { type AdminUserRow, trpc } from "@/lib/trpc";
 import { RoleSelect } from "./user-dialogs";
 
 function Section({
+  id,
   title,
   children,
 }: {
+  /** Of the heading, for what it names */
+  id?: string;
   title: string;
   children: React.ReactNode;
 }) {
   return (
     <section className="space-y-2">
-      <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+      <h3 id={id} className="text-sm font-semibold">
         {title}
       </h3>
       {children}
     </section>
+  );
+}
+
+/** An action of the list below, that is asked about first. */
+function ConfirmButton({
+  title,
+  description,
+  confirmLabel,
+  onConfirm,
+  disabled,
+  children,
+}: {
+  title: string;
+  description: string;
+  confirmLabel: string;
+  onConfirm: () => void;
+  disabled?: boolean;
+  children: React.ReactNode;
+}) {
+  const { t } = useTranslations();
+  return (
+    <AlertDialog>
+      <AlertDialogTrigger asChild>
+        <Button variant="outline" className="justify-start" disabled={disabled}>
+          {children}
+        </Button>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{title}</AlertDialogTitle>
+          <AlertDialogDescription>{description}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>{t("common:cancel")}</AlertDialogCancel>
+          <AlertDialogAction onClick={onConfirm}>
+            {confirmLabel}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }
 
@@ -98,6 +155,19 @@ export function UserDetailsSheet({
           }),
   });
 
+  const resetTwoFactor = trpc.frontend.admin.users.resetTwoFactor.useMutation({
+    onSuccess: async (result) => {
+      if (!result.success) {
+        toast.error(t("admin:users.updateError"), {
+          description: result.message,
+        });
+        return;
+      }
+      toast.success(t("admin:users.twoFactorReset"));
+      await refresh();
+    },
+  });
+
   if (!user) {
     return (
       <Sheet open={false} onOpenChange={onOpenChange}>
@@ -132,6 +202,11 @@ export function UserDetailsSheet({
           </div>
           <div className="flex flex-wrap items-center gap-1.5 pt-2">
             <RoleBadge role={user.role} />
+            {user.twoFactorEnabled && (
+              <StatusChip tone="good" icon={ShieldCheck}>
+                {t("admin:users.twoFactor")}
+              </StatusChip>
+            )}
             {user.disabled && (
               <span className="inline-flex h-6 items-center gap-1 rounded-md border border-destructive/30 bg-destructive/10 px-2 text-xs font-medium text-destructive">
                 <Ban className="size-3.5" aria-hidden />
@@ -142,8 +217,9 @@ export function UserDetailsSheet({
         </SheetHeader>
 
         <div className="space-y-6 p-4">
-          <Section title={t("admin:users.details.role")}>
+          <Section id="user-role" title={t("admin:users.details.role")}>
             <RoleSelect
+              labelledBy="user-role"
               value={user.baseRole}
               disabled={update.isPending}
               onChange={(role: Role) =>
@@ -263,6 +339,20 @@ export function UserDetailsSheet({
                 <LogOut className="mr-2 size-4" aria-hidden />
                 {t("admin:users.revokeSessions")}
               </Button>
+              {user.twoFactorEnabled && (
+                <ConfirmButton
+                  title={t("admin:users.resetTwoFactor")}
+                  description={t("admin:users.resetTwoFactorHelp", {
+                    name: user.name,
+                  })}
+                  confirmLabel={t("admin:users.resetTwoFactor")}
+                  onConfirm={() => resetTwoFactor.mutate({ id: user.id })}
+                  disabled={resetTwoFactor.isPending}
+                >
+                  <ShieldOff className="mr-2 size-4" aria-hidden />
+                  {t("admin:users.resetTwoFactor")}
+                </ConfirmButton>
+              )}
               {!isSelf && (
                 <Button
                   variant="outline"

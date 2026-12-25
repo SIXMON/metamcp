@@ -1,0 +1,545 @@
+{
+  "eyebrow": "Administração",
+  "users": {
+    "title": "Usuários",
+    "description": "Todos que podem entrar no MetaMCP: função, grupos, formas de login e o que cada um possui.",
+    "add": "Adicionar usuário",
+    "addTitle": "Adicionar um usuário",
+    "addDescription": "Crie uma conta com e-mail e senha. Os usuários que entram com SSO são criados automaticamente.",
+    "name": "Nome",
+    "email": "E-mail",
+    "initialPassword": "Senha inicial",
+    "passwordHelp": "Pelo menos 8 caracteres. Compartilhe-a com segurança: o usuário pode alterá-la depois de entrar.",
+    "baseRole": "Função base",
+    "groups": "Grupos",
+    "create": "Criar usuário",
+    "creating": "Criando…",
+    "created": "{{name}} já pode entrar",
+    "createError": "Não foi possível criar o usuário",
+    "searchPlaceholder": "Pesquisar por nome ou e-mail",
+    "stats": {
+      "total": "Todos os usuários",
+      "disabled": "Desativados"
+    },
+    "filters": {
+      "role": "Filtrar por função",
+      "status": "Filtrar por estado",
+      "group": "Filtrar por grupo",
+      "allRoles": "Todas as funções",
+      "allStatuses": "Todos os estados",
+      "allGroups": "Todos os grupos"
+    },
+    "status": {
+      "active": "Ativo",
+      "disabled": "Desativado"
+    },
+    "columns": {
+      "user": "Usuário",
+      "role": "Função",
+      "groups": "Grupos",
+      "signIn": "Login",
+      "lastSeen": "Última atividade",
+      "actions": "Ações"
+    },
+    "signIn": {
+      "password": "E-mail e senha",
+      "sso": "Login único (SSO)",
+      "ssoWith": "Login único (SSO) ({{providers}})"
+    },
+    "viaGroup": "por um grupo",
+    "never": "Nunca",
+    "count": {
+      "one": "1 usuário",
+      "other": "{{count}} usuários"
+    },
+    "previousPage": "Página anterior",
+    "nextPage": "Próxima página",
+    "empty": {
+      "title": "Nenhum usuário corresponde",
+      "description": "Tente outra pesquisa ou limpe os filtros."
+    },
+    "actionsFor": "Ações de {{name}}",
+    "changeRole": "Função base",
+    "roleUpdated": "Função atualizada",
+    "updateError": "Não foi possível atualizar o usuário",
+    "resetPassword": "Redefinir senha",
+    "addPassword": "Adicionar uma senha",
+    "resetPasswordTitle": "Definir uma nova senha",
+    "resetPasswordDescription": "{{name}} será desconectado de todos os dispositivos e precisará desta senha para entrar com e-mail.",
+    "resetPasswordHelp": "Pelo menos 8 caracteres.",
+    "newPassword": "Nova senha",
+    "setPassword": "Definir senha",
+    "passwordUpdated": "Senha atualizada. As sessões existentes foram desconectadas.",
+    "passwordError": "Não foi possível atualizar a senha",
+    "revokeSessions": "Desconectar de todos os dispositivos",
+    "sessionsRevoked": "Todas as sessões foram desconectadas",
+    "disable": "Desativar conta",
+    "enable": "Ativar conta",
+    "disableHelp": "Desativar desconecta o usuário, revoga os tokens OAuth de MCP dele e suspende as API keys dele. Tudo é mantido e volta se a conta for ativada novamente.",
+    "delete": "Excluir usuário",
+    "deleting": "Excluindo…",
+    "deleted": "{{name}} foi excluído",
+    "deleteError": "Não foi possível excluir o usuário",
+    "deleteTitle": "Excluir {{name}}?",
+    "deleteDescription": "Esta ação não pode ser desfeita. Considere desativar a conta: assim tudo é mantido e é possível reverter.",
+    "noOwnedResources": "Este usuário não possui servidores MCP, namespaces nem endpoints.",
+    "deleteKeysNote": {
+      "one": "A API key dele será excluída.",
+      "other": "As {{count}} API keys dele serão excluídas."
+    },
+    "transfer": {
+      "legend": "O que fazer com os {{servers}} servidor(es) MCP, {{namespaces}} namespace(s) e {{endpoints}} endpoint(s) dele?",
+      "organization": "Movê-los para a organização",
+      "organizationHelp": "Recomendado. Os administradores os gerenciam e os compartilhamentos existentes continuam funcionando.",
+      "user": "Dar a outro usuário",
+      "userHelp": "O usuário escolhido passa a ser o proprietário.",
+      "delete": "Excluí-los",
+      "deleteHelp": "Os endpoints deixam de funcionar para todos que os usavam.",
+      "choose": "Escolha um usuário"
+    },
+    "resources": {
+      "mcpServers": "Servidores MCP",
+      "namespaces": "Namespaces",
+      "endpoints": "Endpoints",
+      "apiKeys": "API keys"
+    },
+    "details": {
+      "role": "Função",
+      "baseRoleHelp": "A função base vale, a menos que um grupo conceda uma superior.",
+      "elevated": "Função efetiva: {{role}}, concedida por {{groups}}. A função base só vale se a pessoa sair desses grupos.",
+      "groups": "Grupos",
+      "noGroups": "Não é membro de nenhum grupo.",
+      "identityProvider": "Provedor de identidade",
+      "syncedAt": "Grupos recebidos {{time}}",
+      "neverSynced": "Ainda não entrou com SSO.",
+      "noExternalGroups": "O provedor de identidade não enviou nenhum grupo.",
+      "resources": "Possui",
+      "actions": "Conta"
+    },
+    "twoFactor": "Autenticação de dois fatores",
+    "resetTwoFactor": "Remover a autenticação de dois fatores",
+    "resetTwoFactorHelp": "{{name}} entrará apenas com a senha, até configurá-la novamente. Faça isso para quem perdeu o celular e os códigos de backup, depois de ter certeza de quem está pedindo.",
+    "twoFactorReset": "Autenticação de dois fatores removida"
+  },
+  "groups": {
+    "title": "Grupos",
+    "description": "Agrupe pessoas para dar a elas uma função e acesso a servidores MCP e namespaces. Os grupos podem ser preenchidos automaticamente a partir do seu provedor de identidade.",
+    "create": "Criar grupo",
+    "createTitle": "Criar um grupo",
+    "editTitle": "Editar grupo",
+    "formDescription": "Os membros recebem a função abaixo (se houver) e tudo o que é compartilhado com o grupo.",
+    "name": "Nome",
+    "descriptionLabel": "Descrição",
+    "grantedRole": "Função concedida aos membros",
+    "grantedRoleHelp": "Os membros têm pelo menos esta função. Útil para dar direitos de editor a uma equipe inteira ou para mapear um grupo do IdP para administradores.",
+    "adminsRoleLocked": "Os membros de Administrators são sempre administradores.",
+    "noRole": "Sem função",
+    "noRoleHelp": "Os membros mantêm a própria função; o grupo é usado apenas para compartilhamento.",
+    "idpGroups": "Grupos do provedor de identidade",
+    "idpGroupsPlaceholder": "ex.: metamcp-admins ou /engineering/*",
+    "idpGroupsHelp": "A cada login SSO, os usuários cuja claim de grupos contém um destes valores entram neste grupo. Sem diferenciar maiúsculas e minúsculas; * é um curinga.",
+    "removeMapping": "Remover {{tag}}",
+    "systemNameLocked": "Os grupos do sistema não podem ser renomeados.",
+    "save": "Salvar",
+    "saved": "Grupo salvo",
+    "saveError": "Não foi possível salvar o grupo",
+    "created": "Grupo “{{name}}” criado",
+    "searchPlaceholder": "Pesquisar grupos ou mapeamentos do IdP",
+    "system": "Sistema",
+    "systemGroups": "Grupos do sistema",
+    "customGroups": "Seus grupos",
+    "noDescription": "Sem descrição",
+    "allUsers": "Todos os usuários",
+    "memberCount": {
+      "one": "1 membro",
+      "other": "{{count}} membros"
+    },
+    "shareCount": {
+      "one": "1 compartilhamento",
+      "other": "{{count}} compartilhamentos"
+    },
+    "empty": {
+      "title": "Nenhum grupo ainda",
+      "description": "Crie grupos para as suas equipes, compartilhe namespaces com eles e mapeie-os para o seu provedor de identidade, para que os membros fiquem sincronizados."
+    },
+    "back": "Todos os grupos",
+    "notFound": "Este grupo não existe mais.",
+    "membersGet": "Os membros recebem",
+    "edit": "Editar",
+    "more": "Mais ações",
+    "delete": "Excluir grupo",
+    "deleteTitle": "Excluir “{{name}}”?",
+    "deleteDescription": "Os membros perdem a função e o acesso que este grupo dava. Os recursos não são excluídos.",
+    "deleted": "Grupo excluído",
+    "deleteError": "Não foi possível excluir o grupo",
+    "tabs": {
+      "members": "Membros",
+      "idp": "Provedor de identidade",
+      "access": "Acesso"
+    },
+    "membersSummary": {
+      "one": "1 membro, {{oidc}} sincronizado(s) do SSO",
+      "other": "{{count}} membros, {{oidc}} sincronizado(s) do SSO"
+    },
+    "addMembers": "Adicionar membros",
+    "addMembersTitle": "Adicionar membros a {{name}}",
+    "addMembersDescription": "Os membros adicionados aqui permanecem no grupo mesmo que o provedor de identidade não o envie.",
+    "candidates": "Usuários",
+    "addSelected": {
+      "one": "Adicionar 1 membro",
+      "other": "Adicionar {{count}} membros"
+    },
+    "membersAdded": {
+      "one": "1 membro adicionado",
+      "other": "{{count}} membros adicionados"
+    },
+    "membersError": "Não foi possível atualizar os membros",
+    "memberRemoved": "Membro removido",
+    "removeMember": "Remover {{name}} do grupo",
+    "noMembers": "Nenhum membro ainda",
+    "noMembersSso": "Os membros aparecerão aqui à medida que entrarem com SSO, ou adicione-os manualmente.",
+    "noMembersManual": "Adicione pessoas manualmente ou mapeie grupos do provedor de identidade para preenchê-lo automaticamente.",
+    "oidcRemovalNote": "Os membros do SSO são removidos automaticamente quando o provedor de identidade deixa de enviar o grupo. Removê-los aqui só vale até o próximo login deles.",
+    "everyoneMembersTitle": "Todo usuário é membro",
+    "everyoneMembersDescription": "Use este grupo para compartilhar um namespace ou um servidor com toda a organização, inclusive com quem entrar depois.",
+    "everyoneNoMapping": "Todo usuário já pertence a “Everyone”, por isso ele não pode ser mapeado para grupos do provedor de identidade.",
+    "mappingIntro": "Os valores são comparados com a claim “{{claim}}” do ID token a cada login SSO.",
+    "examples": {
+      "exact": "nome exato do grupo",
+      "wildcard": "todos os subgrupos do Keycloak",
+      "guid": "object ID de um grupo do Entra ID"
+    },
+    "oidcNotConfigured": "Nenhum provedor OIDC está configurado: os mapeamentos valem quando o login único (SSO) for ativado.",
+    "reset": "Redefinir",
+    "saveMappings": "Salvar mapeamentos",
+    "mappingsSaved": "Mapeamentos salvos. Eles valem no próximo login de cada usuário.",
+    "testerIntro": "Cole os grupos de um usuário (um por linha) para verificar se ele entraria neste grupo.",
+    "saveBeforeTest": "Salve as alterações para testá-las.",
+    "testMatched": "Entraria neste grupo (correspondência: {{values}}).",
+    "testNotMatched": "Não entraria neste grupo.",
+    "noShares": "Nada é compartilhado com este grupo",
+    "noSharesDescription": "Abra um servidor MCP ou um namespace e use Compartilhar para dar acesso a este grupo."
+  },
+  "roles": {
+    "title": "Funções e permissões",
+    "description": "Escolha o que editores e leitores podem fazer. Os administradores sempre podem fazer tudo.",
+    "matrixTitle": "Permissões",
+    "matrixDescription": "As alterações valem imediatamente para todos os usuários com a função.",
+    "capability": "Permissão",
+    "adminAlways": "Sempre permitido para administradores",
+    "highRisk": "Alto risco",
+    "sections": {
+      "servers": "Servidores MCP",
+      "publishing": "Namespaces, endpoints e compartilhamento",
+      "usage": "Uso"
+    },
+    "capabilities": {
+      "mcp_servers": {
+        "create": {
+          "label": "Adicionar servidores MCP remotos",
+          "description": "Conectar servidores SSE e Streamable HTTP e importar configurações de servidores."
+        },
+        "create_stdio": {
+          "label": "Adicionar e editar servidores STDIO",
+          "description": "Os servidores STDIO executam um comando no host do MetaMCP: isso equivale a acesso ao shell. Também é necessário para instalar servidores do registro."
+        }
+      },
+      "namespaces": {
+        "create": {
+          "label": "Criar namespaces",
+          "description": "Combinar os servidores MCP que podem usar em namespaces próprios."
+        }
+      },
+      "endpoints": {
+        "create": {
+          "label": "Criar endpoints",
+          "description": "Publicar os namespaces que gerenciam como endpoints MCP, SSE e OpenAPI (sempre autenticados)."
+        }
+      },
+      "resources": {
+        "share": {
+          "label": "Compartilhar com outros",
+          "description": "Compartilhar o que gerenciam com outras pessoas, grupos ou toda a organização."
+        }
+      },
+      "api_keys": {
+        "create": {
+          "label": "Criar API keys",
+          "description": "Keys pessoais usadas por clientes MCP para se conectar aos endpoints que podem usar."
+        }
+      },
+      "inspector": {
+        "use": {
+          "label": "Usar o MCP Inspector",
+          "description": "Navegar e chamar, pela interface web, as ferramentas de servidores e namespaces compartilhados com eles. Quem pode editar um servidor ou namespace sempre pode testá-lo."
+        }
+      }
+    },
+    "toggleLabel": "{{capability}} para {{role}}",
+    "restoreDefaults": "Restaurar padrões",
+    "unsaved": "Você tem alterações não salvas.",
+    "discard": "Descartar",
+    "save": "Salvar alterações",
+    "saved": "Permissões salvas",
+    "saveError": "Não foi possível salvar as permissões",
+    "defaultRole": {
+      "title": "Função de novos usuários",
+      "description": "Dada a todas as contas criadas a partir de agora (cadastro por e-mail, SSO ou administrador).",
+      "help": "Os grupos mapeados do seu provedor de identidade podem conceder uma função superior no login."
+    },
+    "defaultRoleSaved": "Função padrão atualizada",
+    "adminOnly": {
+      "title": "Sempre reservado aos administradores",
+      "users": "Gerenciar usuários, grupos, funções e login único (SSO)",
+      "settings": "Configurações do servidor e opções de cadastro",
+      "logs": "Logs em tempo real e logs de auditoria de todos os usuários",
+      "organisation": "Recursos da organização e API keys da organização",
+      "openEndpoints": "Endpoints sem autenticação",
+      "adminTools": "Ferramentas de administração do MetaMCP nos endpoints"
+    }
+  },
+  "sso": {
+    "title": "Login único (SSO)",
+    "description": "Mantenha grupos e funções sincronizados com seu provedor de identidade (OIDC).",
+    "configured": "O OIDC está configurado",
+    "providerId": "Provedor",
+    "notConfigured": "O OIDC não está configurado",
+    "notConfiguredHelp": "Defina OIDC_CLIENT_ID, OIDC_CLIENT_SECRET e OIDC_DISCOVERY_URL para ativar o login único (SSO). Enquanto isso, você pode preparar os mapeamentos de grupos.",
+    "flow": {
+      "title": "Como as funções são atribuídas",
+      "step1": "O IdP envia os grupos",
+      "step1Help": "Lidos da claim “{{claim}}” do ID token a cada login.",
+      "step2": "Os grupos são comparados",
+      "step2Help": "Cada grupo do MetaMCP lista os valores do IdP que aceita.",
+      "step3": "Função e acesso decorrem daí",
+      "step3Help": "Os usuários recebem a função mais alta dos seus grupos e tudo o que é compartilhado com eles."
+    },
+    "settings": "Sincronização",
+    "groupsClaim": "Claim de grupos",
+    "groupsClaimHelp": "Geralmente “groups”. Use um caminho com pontos para claims aninhadas, ex.: realm_access.roles (funções do Keycloak). Confira se a claim é adicionada ao ID token.",
+    "save": "Salvar",
+    "saved": "Configurações salvas",
+    "saveError": "Não foi possível salvar as configurações",
+    "syncGroups": "Sincronizar a participação em grupos a cada login",
+    "syncGroupsHelp": "Adiciona e remove participações do SSO para corresponder ao provedor de identidade. Membros adicionados manualmente nunca são removidos.",
+    "requireMatch": "Permitir apenas usuários de grupos mapeados",
+    "requireMatchHelp": "Recusar logins SSO cujos grupos não correspondem a nenhum grupo do MetaMCP. Contas com senha não são afetadas.",
+    "tester": {
+      "title": "Testar um mapeamento",
+      "description": "Cole os grupos que um usuário recebe (um por linha) para ver os grupos e a função que ele teria.",
+      "placeholder": "metamcp-admins\n/engineering/platform",
+      "run": "Testar",
+      "resultingRole": "Função resultante para um novo usuário:",
+      "denied": "Este login seria recusado (nenhum grupo mapeado).",
+      "noMatch": "Nenhum grupo do MetaMCP corresponde a estes valores."
+    },
+    "mappings": {
+      "title": "Mapeamentos",
+      "description": "Valores de grupos do IdP e os grupos do MetaMCP que eles preenchem.",
+      "manage": "Gerenciar grupos",
+      "empty": "Nenhum grupo está mapeado para o seu provedor de identidade ainda. Abra um grupo e adicione grupos do IdP na aba Provedor de identidade."
+    }
+  },
+  "security": {
+    "title": "Criptografia em repouso",
+    "description": "As credenciais armazenadas pelo MetaMCP são criptografadas com chaves de dados, elas mesmas protegidas por uma chave que nunca toca o banco de dados.",
+    "source": {
+      "dedicated": {
+        "title": "Chave local (SECRETS_ENCRYPTION_KEY)",
+        "description": "As chaves de dados são protegidas por uma chave dedicada vinda do ambiente. Guarde-a no seu cofre de segredos: sem ela, as credenciais armazenadas não podem ser lidas."
+      },
+      "derived": {
+        "title": "Chave derivada de BETTER_AUTH_SECRET",
+        "description": "Os segredos são criptografados, mas com uma chave derivada de BETTER_AUTH_SECRET. Defina uma SECRETS_ENCRYPTION_KEY dedicada (ou use o OpenBao) para que os dois segredos possam ser rotacionados de forma independente.",
+        "exampleSecret": "BETTER_AUTH_SECRET ainda tem o valor público de exemplo: qualquer pessoa pode descriptografar seus segredos. Defina BETTER_AUTH_SECRET e SECRETS_ENCRYPTION_KEY com valores aleatórios e reinicie."
+      },
+      "openbao": {
+        "title": "OpenBao / Vault Transit",
+        "description": "As chaves de dados são protegidas por uma chave Transit que nunca sai do OpenBao. O MetaMCP só o chama na inicialização e nas rotações: uma indisponibilidade do OpenBao não afeta as instâncias em execução."
+      }
+    },
+    "details": {
+      "keyId": "Chave",
+      "address": "Endereço",
+      "namespace": "Namespace",
+      "transitKey": "Chave Transit",
+      "auth": "Autenticação"
+    },
+    "encryptedTitle": "Criptografado (AES-256-GCM)",
+    "encryptedList": "URLs, argumentos, valores de ambiente, headers e bearer tokens dos servidores MCP; tokens OAuth e client secrets dos serviços remotos; tokens do provedor de identidade.",
+    "hashedTitle": "Armazenado como impressões digitais (SHA-256)",
+    "hashedList": "API keys, e access tokens, refresh tokens, códigos e client secrets OAuth do MetaMCP: são mostrados uma única vez e nunca podem ser lidos de novo.",
+    "plaintextPending": {
+      "one": "{{count}} valor ainda está armazenado em texto puro; ele será criptografado na próxima reinicialização.",
+      "other": "{{count}} valores ainda estão armazenados em texto puro; eles serão criptografados na próxima reinicialização."
+    },
+    "keysTitle": "Chaves de dados",
+    "state": {
+      "active": "Ativa",
+      "pending": "Pendente",
+      "retired": "Desativada"
+    },
+    "createdAt": "Criada {{time}}",
+    "activatesAt": "Ativa a partir de {{time}}",
+    "values": {
+      "one": "{{count}} valor",
+      "other": "{{count}} valores"
+    },
+    "rotate": "Rotacionar a chave de dados",
+    "rotateTitle": "Rotacionar a chave de dados?",
+    "rotateDescription": "Uma nova chave de dados é criada. Ela fica ativa em cerca de {{minutes}} min, quando todas as instâncias do MetaMCP a tiverem carregado; depois, todos os segredos armazenados são criptografados novamente com ela. Nada deixa de funcionar nesse meio-tempo.",
+    "rotateConfirm": "Rotacionar",
+    "rotated": "Nova chave de dados criada",
+    "rotatedDescription": "A chave {{key}} fica ativa em {{time}}; os segredos serão então criptografados novamente.",
+    "rotateError": "Não foi possível rotacionar a chave de dados"
+  },
+  "activity": {
+    "title": "Registro de atividades",
+    "description": "Quem alterou acessos, configurações e recursos, e todos os logins. As entradas não podem ser modificadas.",
+    "descriptionRetention": "Quem alterou acessos, configurações e recursos, e todos os logins. As entradas não podem ser modificadas e são mantidas por {{days}} dias.",
+    "export": "Exportar CSV",
+    "exportTruncated": "Apenas as 10.000 entradas correspondentes mais recentes foram exportadas.",
+    "exportError": "Não foi possível exportar o registro de atividades",
+    "searchPlaceholder": "Pesquisar pessoas, alvos, endereços IP…",
+    "filters": {
+      "category": "Categoria",
+      "allCategories": "Todas as categorias",
+      "outcome": "Resultado",
+      "allOutcomes": "Todos os resultados",
+      "period": "Período"
+    },
+    "periods": {
+      "24h": "Últimas 24 horas",
+      "7d": "Últimos 7 dias",
+      "30d": "Últimos 30 dias",
+      "90d": "Últimos 90 dias",
+      "all": "Todo o período"
+    },
+    "categories": {
+      "auth": "Login",
+      "users": "Usuários",
+      "groups": "Grupos",
+      "roles": "Funções",
+      "sso": "Login único (SSO)",
+      "settings": "Configurações",
+      "sharing": "Compartilhamento",
+      "resources": "Recursos",
+      "api_keys": "API keys",
+      "security": "Segurança"
+    },
+    "outcome": {
+      "success": "Sucesso",
+      "denied": "Negado",
+      "failure": "Falhou"
+    },
+    "actions": {
+      "auth": {
+        "sign_in": "Entrou",
+        "sign_in_denied": "Login recusado"
+      },
+      "user": {
+        "created": "Usuário criado",
+        "provisioned": "Usuário criado pelo login único (SSO)",
+        "updated": "Usuário atualizado",
+        "promoted": "Promovido a administrador",
+        "password_reset": "Senha redefinida",
+        "disabled": "Usuário desativado",
+        "enabled": "Usuário ativado",
+        "sessions_revoked": "Sessões revogadas",
+        "deleted": "Usuário excluído",
+        "password_changed": "Senha alterada",
+        "two_factor_enabled": "Autenticação de dois fatores ativada",
+        "two_factor_disabled": "Autenticação de dois fatores desativada",
+        "two_factor_reset": "Autenticação de dois fatores removida"
+      },
+      "group": {
+        "created": "Grupo criado",
+        "updated": "Grupo atualizado",
+        "deleted": "Grupo excluído",
+        "members_added": "Membros adicionados",
+        "member_removed": "Membro removido",
+        "memberships_synced": "Grupos sincronizados do provedor de identidade"
+      },
+      "roles": {
+        "permissions_updated": "Permissões de função alteradas"
+      },
+      "sso": {
+        "settings_updated": "Configurações de login único (SSO) alteradas"
+      },
+      "settings": {
+        "updated": "Configuração alterada"
+      },
+      "share": {
+        "granted": "Acesso concedido",
+        "revoked": "Acesso removido"
+      },
+      "mcp_server": {
+        "created": "Servidor MCP adicionado",
+        "updated": "Servidor MCP atualizado",
+        "deleted": "Servidor MCP excluído",
+        "update_available": "Atualização disponível",
+        "version_updated": "Versão atualizada",
+        "version_update_failed": "Falha na atualização de versão",
+        "version_update_held": "Atualização de versão retida",
+        "version_changed": "Versão ou ferramentas mudaram sozinhas",
+        "update_policy_changed": "Política de atualização alterada"
+      },
+      "server_template": {
+        "created": "Modelo de servidor criado",
+        "updated": "Modelo de servidor atualizado",
+        "deleted": "Modelo de servidor excluído"
+      },
+      "namespace": {
+        "created": "Namespace criado",
+        "updated": "Namespace atualizado",
+        "deleted": "Namespace excluído"
+      },
+      "endpoint": {
+        "created": "Endpoint criado",
+        "updated": "Endpoint atualizado",
+        "deleted": "Endpoint excluído"
+      },
+      "api_key": {
+        "created": "API key criada",
+        "updated": "API key atualizada",
+        "deleted": "API key excluída"
+      },
+      "secrets": {
+        "data_key_rotated": "Chave de dados rotacionada",
+        "data_key_rewrapped": "Chave de dados reprotegida"
+      }
+    },
+    "system": {
+      "default": "MetaMCP",
+      "Signin": "Login",
+      "SSOgroupsync": "Sincronização de grupos SSO",
+      "SSOprovisioning": "Provisionamento SSO",
+      "ADMINEMAILS": "ADMIN_EMAILS",
+      "Startup": "Inicialização",
+      "Test": "Teste"
+    },
+    "today": "Hoje",
+    "yesterday": "Ontem",
+    "showing": "{{shown}} de {{total}} entradas",
+    "loadMore": "Carregar mais",
+    "sheetDescription": "Registrado pelo MetaMCP. Valores secretos nunca são armazenados no registro de atividades.",
+    "fields": {
+      "time": "Horário",
+      "actor": "Por",
+      "actorId": "ID do usuário",
+      "action": "Ação",
+      "category": "Categoria",
+      "outcome": "Resultado",
+      "target": "Alvo",
+      "targetType": "Tipo do alvo",
+      "targetId": "ID do alvo",
+      "ipAddress": "Endereço IP",
+      "userAgent": "User agent",
+      "details": "Detalhes"
+    },
+    "empty": {
+      "title": "Nenhuma atividade",
+      "description": "Nada corresponde a estes filtros ainda. Alterações em usuários, grupos, funções, compartilhamentos, recursos e configurações aparecem aqui, junto com os logins."
+    }
+  }
+}

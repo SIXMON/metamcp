@@ -69,7 +69,9 @@
   "oauth": {
     "processingCallback": "OAuth 콜백 처리 중...",
     "authorizationInProgress": "인증 진행 중...",
-    "redirecting": "리디렉션 중..."
+    "redirecting": "리디렉션 중...",
+    "callbackFailedTitle": "OAuth 권한 승인 실패",
+    "backToMcpServers": "MCP 서버로 돌아가기"
   },
   "pagination": {
     "previous": "이전",
@@ -77,6 +79,23 @@
     "page": "페이지",
     "of": "/",
     "goToPage": "{{page}} 페이지로 이동",
-    "morePages": "더 많은 페이지"
-  }
+    "morePages": "더 많은 페이지",
+    "previousPage": "이전 페이지로 이동",
+    "nextPage": "다음 페이지로 이동"
+  },
+  "sidebar": {
+    "title": "메뉴",
+    "description": "MetaMCP 페이지",
+    "toggle": "메뉴 표시 또는 숨기기",
+    "skip": "본문으로 건너뛰기"
+  },
+  "theme": {
+    "label": "테마",
+    "light": "라이트",
+    "dark": "다크",
+    "system": "시스템"
+  },
+  "openMenu": "{{name}} 작업",
+  "saving": "저장 중…",
+  "saveChanges": "변경 사항 저장"
 }

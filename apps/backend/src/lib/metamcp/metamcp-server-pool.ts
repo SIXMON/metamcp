@@ -10,7 +10,7 @@ import { configService } from "../config.service";
 import { getMcpServers } from "./fetch-metamcp";
 import { anyServerRequiresForwardedHeaders } from "./header-forwarding";
 import { mcpServerPool } from "./mcp-server-pool";
-import { MetaMCPHandlerContext } from "./metamcp-middleware/functional-middleware";
+import { CallerContext } from "./metamcp-middleware/functional-middleware";
 import { createServer } from "./metamcp-proxy";
 
 export interface AdminToolsOptions {
@@ -87,7 +87,7 @@ export class MetaMcpServerPool {
     includeInactiveServers: boolean = false,
     clientRequestHeaders?: Record<string, string>,
     adminTools?: AdminToolsOptions,
-    requestContext?: Pick<MetaMCPHandlerContext, "endpointName" | "auth">,
+    requestContext?: CallerContext,
   ): Promise<MetaMcpServerInstance | undefined> {
     // Check if we already have an active server for this sessionId
     if (this.activeServers[sessionId]) {
@@ -197,7 +197,7 @@ export class MetaMcpServerPool {
     namespaceUuid: string,
     includeInactiveServers: boolean = false,
     clientRequestHeaders?: Record<string, string>,
-    requestContext?: Pick<MetaMCPHandlerContext, "endpointName" | "auth">,
+    requestContext?: CallerContext,
   ): Promise<MetaMcpServerInstance | undefined> {
     try {
       // Create the MetaMCP server - MCP server pool is pre-warmed during startup

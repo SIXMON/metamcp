@@ -1,10 +1,11 @@
-import { McpServerStatusEnum } from "@repo/zod-types";
-import { eq } from "drizzle-orm";
+import { McpServerStatusEnum, type NewToolsPolicy } from "@repo/zod-types";
+import { eq, sql } from "drizzle-orm";
 
 import { db } from "../../../db/index";
 import {
   mcpServersTable,
   namespaceServerMappingsTable,
+  namespacesTable,
   namespaceToolMappingsTable,
   toolsTable,
 } from "../../../db/schema";
@@ -25,7 +26,20 @@ export interface NamespaceToolRow {
   overrideTitle: string | null;
   overrideDescription: string | null;
   overrideAnnotations: Record<string, unknown> | null;
+  /** Hints of the server itself */
+  annotations?: Record<string, unknown> | null;
+  /** Waits for someone to accept it (its status is INACTIVE meanwhile) */
+  pending?: boolean;
 }
+
+/** Which tools of its servers the namespace exposes. */
+export interface ToolPolicy {
+  newTools: NewToolsPolicy;
+  readOnly: boolean;
+}
+
+/** Why a namespace does not expose a tool. */
+export type ToolRefusal = "inactive" | "pending" | "not_read_only";
 
 /**
  * The servers and tools of one namespace, indexed by the names MCP clients
@@ -42,7 +56,14 @@ export class NamespaceToolMappings {
   private readonly toolsByName = new Map<string, NamespaceToolRow>();
   private readonly originalNames = new Map<string, string>();
 
-  constructor(servers: NamespaceServerRow[], tools: NamespaceToolRow[]) {
+  constructor(
+    servers: NamespaceServerRow[],
+    tools: NamespaceToolRow[],
+    private readonly policy: ToolPolicy = {
+      newTools: "allow",
+      readOnly: false,
+    },
+  ) {
     const isActive = (server: NamespaceServerRow) =>
       server.status === McpServerStatusEnum.enum.ACTIVE;
     this.servers = [...servers].sort((a, b) => {
@@ -77,6 +98,25 @@ export class NamespaceToolMappings {
     return this.toolsByName.get(name);
   }
 
+  /**
+   * Why the namespace does not expose a tool, by its original prefixed name;
+   * undefined when it does.
+   */
+  refusalOf(name: string): ToolRefusal | undefined {
+    const tool = this.tool(name);
+    if (tool?.pending) return "pending";
+    if (tool?.status === McpServerStatusEnum.enum.INACTIVE) return "inactive";
+    // A tool MetaMCP has not stored yet
+    if (!tool && this.policy.newTools === "review") return "pending";
+    if (this.policy.readOnly) {
+      const hint =
+        tool?.overrideAnnotations?.readOnlyHint ??
+        tool?.annotations?.readOnlyHint;
+      if (hint !== true) return "not_read_only";
+    }
+    return undefined;
+  }
+
   /** The original prefixed name behind the one a client sees. */
   originalName(name: string): string {
     return this.originalNames.get(name) ?? name;
@@ -106,7 +146,7 @@ export class NamespaceToolMappings {
 }
 
 async function load(namespaceUuid: string): Promise<NamespaceToolMappings> {
-  const [servers, tools] = await Promise.all([
+  const [servers, tools, [policy]] = await Promise.all([
     db
       .select({
         uuid: mcpServersTable.uuid,
@@ -128,6 +168,8 @@ async function load(namespaceUuid: string): Promise<NamespaceToolMappings> {
         overrideTitle: namespaceToolMappingsTable.override_title,
         overrideDescription: namespaceToolMappingsTable.override_description,
         overrideAnnotations: namespaceToolMappingsTable.override_annotations,
+        annotations: toolsTable.annotations,
+        pending: sql<boolean>`${namespaceToolMappingsTable.pending_since} is not null`,
       })
       .from(namespaceToolMappingsTable)
       .innerJoin(
@@ -135,8 +177,15 @@ async function load(namespaceUuid: string): Promise<NamespaceToolMappings> {
         eq(toolsTable.uuid, namespaceToolMappingsTable.tool_uuid),
       )
       .where(eq(namespaceToolMappingsTable.namespace_uuid, namespaceUuid)),
+    db
+      .select({
+        newTools: namespacesTable.new_tools,
+        readOnly: namespacesTable.read_only,
+      })
+      .from(namespacesTable)
+      .where(eq(namespacesTable.uuid, namespaceUuid)),
   ]);
-  return new NamespaceToolMappings(servers, tools);
+  return new NamespaceToolMappings(servers, tools, policy);
 }
 
 /** Long enough for the middlewares of one request to share a read. */

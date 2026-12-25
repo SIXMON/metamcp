@@ -18,6 +18,9 @@ export type ApiKeyScope = z.infer<typeof ApiKeyScopeEnum>;
 /** At most this many endpoints per endpoint-scoped key. */
 export const MAX_API_KEY_ENDPOINTS = 100;
 
+/** Null: never expires. */
+const ApiKeyExpirySchema = z.iso.datetime({ offset: true }).nullable();
+
 const ApiKeyEndpointUuidsSchema = z
   .array(z.string().uuid())
   .max(MAX_API_KEY_ENDPOINTS);
@@ -63,6 +66,7 @@ export const CreateApiKeyFormSchema = z
     user_id: z.string().nullable().optional(),
     scope: ApiKeyScopeEnum,
     endpoint_uuids: ApiKeyEndpointUuidsSchema,
+    expires_at: ApiKeyExpirySchema,
   })
   .superRefine(refineScope);
 
@@ -79,6 +83,7 @@ export const CreateApiKeyRequestSchema = z
     user_id: z.string().nullable().optional(),
     scope: ApiKeyScopeEnum.default("user"),
     endpoint_uuids: ApiKeyEndpointUuidsSchema.optional(),
+    expires_at: ApiKeyExpirySchema.optional(),
   })
   .superRefine(refineScope);
 
@@ -107,6 +112,7 @@ export const UpdateApiKeyRequestSchema = z
     // Both given together to change what the key is limited to
     scope: ApiKeyScopeEnum.optional(),
     endpoint_uuids: ApiKeyEndpointUuidsSchema.optional(),
+    expires_at: ApiKeyExpirySchema.optional(),
   })
   .superRefine(refineScope);
 
@@ -117,6 +123,7 @@ export const UpdateApiKeyResponseSchema = z.object({
   created_at: z.date(),
   is_active: z.boolean(),
   scope: ApiKeyScopeEnum,
+  expires_at: z.date().nullable(),
 });
 
 export const DeleteApiKeyRequestSchema = z.object({
@@ -142,6 +149,9 @@ export const ApiKeyListItemSchema = z.object({
   is_active: z.boolean(),
   user_id: z.string().nullable(),
   scope: ApiKeyScopeEnum,
+  expires_at: z.date().nullable(),
+  // Precise to the minute
+  last_used_at: z.date().nullable(),
   endpoints: z.array(ApiKeyEndpointRefSchema),
   owner: ApiKeyOwnerSchema.nullable(),
 });
@@ -170,6 +180,7 @@ export const ApiKeyCreateInputSchema = z.object({
   is_active: z.boolean().optional().default(true),
   scope: ApiKeyScopeEnum.optional().default("user"),
   endpoint_uuids: z.array(z.string().uuid()).optional(),
+  expires_at: z.date().nullable().optional(),
 });
 
 export const ApiKeyUpdateInputSchema = z.object({
@@ -177,6 +188,7 @@ export const ApiKeyUpdateInputSchema = z.object({
   is_active: z.boolean().optional(),
   scope: ApiKeyScopeEnum.optional(),
   endpoint_uuids: z.array(z.string().uuid()).optional(),
+  expires_at: z.date().nullable().optional(),
 });
 
 // Type exports

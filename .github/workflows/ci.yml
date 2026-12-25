@@ -94,5 +94,6 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
-      # Starts it, and tries to steal its secrets from a STDIO server
+      # Starts it, tries to steal its secrets from a STDIO server, and goes
+      # through the interface in the Chrome of the runner
       - run: docker/test/check-image.sh metamcp:ci

@@ -14,6 +14,7 @@ import { ToolsSerializer } from "../db/serializers";
 import { accessService } from "../lib/access/access.service";
 import { hasLevel } from "../lib/access/resource-guards";
 import { publicErrorMessage } from "../lib/errors";
+import { clearOverrideCache } from "../lib/metamcp/metamcp-middleware/tool-overrides.functional";
 import { toolsSyncCache } from "../lib/metamcp/tools-sync-cache";
 
 /**
@@ -144,18 +145,20 @@ export const toolsImplementations = {
 
       if (hasChanged) {
         // Perform sync with cleanup
-        const { upserted, deleted } = await toolsRepository.syncTools({
-          tools: input.tools,
-          mcpServerUuid: input.mcpServerUuid,
-        });
+        const { upserted, missing, namespaceUuids } =
+          await toolsRepository.syncTools({
+            tools: input.tools,
+            mcpServerUuid: input.mcpServerUuid,
+          });
 
         // Only remember the state once it is stored: a failed write must be
         // retried by the next sync.
         toolsSyncCache.update(input.mcpServerUuid, input.tools);
+        namespaceUuids.forEach((uuid) => clearOverrideCache(uuid));
 
         const message =
-          deleted.length > 0
-            ? `Successfully synced ${upserted.length} tools (removed ${deleted.length} obsolete)`
+          missing.length > 0
+            ? `Successfully synced ${upserted.length} tools (${missing.length} no longer listed)`
             : `Successfully synced ${upserted.length} tools`;
 
         return {

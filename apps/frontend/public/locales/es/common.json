@@ -69,7 +69,9 @@
   "oauth": {
     "processingCallback": "Procesando callback OAuth...",
     "authorizationInProgress": "Autorización en progreso...",
-    "redirecting": "Redirigiendo..."
+    "redirecting": "Redirigiendo...",
+    "callbackFailedTitle": "Error en la autorización OAuth",
+    "backToMcpServers": "Volver a los servidores MCP"
   },
   "pagination": {
     "previous": "Anterior",
@@ -77,6 +79,23 @@
     "page": "Página",
     "of": "de",
     "goToPage": "Ir a la página {{page}}",
-    "morePages": "Más páginas"
-  }
+    "morePages": "Más páginas",
+    "previousPage": "Ir a la página anterior",
+    "nextPage": "Ir a la página siguiente"
+  },
+  "sidebar": {
+    "title": "Menú",
+    "description": "Páginas de MetaMCP",
+    "toggle": "Mostrar u ocultar el menú",
+    "skip": "Saltar al contenido"
+  },
+  "theme": {
+    "label": "Tema",
+    "light": "Claro",
+    "dark": "Oscuro",
+    "system": "Sistema"
+  },
+  "openMenu": "Acciones de {{name}}",
+  "saving": "Guardando…",
+  "saveChanges": "Guardar cambios"
 }

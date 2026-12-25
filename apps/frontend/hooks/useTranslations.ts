@@ -1,25 +1,19 @@
-import { useEffect, useState } from "react";
+import { useCallback, useContext } from "react";
 
-import { getTranslation, loadTranslations, Translations } from "@/lib/i18n";
+import { TranslationsContext } from "@/components/providers/translations-provider";
+import { getTranslation } from "@/lib/i18n";
 
-import { useLocale } from "./useLocale";
-
+/** The texts of the page's language, sent with the page itself. */
 export function useTranslations() {
-  const locale = useLocale();
-  const [translations, setTranslations] = useState<Translations | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const context = useContext(TranslationsContext);
+  if (!context) throw new Error("useTranslations outside of a page");
+  const { locale, translations } = context;
 
-  useEffect(() => {
-    setIsLoading(true);
-    loadTranslations(locale)
-      .then(setTranslations)
-      .finally(() => setIsLoading(false));
-  }, [locale]);
+  const t = useCallback(
+    (key: string, params?: Record<string, string | number>) =>
+      getTranslation(translations, key, params, locale),
+    [translations, locale],
+  );
 
-  const t = (key: string, params?: Record<string, string | number>) => {
-    if (!translations) return key;
-    return getTranslation(translations, key, params, locale);
-  };
-
-  return { t, isLoading, locale };
+  return { t, locale };
 }

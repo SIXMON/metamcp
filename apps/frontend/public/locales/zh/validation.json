@@ -20,6 +20,16 @@
     "required": "SSE 和 Streamable HTTP 类型需要 URL",
     "invalidUrl": "SSE 和 Streamable HTTP 类型的 URL 必须有效"
   },
+  "oauthClientId": {
+    "required": "设置任一预注册 OAuth 字段时，客户端 ID 为必填项"
+  },
+  "oauthAuthorizationEndpoint": {
+    "invalid": "授权端点必须是有效的 URL"
+  },
+  "oauthTokenEndpoint": {
+    "invalid": "令牌端点必须是有效的 URL",
+    "required": "设置授权端点时，令牌端点为必填项"
+  },
   "namespaceName": {
     "required": "命名空间名称为必填项",
     "invalidCharacters": "命名空间名称只能包含字母、数字、下划线和连字符"
@@ -47,5 +57,31 @@
     "required": "此字段为必填项",
     "tooShort": "太短",
     "tooLong": "太长"
+  },
+  "maxRateSeconds": {
+    "required": "速率限制周期（秒）为必填项",
+    "tooSmall": "速率限制周期必须大于 0",
+    "tooLarge": "速率限制周期必须小于 1000000"
+  },
+  "maxRate": {
+    "required": "最大速率为必填项",
+    "tooSmall": "最大速率必须大于 0",
+    "tooLarge": "最大速率必须小于 1000000"
+  },
+  "clientMaxRateSeconds": {
+    "required": "速率限制周期（秒）为必填项",
+    "tooSmall": "速率限制周期必须大于 0",
+    "tooLarge": "速率限制周期必须小于 1000000"
+  },
+  "clientMaxRate": {
+    "required": "最大速率为必填项",
+    "tooSmall": "最大速率必须大于 0",
+    "tooLarge": "最大速率必须小于 1000000"
+  },
+  "apiKeyScope": {
+    "endpointsRequired": "请至少选择一个端点。"
+  },
+  "endpointNamespace": {
+    "required": "选择命名空间"
   }
 }

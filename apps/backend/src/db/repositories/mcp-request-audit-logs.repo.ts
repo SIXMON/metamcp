@@ -1,4 +1,4 @@
-import { and, count, desc, eq, inArray, lt, or } from "drizzle-orm";
+import { and, count, desc, eq, gte, inArray, lt, or } from "drizzle-orm";
 
 import logger from "@/utils/logger";
 
@@ -35,8 +35,16 @@ export interface McpRequestAuditLogListInput {
   endpointName?: string;
   apiKeyUuid?: string;
   namespaceUuid?: string;
+  mcpServerUuid?: string;
+  toolName?: string;
   status?: "SUCCESS" | "ERROR";
+  /** Calls made from this moment on, and before the other one. */
+  from?: Date;
+  to?: Date;
 }
+
+/** Tools offered to filter on: a list to choose from has to end somewhere. */
+const TOOL_CHOICES = 200;
 
 /**
  * Administrators see every call; other users only the calls made with their
@@ -122,8 +130,30 @@ export class McpRequestAuditLogsRepository {
       );
     }
 
+    if (input.mcpServerUuid) {
+      whereConditions.push(
+        eq(mcpRequestAuditLogsTable.mcp_server_uuid, input.mcpServerUuid),
+      );
+    }
+
+    if (input.toolName) {
+      whereConditions.push(
+        eq(mcpRequestAuditLogsTable.tool_name, input.toolName),
+      );
+    }
+
     if (input.status) {
       whereConditions.push(eq(mcpRequestAuditLogsTable.status, input.status));
+    }
+
+    if (input.from) {
+      whereConditions.push(
+        gte(mcpRequestAuditLogsTable.created_at, input.from),
+      );
+    }
+
+    if (input.to) {
+      whereConditions.push(lt(mcpRequestAuditLogsTable.created_at, input.to));
     }
 
     return whereConditions;
@@ -135,7 +165,7 @@ export class McpRequestAuditLogsRepository {
     const whereConditions = this.getListWhereConditions(input);
     const whereClause = and(...whereConditions);
 
-    const [rows, totalRows, apiKeyFilters, namespaceFilters, statusFilters] =
+    const [rows, totalRows, apiKeys, namespaces, servers, tools, statuses] =
       await Promise.all([
         db
           .select({
@@ -181,6 +211,8 @@ export class McpRequestAuditLogsRepository {
           .where(whereClause),
         this.listApiKeyFilters(input),
         this.listNamespaceFilters(input),
+        this.listServerFilters(input),
+        this.listToolFilters(input),
         this.listStatusFilters(input),
       ]);
 
@@ -190,11 +222,7 @@ export class McpRequestAuditLogsRepository {
         mcp_server_name: row.mcp_server_name ?? row.registered_mcp_server_name,
       })),
       totalCount: totalRows[0]?.count ?? 0,
-      filters: {
-        apiKeys: apiKeyFilters,
-        namespaces: namespaceFilters,
-        statuses: statusFilters,
-      },
+      filters: { apiKeys, namespaces, servers, tools, statuses },
     };
   }
 
@@ -240,6 +268,48 @@ export class McpRequestAuditLogsRepository {
       .where(and(...whereConditions))
       .groupBy(mcpRequestAuditLogsTable.namespace_uuid, namespacesTable.name)
       .orderBy(desc(count()));
+  }
+
+  private async listServerFilters(input: McpRequestAuditLogListInput) {
+    const whereConditions = this.getListWhereConditions({
+      ...input,
+      mcpServerUuid: undefined,
+      // A tool belongs to a server: choosing one would leave a single server
+      toolName: undefined,
+    });
+
+    return db
+      .select({
+        uuid: mcpRequestAuditLogsTable.mcp_server_uuid,
+        name: mcpServersTable.name,
+        count: count(),
+      })
+      .from(mcpRequestAuditLogsTable)
+      .leftJoin(
+        mcpServersTable,
+        eq(mcpServersTable.uuid, mcpRequestAuditLogsTable.mcp_server_uuid),
+      )
+      .where(and(...whereConditions))
+      .groupBy(mcpRequestAuditLogsTable.mcp_server_uuid, mcpServersTable.name)
+      .orderBy(desc(count()));
+  }
+
+  private async listToolFilters(input: McpRequestAuditLogListInput) {
+    const whereConditions = this.getListWhereConditions({
+      ...input,
+      toolName: undefined,
+    });
+
+    return db
+      .select({
+        name: mcpRequestAuditLogsTable.tool_name,
+        count: count(),
+      })
+      .from(mcpRequestAuditLogsTable)
+      .where(and(...whereConditions))
+      .groupBy(mcpRequestAuditLogsTable.tool_name)
+      .orderBy(desc(count()), mcpRequestAuditLogsTable.tool_name)
+      .limit(TOOL_CHOICES);
   }
 
   private async listStatusFilters(input: McpRequestAuditLogListInput) {

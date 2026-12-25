@@ -1,3 +1,4 @@
+import { type Language, languageFrom } from "./languages";
 import type { Mail } from "./mailer";
 
 /** How long a link to choose a new password works. */
@@ -10,7 +11,7 @@ type Texts = {
   ignore: string;
 };
 
-const TEXTS = {
+const TEXTS: Record<Language, Texts> = {
   en: {
     subject: "Choose a new MetaMCP password",
     reset: (minutes) =>
@@ -58,14 +59,11 @@ const TEXTS = {
     ssoOnly: "您的 MetaMCP 账户没有密码，请使用组织的单点登录：",
     ignore: "如果这不是您本人的请求，请忽略此邮件。",
   },
-} satisfies Record<string, Texts>;
-
-type Language = keyof typeof TEXTS;
+};
 
 /** The language of the page the request came from: "/fr/reset-password". */
 export function languageOf(path: string | null): Language {
-  const language = path?.split("/")[1] ?? "";
-  return Object.hasOwn(TEXTS, language) ? (language as Language) : "en";
+  return languageFrom(path?.split("/")[1]);
 }
 
 /**
@@ -79,7 +77,7 @@ export function passwordResetMail(options: {
   /** Unset for an account that only signs in with SSO */
   token?: string;
 }): Mail {
-  const texts: Texts = TEXTS[options.language];
+  const texts = TEXTS[options.language];
   const page = (path: string) =>
     new URL(`/${options.language}/${path}`, options.appUrl).toString();
   const [text, link] = options.token

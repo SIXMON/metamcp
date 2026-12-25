@@ -59,6 +59,28 @@ Sharing a namespace lets people use its tools through its endpoints without seei
 - **Tool overrides**: Customize tool name, title, and description for each namespace
 - **Tool filtering**: Inactive tools are automatically filtered from listings
 
+Select several tools in the table to turn them on or off together. A tool you turned off stays off, even when its server stops listing it for a while.
+
+### Approve new and changed tools
+
+A server can add tools, or rewrite the description of the ones it has, at any time. Descriptions are read by the assistant: a server that was harmless when you added it can later slip instructions into them.
+
+Turn on **Approve new and changed tools** in the settings of a namespace to decide first. The tools it has at that moment are accepted. From then on:
+
+- a tool that is added, or whose description or parameters change, disappears from clients until someone who can edit the namespace accepts it. Calls are refused too;
+- the page of the namespace shows what changed, before and after, and the [home page and alerts](/en/concepts/alerts) tell the people in charge;
+- a refused tool stays off, like one you turned off yourself, even if it changes again.
+
+When you add a server to the namespace later, the tools MetaMCP already knows of it are accepted with it: look at them on its page first. The tools of a server that was never tested wait for you.
+
+<Note>
+Not covered: prompts and resources, the MetaMCP admin tools, and what a tool answers when it is called. Some servers write the date or the state of an account in their descriptions: every change then asks for approval, and such a server is better kept in another namespace.
+</Note>
+
+### Read-only namespaces
+
+**Read-only** only exposes the tools whose server declares that they change nothing (`readOnlyHint`, an MCP annotation), and refuses calls to the others. MetaMCP trusts this declaration, it cannot check it. For a server that declares nothing, mark the tools you know to be harmless yourself: **Only reads data**, in the settings of the tool.
+
 ### Tool Naming Convention
 
 Tools follow the pattern: `{ServerName}__{originalToolName}`. When chaining

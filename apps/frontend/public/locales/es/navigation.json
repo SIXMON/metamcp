@@ -1,15 +1,25 @@
 {
-  "exploreMcpServers": "Explorar MCP Servers (beta)",
-  "mcpServers": "MCP Servers",
+  "exploreMcpServers": "Explorar servidores MCP (beta)",
+  "mcpServers": "Servidores MCP",
   "metamcpNamespaces": "MetaMCP Namespaces",
   "metamcpEndpoints": "MetaMCP Endpoints",
   "mcpInspector": "MCP Inspector",
   "apiKeys": "API Keys",
+  "auditLogs": "Registros de auditoría",
   "settings": "Configuración",
   "liveLogs": "Logs en Tiempo Real",
   "application": "Aplicación",
   "logout": "Cerrar Sesión",
   "profile": "Perfil",
+  "administration": "Administración",
+  "users": "Usuarios",
+  "groups": "Grupos",
+  "roles": "Roles y permisos",
+  "sso": "Inicio de sesión único",
+  "activity": "Registro de actividad",
   "updates": "Actualizaciones",
-  "usage": "Uso"
+  "usage": "Uso",
+  "home": "Inicio",
+  "account": "Mi cuenta",
+  "accountMenu": "Cuenta de {{name}}"
 }

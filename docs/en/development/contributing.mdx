@@ -231,6 +231,16 @@ Follow these guidelines when making changes:
 
 ## Pull Request Process
 
+### Tests
+
+The CI also builds the Docker image and runs `docker/test/check-image.sh` on it. This starts MetaMCP several times on empty databases, checks its security, then goes through the interface in Chrome: first account, assistant, approval of a tool, two-factor sign-in, and every page on a phone and on a computer. It fails when a page overflows, a control has no name for screen readers, or a raw translation key shows.
+
+To run the browser part alone, start MetaMCP on an **empty** database, then:
+
+```bash
+TOOLS_SERVER=$PWD/docker/test/tools-server.mjs node docker/test/check-browser.mjs http://localhost:12008
+```
+
 ### Before Submitting
 
 <Card title="Pre-submission Checklist" icon="checklist">
@@ -238,6 +248,7 @@ Follow these guidelines when making changes:
 - ✅ **Fix liniting as much as possible (somewhat tolerant as we dev rapidly)** (`pnpm lint`)
 - ✅ **No TypeScript errors**
 - ✅ **Documentation updated** if needed
+- ✅ **Tests pass** (`pnpm --filter backend test`, `pnpm --filter frontend test`)
 - ✅ **Changes tested manually**
 - ✅ **Database migrations** included if needed
 - ✅ **No sensitive information** in commits

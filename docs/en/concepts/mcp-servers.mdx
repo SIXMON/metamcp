@@ -473,6 +473,12 @@ Use bulk import/export for:
 
 MetaMCP follows the npm and PyPI packages of STDIO servers, shows which version runs, and updates it after a trial, on demand or automatically. See [Versions and updates](/en/concepts/mcp-updates).
 
+### Status
+
+MetaMCP remembers how the last connection to each server went. The list and the page of a server show whether it **works**, is **in error**, **needs a sign-in**, or was **never tested**. For people who can edit the server, its page gives the cause and the end of what the process printed. **Test the server** starts it once and lists its tools.
+
+The [home page and alerts](/en/concepts/alerts) tell the people in charge when a server stops working.
+
 ### Connection Management
 
 Each client session gets its own connection to the MCP servers it uses (for STDIO servers, a process):
@@ -522,7 +528,7 @@ Custom dependencies increase the Docker image size and startup time. Consider us
     - Network connectivity issues (for SSE/Streamable HTTP)
     
     **Debug steps:**
-    1. Check server logs in MetaMCP dashboard
+    1. Open the page of the server: **Status** shows why the last connection failed
     2. Test command manually in terminal
     3. Verify environment variables
     4. Check network connectivity

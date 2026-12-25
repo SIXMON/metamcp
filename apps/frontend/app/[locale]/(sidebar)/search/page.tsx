@@ -1,11 +1,14 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { Search } from "lucide-react";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 
-import { SearchSkeleton } from "@/components/skeletons/search-skeleton";
-import { Input } from "@/components/ui/input";
+import { TableSearch } from "@/components/data-table";
+import { PageHeader } from "@/components/page-header";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useTranslations } from "@/hooks/useTranslations";
 import type { PaginatedSearchResult } from "@/types/search";
 
@@ -13,107 +16,82 @@ import CardGrid from "./components/CardGrid";
 import { PaginationUi } from "./components/PaginationUi";
 
 const PAGE_SIZE = 6;
+const TYPING_PAUSE_MS = 400;
 
-function SearchContent() {
+function Catalogue() {
   const { t } = useTranslations();
-  const searchParams = useSearchParams();
+  const fromUrl = useSearchParams().get("query") ?? "";
+  const [typed, setTyped] = useState(fromUrl);
+  const [query, setQuery] = useState(fromUrl);
+  const [page, setPage] = useState(1);
 
-  // Initialize search query from URL on mount (for direct links)
-  const initialQuery = searchParams.get("query") || "";
-  const [searchQuery, setSearchQuery] = useState(initialQuery);
-  const [debouncedQuery, setDebouncedQuery] = useState(initialQuery);
-  const [currentPage, setCurrentPage] = useState(1);
-
-  // Debounce the search query
   useEffect(() => {
     const timer = setTimeout(() => {
-      setDebouncedQuery(searchQuery);
-      setCurrentPage(1); // Reset to first page when search changes
-    }, 500);
-
+      setQuery(typed);
+      setPage(1);
+    }, TYPING_PAUSE_MS);
     return () => clearTimeout(timer);
-  }, [searchQuery]);
+  }, [typed]);
 
-  // Note: We don't update the URL during typing to avoid page refreshes
-  // The search functionality works entirely with local state
-
-  // Calculate offset based on current page
-  const offset = (currentPage - 1) * PAGE_SIZE;
-
-  const { data, error, isLoading } = useQuery<PaginatedSearchResult>({
-    queryKey: ["search", debouncedQuery, offset],
+  const offset = (page - 1) * PAGE_SIZE;
+  const { data, error, isLoading, refetch } = useQuery<PaginatedSearchResult>({
+    queryKey: ["search", query, offset],
+    placeholderData: keepPreviousData,
     queryFn: async () => {
-      const res = await fetch(
-        `/service/search?query=${encodeURIComponent(debouncedQuery)}&pageSize=${PAGE_SIZE}&offset=${offset}`,
+      const response = await fetch(
+        `/service/search?query=${encodeURIComponent(query)}&pageSize=${PAGE_SIZE}&offset=${offset}`,
       );
-      if (!res.ok) {
-        const errorText = await res.text();
-        throw new Error(
-          `Failed to fetch: ${res.status} ${res.statusText} - ${errorText}`,
-        );
+      if (!response.ok) {
+        throw new Error(`${response.status} ${response.statusText}`);
       }
-      return res.json();
+      return response.json();
     },
-    // Always enabled - show all results when no query, filtered results when there's a query
   });
-
-  if (error) console.error("Search error:", error);
-
-  const handlePageChange = useCallback((page: number) => {
-    setCurrentPage(page);
-  }, []);
-
-  // Memoize pagination info to prevent unnecessary re-renders
-  const paginationInfo = useMemo(() => {
-    if (!data) return null;
-    return {
-      currentPage,
-      totalPages: Math.ceil(data.total / PAGE_SIZE),
-    };
-  }, [data, currentPage]);
+  const pages = data ? Math.ceil(data.total / PAGE_SIZE) : 0;
 
   return (
-    <div className="container mx-auto py-8 space-y-6 flex flex-col items-center">
-      <h1 className="text-2xl font-bold">{t("search:title")}</h1>
-      <Input
-        type="search"
-        placeholder={t("search:searchPlaceholder")}
-        value={searchQuery}
-        onChange={(e) => setSearchQuery(e.target.value)}
-        className="max-w-xl mx-auto"
+    <div className="space-y-6">
+      <PageHeader
+        icon={Search}
+        title={t("search:title")}
+        description={t("search:description")}
       />
-
-      {error && (
-        <div>
-          {t("search:error")}:{" "}
-          {error.message +
-            " | You may need a proxy server to access Cloudflare."}
+      <TableSearch
+        label={t("search:searchPlaceholder")}
+        value={typed}
+        onChange={setTyped}
+      />
+      {error ? (
+        <div role="alert" className="rounded-lg border p-8 text-center">
+          <p className="font-medium">{t("search:searchError")}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{error.message}</p>
+          <Button
+            variant="outline"
+            className="mt-4"
+            onClick={() => void refetch()}
+          >
+            {t("search:tryAgain")}
+          </Button>
         </div>
-      )}
-
-      {/* Results area - show skeleton only here, not the entire component */}
-      {isLoading ? (
-        <SearchSkeleton />
+      ) : isLoading || !data ? (
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))] gap-4">
+          {Array.from({ length: PAGE_SIZE }, (_, index) => (
+            <Skeleton key={index} className="h-64 rounded-xl" />
+          ))}
+        </div>
+      ) : Object.keys(data.results).length === 0 ? (
+        <p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
+          {t("search:noResults")}
+        </p>
       ) : (
-        <>
-          {data?.results && Object.keys(data.results).length > 0 && (
-            <CardGrid items={data.results} />
-          )}
-
-          {data?.results && Object.keys(data.results).length === 0 && (
-            <div className="text-center text-muted-foreground">
-              {t("search:noResults")}
-            </div>
-          )}
-
-          {paginationInfo && paginationInfo.totalPages > 1 && (
-            <PaginationUi
-              currentPage={paginationInfo.currentPage}
-              totalPages={paginationInfo.totalPages}
-              onPageChange={handlePageChange}
-            />
-          )}
-        </>
+        <CardGrid items={data.results} />
+      )}
+      {pages > 1 && (
+        <PaginationUi
+          currentPage={page}
+          totalPages={pages}
+          onPageChange={setPage}
+        />
       )}
     </div>
   );
@@ -121,8 +99,8 @@ function SearchContent() {
 
 export default function SearchPage() {
   return (
-    <Suspense fallback={<SearchSkeleton />}>
-      <SearchContent />
+    <Suspense>
+      <Catalogue />
     </Suspense>
   );
 }

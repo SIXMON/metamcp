@@ -1,32 +1,42 @@
 "use client";
 
-import { EndpointWithNamespace } from "@repo/zod-types";
+import type { EndpointWithNamespace } from "@repo/zod-types";
 import {
-  ColumnDef,
-  flexRender,
+  type ColumnDef,
   getCoreRowModel,
   getFilteredRowModel,
   getSortedRowModel,
-  SortingState,
+  type SortingState,
   useReactTable,
 } from "@tanstack/react-table";
 import {
-  ArrowUpDown,
   Copy,
-  Edit,
-  Link,
+  Globe,
+  KeyRound,
+  Link as LinkIcon,
+  LogIn,
   MoreHorizontal,
-  Package,
+  Pencil,
+  PlugZap,
   Search,
+  Settings,
   Trash2,
 } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
 import { AccessBadge } from "@/components/access/access-badges";
 import { OwnerLabel } from "@/components/access/owner-label";
-import { EditEndpoint } from "@/components/edit-endpoint";
+import {
+  DataTable,
+  SortableHeader,
+  TableSearch,
+} from "@/components/data-table";
+import { ShortDate } from "@/components/date-time";
+import { ConnectDialog } from "@/components/endpoints/connect-client";
+import { EndpointDialog } from "@/components/endpoints/endpoint-dialog";
+import { Link } from "@/components/link";
+import { StatusChip } from "@/components/status-chip";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -42,582 +52,306 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Input } from "@/components/ui/input";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { Skeleton } from "@/components/ui/skeleton";
 import { hasAccessLevel, useAccess } from "@/hooks/useAccess";
 import { useCopy } from "@/hooks/useCopy";
 import { useTranslations } from "@/hooks/useTranslations";
+import { endpointUrls } from "@/lib/client-config";
 import { getAppUrl } from "@/lib/env";
 import { trpc } from "@/lib/trpc";
 
-interface EndpointsListProps {
-  onRefresh?: () => void;
+/** Who can use an endpoint, and what it adds to its namespace. */
+function EndpointMarks({ endpoint }: { endpoint: EndpointWithNamespace }) {
+  const { t } = useTranslations();
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {endpoint.enable_api_key_auth && (
+        <StatusChip tone="quiet" icon={KeyRound}>
+          {t("endpoints:marks.apiKey")}
+        </StatusChip>
+      )}
+      {endpoint.enable_oauth && (
+        <StatusChip tone="quiet" icon={LogIn}>
+          OAuth
+        </StatusChip>
+      )}
+      {!endpoint.enable_api_key_auth && !endpoint.enable_oauth && (
+        <StatusChip tone="danger" icon={Globe} hint={t("endpoints:openToAll")}>
+          {t("endpoints:marks.open")}
+        </StatusChip>
+      )}
+      {endpoint.enable_tool_search && (
+        <StatusChip
+          tone="quiet"
+          icon={Search}
+          hint={t("endpoints:toolSearchDescription")}
+        >
+          {t("endpoints:marks.toolSearch")}
+        </StatusChip>
+      )}
+      {endpoint.enable_metamcp_admin_tools && (
+        <StatusChip
+          tone="review"
+          icon={Settings}
+          hint={t("endpoints:enableMetamcpAdminToolsDescription")}
+        >
+          {t("endpoints:marks.adminTools")}
+        </StatusChip>
+      )}
+    </div>
+  );
 }
 
-export function EndpointsList({ onRefresh }: EndpointsListProps) {
+export function EndpointsList() {
   const { t } = useTranslations();
   const copy = useCopy();
   const { me } = useAccess();
-  const [sorting, setSorting] = useState<SortingState>([]);
-  const [globalFilter, setGlobalFilter] = useState("");
-  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
-  const [endpointToDelete, setEndpointToDelete] =
-    useState<EndpointWithNamespace | null>(null);
-  const [editDialogOpen, setEditDialogOpen] = useState(false);
-  const [endpointToEdit, setEndpointToEdit] =
-    useState<EndpointWithNamespace | null>(null);
-  const router = useRouter();
-
   const utils = trpc.useUtils();
+  const [sorting, setSorting] = useState<SortingState>([
+    { id: "name", desc: false },
+  ]);
+  const [globalFilter, setGlobalFilter] = useState("");
+  const [toConnect, setToConnect] = useState<EndpointWithNamespace>();
+  const [toEdit, setToEdit] = useState<EndpointWithNamespace>();
+  const [toDelete, setToDelete] = useState<EndpointWithNamespace>();
 
-  // Fetch endpoints using tRPC
-  const {
-    data: endpointsResponse,
-    isLoading,
-    error,
-  } = trpc.frontend.endpoints.list.useQuery();
-
-  // Fetch user's API keys to use in URLs
-
-  // Delete mutation
-  const deleteEndpointMutation = trpc.frontend.endpoints.delete.useMutation({
-    onSuccess: (data) => {
-      if (data.success) {
-        toast.success(t("endpoints:list.deleteSuccess"));
-        utils.frontend.endpoints.list.invalidate();
-        utils.frontend.mcpServers.list.invalidate();
-        setDeleteDialogOpen(false);
-        setEndpointToDelete(null);
-        onRefresh?.();
-      } else {
-        // Handle backend error response
-        toast.error(data.message || t("endpoints:list.deleteError"));
-      }
+  const { data, isLoading, error } = trpc.frontend.endpoints.list.useQuery();
+  const deleteFailed = (message?: string) =>
+    toast.error(t("endpoints:list.deleteError"), {
+      description: message || t("common:unexpectedError"),
+    });
+  const remove = trpc.frontend.endpoints.delete.useMutation({
+    onSuccess: (result) => {
+      if (!result.success) return deleteFailed(result.message);
+      toast.success(t("endpoints:list.deleteSuccess"));
+      utils.frontend.endpoints.list.invalidate();
+      utils.frontend.mcpServers.list.invalidate();
+      setToDelete(undefined);
     },
-    onError: (error) => {
-      toast.error(t("endpoints:list.deleteError"), {
-        description: error.message,
-      });
-    },
+    onError: (failure) => deleteFailed(failure.message),
   });
 
-  const endpoints = endpointsResponse?.success ? endpointsResponse.data : [];
-
-  const handleDeleteEndpoint = (endpoint: EndpointWithNamespace) => {
-    setEndpointToDelete(endpoint);
-    setDeleteDialogOpen(true);
-  };
-
-  const handleEditEndpoint = (endpoint: EndpointWithNamespace) => {
-    setEndpointToEdit(endpoint);
-    setEditDialogOpen(true);
-  };
-
-  const handleEditSuccess = (_updatedEndpoint: EndpointWithNamespace) => {
-    // The cache invalidation is handled in the EditEndpoint component
-    onRefresh?.();
-  };
-
-  const confirmDelete = () => {
-    if (endpointToDelete) {
-      deleteEndpointMutation.mutate({ uuid: endpointToDelete.uuid });
-    }
-  };
-
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleString();
-  };
-
-  // Define columns for the data table
   const columns: ColumnDef<EndpointWithNamespace>[] = [
     {
       accessorKey: "name",
-      header: ({ column }) => {
+      header: ({ column }) => (
+        <SortableHeader column={column}>{t("common:name")}</SortableHeader>
+      ),
+      cell: ({ row: { original: endpoint } }) => {
+        const url = endpointUrls(getAppUrl(), endpoint.name).http;
         return (
-          <Button
-            variant="ghost"
-            onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
-          >
-            {t("common:name")}
-            <ArrowUpDown className="ml-2 h-4 w-4" />
-          </Button>
-        );
-      },
-      cell: ({ row }) => {
-        const endpoint = row.original;
-        return (
-          <div className="space-y-1 px-3 py-2">
-            <div className="font-medium">{endpoint.name}</div>
-            <div className="text-xs text-muted-foreground space-y-1">
-              <div className="flex items-center gap-2">
-                <span>
-                  SSE: {getAppUrl()}/metamcp/{endpoint.name}/sse
-                </span>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="h-2 w-2 p-0 hover:bg-muted"
-                  onClick={() => {
-                    const url = `${getAppUrl()}/metamcp/${endpoint.name}/sse`;
-                    void copy(url, t("endpoints:list.sseUrlCopied"));
-                  }}
-                >
-                  <Copy className="h-2 w-2" />
-                </Button>
-              </div>
-              <div className="flex items-center gap-2">
-                <span>
-                  Streamable HTTP: {getAppUrl()}/metamcp/{endpoint.name}/mcp
-                </span>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="h-2 w-2 p-0 hover:bg-muted"
-                  onClick={() => {
-                    const url = `${getAppUrl()}/metamcp/${endpoint.name}/mcp`;
-                    void copy(url, t("endpoints:list.shttpUrlCopied"));
-                  }}
-                >
-                  <Copy className="h-2 w-2" />
-                </Button>
-              </div>
-              <div className="flex items-center gap-2">
-                <span>
-                  OpenAPI: {getAppUrl()}/metamcp/{endpoint.name}/api
-                </span>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="h-2 w-2 p-0 hover:bg-muted"
-                  onClick={() => {
-                    const url = `${getAppUrl()}/metamcp/${endpoint.name}/api`;
-                    void copy(url, t("endpoints:list.openApiUrlCopied"));
-                  }}
-                >
-                  <Copy className="h-2 w-2" />
-                </Button>
-              </div>
-              <div className="flex items-center gap-2">
-                <span>
-                  Schema: {getAppUrl()}/metamcp/{endpoint.name}/api/openapi.json
-                </span>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="h-2 w-2 p-0 hover:bg-muted"
-                  onClick={() => {
-                    const url = `${getAppUrl()}/metamcp/${endpoint.name}/api/openapi.json`;
-                    void copy(url, t("endpoints:list.openApiSchemaUrlCopied"));
-                  }}
-                >
-                  <Copy className="h-2 w-2" />
-                </Button>
-              </div>
-            </div>
-          </div>
-        );
-      },
-    },
-    {
-      accessorKey: "description",
-      header: t("common:description"),
-      cell: ({ row }) => {
-        const description = row.getValue("description") as string | null;
-        return (
-          <div className="px-3 pl-0 py-2">
-            {description ? (
-              <p className="text-sm">{description}</p>
-            ) : (
-              <span className="text-sm text-muted-foreground italic">
-                {t("endpoints:list.noDescription")}
-              </span>
+          <div className="space-y-1.5">
+            <p className="font-medium break-words">{endpoint.name}</p>
+            {endpoint.description && (
+              <p className="line-clamp-2 max-w-prose text-sm text-muted-foreground">
+                {endpoint.description}
+              </p>
             )}
+            <div className="flex items-center gap-1">
+              <code className="font-mono text-xs break-all text-muted-foreground">
+                {url}
+              </code>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="size-8 shrink-0"
+                aria-label={t("endpoints:list.copyUrl", {
+                  name: endpoint.name,
+                })}
+                onClick={() => copy(url)}
+              >
+                <Copy aria-hidden />
+              </Button>
+            </div>
+            <EndpointMarks endpoint={endpoint} />
           </div>
         );
       },
     },
     {
-      accessorKey: "namespace",
-      header: t("endpoints:namespace"),
-      cell: ({ row }) => {
-        const endpoint = row.original;
-        return (
-          <div className="px-3 pl-0 py-2">
-            <div
-              className="flex items-center gap-2 cursor-pointer hover:bg-muted/50 hover:text-primary rounded px-2 py-1 -mx-2 -my-1 transition-colors"
-              onClick={() =>
-                router.push(`/namespaces/${endpoint.namespace.uuid}`)
-              }
-            >
-              <Package className="h-4 w-4" />
-              <span className="font-medium">{endpoint.namespace.name}</span>
-            </div>
-          </div>
-        );
-      },
+      id: "namespace",
+      accessorFn: (endpoint) => endpoint.namespace.name,
+      meta: { shownFrom: "sm" },
+      header: ({ column }) => (
+        <SortableHeader column={column}>
+          {t("endpoints:namespace")}
+        </SortableHeader>
+      ),
+      cell: ({ row: { original: endpoint } }) => (
+        <Link
+          href={`/namespaces/${endpoint.namespace.uuid}`}
+          className="break-words underline-offset-4 hover:underline"
+        >
+          {endpoint.namespace.name}
+        </Link>
+      ),
     },
     {
       id: "owner",
+      meta: { shownFrom: "md" },
       header: t("access:owner.column"),
-      cell: ({ row }) => {
-        const endpoint = row.original;
-        return (
-          <div className="flex flex-col items-start gap-1 py-2">
-            <OwnerLabel owner={endpoint.owner} currentUserId={me?.userId} />
-            {endpoint.access?.reason === "share" && (
-              <AccessBadge access={endpoint.access} />
-            )}
-          </div>
-        );
-      },
+      cell: ({ row: { original: endpoint } }) => (
+        <div className="flex flex-col items-start gap-1">
+          <OwnerLabel owner={endpoint.owner} currentUserId={me?.userId} />
+          {endpoint.access?.reason === "share" && (
+            <AccessBadge access={endpoint.access} />
+          )}
+        </div>
+      ),
     },
     {
       accessorKey: "created_at",
-      header: ({ column }) => {
-        return (
-          <Button
-            variant="ghost"
-            onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
-          >
-            {t("common:created")}
-            <ArrowUpDown className="ml-2 h-4 w-4" />
-          </Button>
-        );
-      },
-      cell: ({ row }) => {
-        const date = formatDate(row.getValue("created_at"));
-        return (
-          <div className="text-sm text-muted-foreground px-3 py-2">{date}</div>
-        );
-      },
+      enableGlobalFilter: false,
+      meta: { shownFrom: "lg" },
+      header: ({ column }) => (
+        <SortableHeader column={column}>{t("common:created")}</SortableHeader>
+      ),
+      cell: ({ row: { original: endpoint } }) => (
+        <ShortDate
+          date={endpoint.created_at}
+          className="text-muted-foreground"
+        />
+      ),
     },
     {
       id: "actions",
-      header: t("common:actions"),
-      cell: ({ row }) => {
-        const endpoint = row.original;
-
-        const copyFullSseUrl = () => {
-          const baseUrl = `${getAppUrl()}/metamcp/${endpoint.name}/sse`;
-          void copy(baseUrl, t("endpoints:list.sseUrlCopied"));
-        };
-
-        const copyFullShttpUrl = () => {
-          const baseUrl = `${getAppUrl()}/metamcp/${endpoint.name}/mcp`;
-          void copy(baseUrl, t("endpoints:list.shttpUrlCopied"));
-        };
-
-        const copyFullApiUrl = () => {
-          const baseUrl = `${getAppUrl()}/metamcp/${endpoint.name}/api`;
-          void copy(baseUrl, t("endpoints:list.openApiUrlCopied"));
-        };
-
-        const copyFullOpenApiSchemaUrl = () => {
-          const baseUrl = `${getAppUrl()}/metamcp/${endpoint.name}/api/openapi.json`;
-          void copy(baseUrl, t("endpoints:list.openApiSchemaUrlCopied"));
-        };
-
-        // API keys are only shown once, at creation: the copied URL carries a
-        // placeholder to replace with one of the user's keys.
-        const getApiKey = () => "YOUR_API_KEY";
-        const replaceKeyHint = {
-          description: t("endpoints:list.replaceApiKeyPlaceholder"),
-        };
-
-        const copyFullSseUrlWithApiKey = () => {
-          const apiKey = getApiKey();
-          const baseUrl = `${getAppUrl()}/metamcp/${endpoint.name}/sse?api_key=${apiKey}`;
-          void copy(
-            baseUrl,
-            t("endpoints:list.sseUrlWithApiKeyCopied"),
-            replaceKeyHint,
-          );
-        };
-
-        const copyFullShttpUrlWithApiKey = () => {
-          const apiKey = getApiKey();
-          const baseUrl = `${getAppUrl()}/metamcp/${endpoint.name}/mcp?api_key=${apiKey}`;
-          void copy(
-            baseUrl,
-            t("endpoints:list.shttpUrlWithApiKeyCopied"),
-            replaceKeyHint,
-          );
-        };
-
-        const copyFullApiUrlWithApiKey = () => {
-          const apiKey = getApiKey();
-          const baseUrl = `${getAppUrl()}/metamcp/${endpoint.name}/api?api_key=${apiKey}`;
-          void copy(
-            baseUrl,
-            t("endpoints:list.openApiUrlWithApiKeyCopied"),
-            replaceKeyHint,
-          );
-        };
-
-        const copyFullOpenApiSchemaUrlWithApiKey = () => {
-          const apiKey = getApiKey();
-          const baseUrl = `${getAppUrl()}/metamcp/${endpoint.name}/api/openapi.json?api_key=${apiKey}`;
-          void copy(
-            baseUrl,
-            t("endpoints:list.openApiSchemaUrlWithApiKeyCopied"),
-            replaceKeyHint,
-          );
-        };
-
+      header: () => <span className="sr-only">{t("common:actions")}</span>,
+      cell: ({ row: { original: endpoint } }) => {
+        const canManage = hasAccessLevel(endpoint.access, "manage");
         return (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" className="h-8 w-8 p-0">
-                <span className="sr-only">Open menu</span>
-                <MoreHorizontal className="h-4 w-4" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              {hasAccessLevel(endpoint.access, "manage") && (
-                <DropdownMenuItem onClick={() => handleEditEndpoint(endpoint)}>
-                  <Edit className="mr-2 h-4 w-4" />
-                  {t("endpoints:list.editEndpoint")}
-                </DropdownMenuItem>
-              )}
-              <DropdownMenuItem onClick={() => copy(endpoint.uuid)}>
-                <Copy className="mr-2 h-4 w-4" />
-                {t("endpoints:list.copyEndpointUuid")}
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={copyFullSseUrl}>
-                <Link className="mr-2 h-4 w-4" />
-                {t("endpoints:list.copyFullSseUrl")}
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={copyFullShttpUrl}>
-                <Link className="mr-2 h-4 w-4" />
-                {t("endpoints:list.copyFullShttpUrl")}
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={copyFullApiUrl}>
-                <Link className="mr-2 h-4 w-4" />
-                {t("endpoints:list.copyFullOpenApiUrl")}
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={copyFullOpenApiSchemaUrl}>
-                <Link className="mr-2 h-4 w-4" />
-                {t("endpoints:list.copyOpenApiSchemaUrl")}
-              </DropdownMenuItem>
-              {endpoint.use_query_param_auth && (
-                <>
-                  <DropdownMenuItem onClick={copyFullSseUrlWithApiKey}>
-                    <Link className="mr-2 h-4 w-4" />
-                    {t("endpoints:list.copySseUrlWithApiKey")}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={copyFullShttpUrlWithApiKey}>
-                    <Link className="mr-2 h-4 w-4" />
-                    {t("endpoints:list.copyShttpUrlWithApiKey")}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={copyFullApiUrlWithApiKey}>
-                    <Link className="mr-2 h-4 w-4" />
-                    {t("endpoints:list.copyOpenApiUrlWithApiKey")}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={copyFullOpenApiSchemaUrlWithApiKey}
-                  >
-                    <Link className="mr-2 h-4 w-4" />
-                    {t("endpoints:list.copyOpenApiSchemaUrlWithApiKey")}
-                  </DropdownMenuItem>
-                </>
-              )}
-              <DropdownMenuItem
-                onClick={() =>
-                  router.push(`/namespaces/${endpoint.namespace.uuid}`)
-                }
-              >
-                <Package className="mr-2 h-4 w-4" />
-                {t("endpoints:list.viewNamespace")}
-              </DropdownMenuItem>
-              {hasAccessLevel(endpoint.access, "manage") && (
-                <DropdownMenuItem
-                  onClick={() => handleDeleteEndpoint(endpoint)}
-                  className="text-destructive"
+          <div className="flex items-center justify-end gap-1">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setToConnect(endpoint)}
+            >
+              <PlugZap aria-hidden />
+              {t("endpoints:list.connect")}
+            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label={t("common:openMenu", { name: endpoint.name })}
                 >
-                  <Trash2 className="mr-2 h-4 w-4 text-destructive" />
-                  {t("endpoints:list.deleteEndpoint")}
+                  <MoreHorizontal aria-hidden />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {canManage && (
+                  <DropdownMenuItem onClick={() => setToEdit(endpoint)}>
+                    <Pencil aria-hidden />
+                    {t("endpoints:list.editEndpoint")}
+                  </DropdownMenuItem>
+                )}
+                <DropdownMenuItem onClick={() => copy(endpoint.uuid)}>
+                  <Copy aria-hidden />
+                  {t("endpoints:list.copyEndpointUuid")}
                 </DropdownMenuItem>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
+                {canManage && (
+                  <DropdownMenuItem
+                    variant="destructive"
+                    onClick={() => setToDelete(endpoint)}
+                  >
+                    <Trash2 aria-hidden />
+                    {t("endpoints:list.deleteEndpoint")}
+                  </DropdownMenuItem>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         );
       },
     },
   ];
 
   const table = useReactTable({
-    data: endpoints,
+    data: data?.data ?? [],
     columns,
+    getRowId: (endpoint) => endpoint.uuid,
     onSortingChange: setSorting,
-    onGlobalFilterChange: (value) => setGlobalFilter(value || ""),
-    globalFilterFn: "includesString",
+    onGlobalFilterChange: (value) => setGlobalFilter(value ?? ""),
     getCoreRowModel: getCoreRowModel(),
-    getFilteredRowModel: getFilteredRowModel(),
     getSortedRowModel: getSortedRowModel(),
-    getRowId: (row) => row.uuid,
-    state: {
-      sorting,
-      globalFilter,
-    },
-    // Maintain sorting stability
-    manualSorting: false,
-    enableSorting: true,
+    getFilteredRowModel: getFilteredRowModel(),
+    state: { sorting, globalFilter },
   });
 
-  if (isLoading) {
-    return (
-      <div className="rounded-lg border p-8">
-        <div className="flex items-center justify-center">
-          <div className="text-center">
-            <div className="text-sm text-muted-foreground">
-              {t("endpoints:list.loadingEndpoints")}
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
+  if (isLoading) return <Skeleton className="h-64 w-full rounded-md" />;
   if (error) {
     return (
-      <div className="rounded-lg border border-destructive/20 p-8">
-        <div className="text-center text-destructive">
-          <p className="font-medium">{t("endpoints:list.failedToLoad")}</p>
-          <p className="text-sm">{error.message}</p>
-        </div>
-      </div>
-    );
-  }
-
-  if (endpoints.length === 0) {
-    return (
-      <div className="rounded-lg border border-dashed p-12 text-center">
-        <div className="flex flex-col items-center justify-center mx-auto max-w-md">
-          <Link className="size-12 text-muted-foreground" />
-          <h3 className="mt-4 text-lg font-semibold">
-            {t("endpoints:list.noEndpoints")}
-          </h3>
-          <p className="mt-2 text-sm text-muted-foreground">
-            {t("endpoints:list.noEndpointsDescription")}
-          </p>
-        </div>
-      </div>
+      <p
+        role="alert"
+        className="rounded-md border p-4 text-center text-sm text-destructive"
+      >
+        {t("endpoints:list.failedToLoad")} {error.message}
+      </p>
     );
   }
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center space-x-2">
-        <div className="relative flex-1 max-w-sm">
-          <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
-          <Input
-            placeholder={t("endpoints:list.searchPlaceholder")}
-            value={globalFilter || ""}
-            onChange={(event) => setGlobalFilter(event.target.value || "")}
-            className="pl-8"
-          />
-        </div>
-      </div>
-
-      <div className="rounded-md border">
-        <Table>
-          <TableHeader>
-            {table.getHeaderGroups().map((headerGroup) => (
-              <TableRow key={headerGroup.id}>
-                {headerGroup.headers.map((header) => {
-                  return (
-                    <TableHead key={header.id}>
-                      {header.isPlaceholder
-                        ? null
-                        : flexRender(
-                            header.column.columnDef.header,
-                            header.getContext(),
-                          )}
-                    </TableHead>
-                  );
-                })}
-              </TableRow>
-            ))}
-          </TableHeader>
-          <TableBody>
-            {table.getRowModel().rows?.length ? (
-              table.getRowModel().rows.map((row) => (
-                <TableRow
-                  key={row.id}
-                  data-state={row.getIsSelected() && "selected"}
-                >
-                  {row.getVisibleCells().map((cell) => (
-                    <TableCell key={cell.id}>
-                      {flexRender(
-                        cell.column.columnDef.cell,
-                        cell.getContext(),
-                      )}
-                    </TableCell>
-                  ))}
-                </TableRow>
-              ))
-            ) : (
-              <TableRow>
-                <TableCell
-                  colSpan={columns.length}
-                  className="h-24 text-center"
-                >
-                  {t("endpoints:list.noResults")}
-                </TableCell>
-              </TableRow>
-            )}
-          </TableBody>
-        </Table>
-      </div>
-
-      {/* Edit Endpoint Dialog */}
-      <EditEndpoint
-        endpoint={endpointToEdit}
-        isOpen={editDialogOpen}
-        onClose={() => {
-          setEditDialogOpen(false);
-          setEndpointToEdit(null);
-        }}
-        onSuccess={handleEditSuccess}
+      <TableSearch
+        label={t("endpoints:list.searchPlaceholder")}
+        value={globalFilter}
+        onChange={setGlobalFilter}
+      />
+      <DataTable
+        table={table}
+        empty={
+          globalFilter ? (
+            t("endpoints:list.noResults")
+          ) : (
+            <>
+              <LinkIcon className="mx-auto mb-2 size-8" aria-hidden />
+              <p>{t("endpoints:list.noEndpoints")}</p>
+              <p className="mt-1 text-sm">
+                {t("endpoints:list.noEndpointsDescription")}
+              </p>
+            </>
+          )
+        }
       />
 
-      {/* Delete Confirmation Dialog */}
-      <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+      <ConnectDialog
+        endpoint={toConnect}
+        onClose={() => setToConnect(undefined)}
+      />
+      <EndpointDialog
+        // The form starts from the endpoint it was opened with
+        key={toEdit?.uuid}
+        endpoint={toEdit}
+        open={!!toEdit}
+        onOpenChange={(open) => !open && setToEdit(undefined)}
+      />
+      <Dialog
+        open={!!toDelete}
+        onOpenChange={(open) => !open && setToDelete(undefined)}
+      >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle className="flex items-center">
-              <Trash2 className="mr-2 h-4 w-4" />
-              {t("endpoints:list.deleteConfirmTitle")}
-            </DialogTitle>
+            <DialogTitle>{t("endpoints:list.deleteConfirmTitle")}</DialogTitle>
             <DialogDescription>
               {t("endpoints:list.deleteConfirmDescription", {
-                name: endpointToDelete?.name || "",
+                name: toDelete?.name ?? "",
               })}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button
               variant="outline"
-              onClick={() => setDeleteDialogOpen(false)}
-              disabled={deleteEndpointMutation.isPending}
+              onClick={() => setToDelete(undefined)}
+              disabled={remove.isPending}
             >
               {t("common:cancel")}
             </Button>
             <Button
               variant="destructive"
-              onClick={confirmDelete}
-              disabled={deleteEndpointMutation.isPending}
+              onClick={() => toDelete && remove.mutate({ uuid: toDelete.uuid })}
+              disabled={remove.isPending}
             >
-              {deleteEndpointMutation.isPending
-                ? t("endpoints:list.deleting")
-                : t("common:delete")}
+              {t(remove.isPending ? "common:deleting" : "common:delete")}
             </Button>
           </DialogFooter>
         </DialogContent>

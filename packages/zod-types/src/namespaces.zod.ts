@@ -6,9 +6,27 @@ import {
   McpServerSchema,
   McpServerStatusEnum,
 } from "./mcp-servers.zod";
-import { ToolSchema, ToolStatusEnum } from "./tools.zod";
+import {
+  ToolAnnotationsSchema,
+  ToolDefinitionSchema,
+  ToolSchema,
+  ToolStatusEnum,
+} from "./tools.zod";
 
-const ToolAnnotationsSchema = z.record(z.string(), z.unknown());
+/**
+ * What a namespace does with a tool one of its servers adds or changes:
+ * expose it ("allow"), or wait until someone accepts it ("review").
+ */
+export const NewToolsPolicyEnum = z.enum(["allow", "review"]);
+export type NewToolsPolicy = z.infer<typeof NewToolsPolicyEnum>;
+
+/** Which tools of its servers a namespace exposes. */
+const toolPolicyFields = {
+  new_tools: NewToolsPolicyEnum,
+  // Only the tools declared read-only (readOnlyHint)
+  read_only: z.boolean(),
+};
+const toolPolicyInput = z.object(toolPolicyFields).partial().shape;
 
 // Namespace schema definitions
 export const createNamespaceFormSchema = z.object({
@@ -16,6 +34,7 @@ export const createNamespaceFormSchema = z.object({
   description: z.string().optional(),
   mcpServerUuids: z.array(z.string()).optional(),
   user_id: z.string().nullable().optional(),
+  ...toolPolicyInput,
 });
 
 export type CreateNamespaceFormData = z.infer<typeof createNamespaceFormSchema>;
@@ -25,6 +44,7 @@ export const editNamespaceFormSchema = z.object({
   description: z.string().optional(),
   mcpServerUuids: z.array(z.string()).optional(),
   user_id: z.string().nullable().optional(),
+  ...toolPolicyInput,
 });
 
 export type EditNamespaceFormData = z.infer<typeof editNamespaceFormSchema>;
@@ -34,6 +54,7 @@ export const CreateNamespaceRequestSchema = z.object({
   description: z.string().optional(),
   mcpServerUuids: z.array(z.string()).optional(),
   user_id: z.string().nullable().optional(),
+  ...toolPolicyInput,
 });
 
 export const NamespaceSchema = z.object({
@@ -43,6 +64,7 @@ export const NamespaceSchema = z.object({
   created_at: z.string(),
   updated_at: z.string(),
   user_id: z.string().nullable(),
+  ...toolPolicyFields,
   access: ResourceAccessSchema.optional(),
   owner: ResourceOwnerSchema.nullable().optional(),
   shareCount: z.number().optional(),
@@ -59,6 +81,10 @@ export const NamespaceToolSchema = ToolSchema.extend({
   serverName: z.string(),
   serverUuid: z.string(),
   status: ToolStatusEnum, // Status from namespace tool mapping
+  // Set while someone has to accept or refuse the tool
+  pendingSince: z.string().nullable().optional(),
+  // What was accepted, when the server changed the tool since
+  acceptedDefinition: ToolDefinitionSchema.nullable().optional(),
   overrideName: z.string().nullable().optional(),
   overrideTitle: z.string().nullable().optional(),
   overrideDescription: z.string().nullable().optional(),
@@ -104,6 +130,7 @@ export const UpdateNamespaceRequestSchema = z.object({
   description: z.string().optional(),
   mcpServerUuids: z.array(z.string()).optional(),
   user_id: z.string().nullable().optional(),
+  ...toolPolicyInput,
 });
 
 export const UpdateNamespaceResponseSchema = z.object({
@@ -146,6 +173,22 @@ export const UpdateNamespaceToolStatusResponseSchema = z.object({
   message: z.string(),
 });
 
+/** At most this many tools change status at once. */
+export const MAX_TOOLS_PER_STATUS_UPDATE = 5000;
+
+/** Enables or disables several tools; also accepts or refuses pending ones. */
+export const UpdateNamespaceToolsStatusRequestSchema = z.object({
+  namespaceUuid: z.string().uuid(),
+  toolUuids: z.array(z.string().uuid()).min(1).max(MAX_TOOLS_PER_STATUS_UPDATE),
+  status: ToolStatusEnum,
+});
+
+export const UpdateNamespaceToolsStatusResponseSchema = z.object({
+  success: z.boolean(),
+  message: z.string(),
+  updated: z.number().optional(),
+});
+
 // Namespace tool overrides management schemas
 export const UpdateNamespaceToolOverridesRequestSchema = z.object({
   namespaceUuid: z.string().uuid(),
@@ -162,24 +205,14 @@ export const UpdateNamespaceToolOverridesResponseSchema = z.object({
   message: z.string(),
 });
 
-// Refresh tools from MetaMCP connection
+// Bring the tools of a namespace up to date with what its servers list
 export const RefreshNamespaceToolsRequestSchema = z.object({
   namespaceUuid: z.string().uuid(),
-  tools: z.array(
-    z.object({
-      name: z.string(), // This will contain "ServerName__toolName" format
-      description: z.string().optional(),
-      inputSchema: z.record(z.string(), z.any()),
-      // Remove serverUuid since we'll resolve it from the tool name
-    }),
-  ),
 });
 
 export const RefreshNamespaceToolsResponseSchema = z.object({
   success: z.boolean(),
   message: z.string(),
-  toolsCreated: z.number().optional(),
-  mappingsCreated: z.number().optional(),
 });
 
 // Type exports
@@ -227,6 +260,12 @@ export type UpdateNamespaceToolStatusRequest = z.infer<
 export type UpdateNamespaceToolStatusResponse = z.infer<
   typeof UpdateNamespaceToolStatusResponseSchema
 >;
+export type UpdateNamespaceToolsStatusRequest = z.infer<
+  typeof UpdateNamespaceToolsStatusRequestSchema
+>;
+export type UpdateNamespaceToolsStatusResponse = z.infer<
+  typeof UpdateNamespaceToolsStatusResponseSchema
+>;
 export type UpdateNamespaceToolOverridesRequest = z.infer<
   typeof UpdateNamespaceToolOverridesRequestSchema
 >;
@@ -240,6 +279,7 @@ export const NamespaceCreateInputSchema = z.object({
   description: z.string().nullable().optional(),
   mcpServerUuids: z.array(z.string()).optional(),
   user_id: z.string().nullable().optional(),
+  ...toolPolicyInput,
 });
 
 export const NamespaceUpdateInputSchema = z.object({
@@ -248,6 +288,7 @@ export const NamespaceUpdateInputSchema = z.object({
   description: z.string().nullable().optional(),
   mcpServerUuids: z.array(z.string()).optional(),
   user_id: z.string().nullable().optional(),
+  ...toolPolicyInput,
 });
 
 export const NamespaceServerStatusUpdateSchema = z.object({
@@ -293,6 +334,7 @@ export const DatabaseNamespaceSchema = z.object({
   created_at: z.date(),
   updated_at: z.date(),
   user_id: z.string().nullable(),
+  ...toolPolicyFields,
 });
 
 export const DatabaseNamespaceServerSchema = z.object({
@@ -329,7 +371,10 @@ export const DatabaseNamespaceToolSchema = z.object({
   created_at: z.date(),
   updated_at: z.date(),
   mcp_server_uuid: z.string(),
+  annotations: ToolAnnotationsSchema.nullable().optional(),
   status: ToolStatusEnum,
+  pendingSince: z.date().nullable().optional(),
+  acceptedDefinition: ToolDefinitionSchema.nullable().optional(),
   serverName: z.string(),
   serverUuid: z.string(),
   overrideName: z.string().nullable().optional(),

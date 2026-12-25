@@ -1,0 +1,96 @@
+{
+  "toDeal": "待处理",
+  "nothing": "没有待处理事项：您的服务器响应正常，密钥均有效。",
+  "loadError": "无法加载此页面：{{error}}",
+  "retry": "重试",
+  "items": {
+    "server_error": "{{name}} 没有响应",
+    "server_auth": "{{name}} 要求登录",
+    "vulnerability": {
+      "other": "{{name}} 有 {{count}} 个已知漏洞"
+    },
+    "tools_review": {
+      "other": "{{name}}：{{count}} 个工具等待您审批"
+    },
+    "api_key_expiry": "API 密钥 {{name}} 即将过期",
+    "api_key_expired": "API 密钥 {{name}} 已过期",
+    "update": {
+      "other": "{{count}} 个服务器有更新"
+    }
+  },
+  "details": {
+    "since": "上次失败于",
+    "fix": "版本 {{version}} 可用。",
+    "held": "在此之前客户端看不到它们。"
+  },
+  "severity": {
+    "low": "低危。",
+    "moderate": "中危。",
+    "medium": "中危。",
+    "high": "高危。",
+    "critical": "严重。"
+  },
+  "setup": {
+    "title": "连接您的第一个客户端",
+    "text": "MetaMCP 将您的 MCP 服务器汇集到一个地址之后，Claude、Cursor 或其他客户端使用密钥访问它。",
+    "shared": "有端点共享给您。选择一个，然后将其配置粘贴到您的客户端中。",
+    "nothing": "目前没有任何内容共享给您。请向管理员申请某个服务器或端点的访问权限。",
+    "showEndpoints": "显示配置",
+    "start": "开始",
+    "another": "发布另一个服务器",
+    "done": "（已完成）",
+    "steps": {
+      "server": "一个 MCP 服务器",
+      "endpoint": "一个发布它的地址",
+      "key": "供客户端使用的密钥",
+      "call": "首次调用工具"
+    }
+  },
+  "wizard": {
+    "title": "连接客户端",
+    "description": "从一个 MCP 服务器到一段可粘贴进 Claude、Cursor 或 VS Code 的配置。",
+    "notAllowed": "您的角色不允许发布服务器。请让管理员与您共享一个端点。",
+    "steps": {
+      "server": "服务器",
+      "check": "测试",
+      "publish": "地址",
+      "connect": "客户端"
+    },
+    "titles": {
+      "server": "选择哪个服务器？",
+      "check": "它能正常工作吗？",
+      "publish": "为它分配一个地址",
+      "connect": "设置您的客户端"
+    },
+    "pickServer": "选择一个已有的服务器，或添加另一个。",
+    "addAnother": "添加另一个服务器",
+    "catalogue": "浏览目录",
+    "example": "填入示例",
+    "exampleHelp": "此示例可提供时间并转换时区。无需任何账户。",
+    "addAndTest": "添加并测试",
+    "testing": "MetaMCP 正在连接 {{name}}。首次启动需要下载其软件包，可能需要一分钟。",
+    "works": {
+      "other": "{{name}} 工作正常，提供 {{count}} 个工具"
+    },
+    "moreTools": {
+      "other": "以及另外 {{count}} 个"
+    },
+    "continue": "继续",
+    "editServer": "更改其设置",
+    "otherServer": "选择其他服务器",
+    "signInHelp": "请在其页面上登录，然后回到这里重新测试。",
+    "openServer": "打开其页面",
+    "serverGone": "此服务器已不存在，或已不再共享给您。",
+    "publishHelp": "MetaMCP 将创建一个包含此服务器的命名空间、一个发布它的端点，以及一个供客户端使用的密钥。之后您可以向该命名空间添加其他服务器。",
+    "name": "名称",
+    "nameInvalid": "只能使用字母、数字、连字符和下划线：名称是地址的一部分。",
+    "nameTaken": "此 MetaMCP 上已使用“{{name}}”。请选择其他名称。",
+    "publish": "创建地址",
+    "publishing": "创建中…",
+    "keyHelp": "它已包含在上面的配置中。MetaMCP 只保存其指纹，因此无法再次显示。",
+    "waiting": "正在等待您的客户端首次调用工具。请让它执行此服务器能完成的某项任务。",
+    "called": "您的客户端已首次调用工具：一切正常。",
+    "finish": "完成",
+    "chooseTools": "选择要开放的工具"
+  }
+}

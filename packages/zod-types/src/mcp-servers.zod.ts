@@ -465,6 +465,31 @@ export const CreateMcpServerRequestSchema = z
     },
   );
 
+/**
+ * How the last connection to a server went:
+ * - "untested": none since it was created or its configuration changed;
+ * - "auth_required": it refused the credentials MetaMCP has for it.
+ */
+export const McpServerHealthStatusEnum = z.enum([
+  "untested",
+  "working",
+  "failing",
+  "auth_required",
+]);
+export type McpServerHealthStatus = z.infer<typeof McpServerHealthStatusEnum>;
+
+export const McpServerHealthSchema = z.object({
+  status: McpServerHealthStatusEnum,
+  // MetaMCP stopped starting it, after too many crashes
+  disabled: z.boolean(),
+  lastSuccessAt: z.string().nullable(),
+  lastErrorAt: z.string().nullable(),
+  // What went wrong, with the end of what the server printed. Only for the
+  // people who can edit the server: it may hold its secrets.
+  lastError: z.string().nullable(),
+});
+export type McpServerHealth = z.infer<typeof McpServerHealthSchema>;
+
 export const McpServerSchema = z.object({
   uuid: z.string(),
   name: z.string(),
@@ -480,6 +505,7 @@ export const McpServerSchema = z.object({
   forward_headers: z.record(z.string(), z.string()),
   user_id: z.string().nullable(),
   error_status: McpServerErrorStatusEnum.optional(),
+  health: McpServerHealthSchema.optional(),
   // RBAC (present on list/get responses): the caller's access, the owner
   // (null = organisation) and whether secrets were redacted ("use" level).
   access: ResourceAccessSchema.optional(),
@@ -496,6 +522,20 @@ export const CreateMcpServerResponseSchema = z.object({
   data: McpServerSchema.optional(),
   message: z.string().optional(),
 });
+
+/** Starts a server, or connects to it, and lists its tools. */
+export const TestMcpServerResponseSchema = z.object({
+  success: z.boolean(),
+  // Why it failed
+  message: z.string().optional(),
+  authRequired: z.boolean().optional(),
+  // What the server calls itself
+  serverVersion: z.string().optional(),
+  tools: z
+    .array(z.object({ name: z.string(), description: z.string().nullable() }))
+    .optional(),
+});
+export type TestMcpServerResponse = z.infer<typeof TestMcpServerResponseSchema>;
 
 export const ListMcpServersRequestSchema = z
   .object({

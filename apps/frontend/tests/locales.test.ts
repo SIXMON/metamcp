@@ -1,13 +1,12 @@
 import fs from "node:fs";
 import path from "node:path";
 
+import { CapabilityEnum } from "@repo/zod-types";
 import { describe, expect, it } from "vitest";
 
 import { SUPPORTED_LOCALES } from "../lib/i18n";
 
 const ROOT = path.resolve(__dirname, "../public/locales");
-/** The other languages show English where a text is not translated yet. */
-const COMPLETE = ["fr"];
 /** Languages do not have the same plural forms. */
 const PLURAL = /[._](zero|one|two|few|many|other)$/;
 
@@ -24,6 +23,8 @@ function texts(language: string, file: string): Texts {
   const visit = (value: unknown, key: string) => {
     if (typeof value !== "string") {
       for (const [name, child] of Object.entries(value as object)) {
+        // Read as two levels: the text would never be found
+        expect(name, `${file} in ${language}`).not.toContain(".");
         visit(child, key ? `${key}.${name}` : name);
       }
       return;
@@ -58,7 +59,7 @@ describe.each(SUPPORTED_LOCALES.filter((locale) => locale !== "en"))(
       }
     });
 
-    it.runIf(COMPLETE.includes(language))("are all translated", () => {
+    it("are all translated", () => {
       expect(files(language)).toEqual(files("en"));
       for (const file of files("en")) {
         const translated = texts(language, file);
@@ -70,3 +71,38 @@ describe.each(SUPPORTED_LOCALES.filter((locale) => locale !== "en"))(
     });
   },
 );
+
+/** Written like keys, but names of permissions and files. */
+const NOT_KEYS = new Set<string>([...CapabilityEnum.options, "auth.js"]);
+
+/** `t("ns:key")` in the code, without the keys built from a variable. */
+function usedKeys(): Map<string, string> {
+  const root = path.resolve(__dirname, "..");
+  const names = files("en").map((file) => file.replace(".json", ""));
+  const pattern = new RegExp(
+    `["\`]((?:${names.join("|")})[:.][A-Za-z][\\w.-]*)["\`]`,
+    "g",
+  );
+  const used = new Map<string, string>();
+  for (const folder of ["app", "components", "hooks", "lib"]) {
+    for (const file of fs.readdirSync(path.join(root, folder), {
+      recursive: true,
+      encoding: "utf8",
+    })) {
+      if (!/(?<!\.test)\.tsx?$/.test(file)) continue;
+      const source = fs.readFileSync(path.join(root, folder, file), "utf8");
+      for (const [, key] of source.matchAll(pattern)) {
+        if (!NOT_KEYS.has(key!)) used.set(key!, file);
+      }
+    }
+  }
+  return used;
+}
+
+it("exist for every key the code uses", () => {
+  const missing = [...usedKeys()].filter(([used]) => {
+    const [, name, key] = /^([\w-]+)[:.](.+)$/.exec(used)!;
+    return !texts("en", `${name}.json`).has(key!);
+  });
+  expect(missing).toEqual([]);
+});

@@ -193,9 +193,9 @@ export function ExportImportButtons({
               </p>
             )}
             <div>
-              <label className="text-sm font-medium mb-2 block">
+              <p className="text-sm font-medium mb-2">
                 {t("mcp-servers:export.preview")}
-              </label>
+              </p>
               <CodeBlock language="json" maxHeight="256px" className="text-xs">
                 {JSON.stringify(generateExportJson(), null, 2)}
               </CodeBlock>
@@ -273,10 +273,14 @@ export function ExportImportButtons({
             </DialogHeader>
             <div className="space-y-4 flex-1 overflow-hidden">
               <div className="flex flex-col h-full p-1">
-                <label className="text-sm font-medium mb-2">
+                <label
+                  htmlFor="import-json"
+                  className="text-sm font-medium mb-2"
+                >
                   {t("mcp-servers:import.jsonContent")}
                 </label>
                 <Textarea
+                  id="import-json"
                   value={importJson}
                   onChange={(e) => {
                     setImportJson(e.target.value);

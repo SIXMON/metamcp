@@ -114,6 +114,8 @@ Each key also has a **scope**, chosen when it is created and editable afterwards
 | **Full account access** | Do everything its owner can do: use every endpoint of the namespaces the owner can use, and the MetaMCP admin tools on endpoints where an administrator enabled them. An organisation key with this scope reaches the namespaces shared with Everyone. |
 | **Specific endpoints** | Only **use the MCP servers** of the endpoints listed: MCP (Streamable HTTP and SSE) and REST tool calls. It never gets the MetaMCP admin tools nor the endpoint administration routes. A personal key can only list endpoints its owner can use, and stops working on an endpoint as soon as the owner loses access to it. An organisation key can be dedicated by an administrator to endpoints of organisation namespaces or of namespaces shared with Everyone (a service account for those endpoints). |
 
+A key can have an **end date**: it works until the end of the day you choose, then every request made with it is refused. The [home page and alerts](/en/concepts/alerts) warn its owner 7 days before. The list of keys also shows when each one was **last used**, which tells the ones you can delete.
+
 Prefer endpoint-scoped keys for MCP clients and integrations: a leaked key then exposes the tools of a few endpoints, not the whole account.
 
 The MCP server that MetaMCP can generate with a new endpoint ("*&lt;endpoint&gt;-endpoint*") receives such a key, limited to that endpoint and owned by the endpoint's owner.
@@ -127,12 +129,35 @@ In **Administration → Users**, administrators can:
 - invite users with a password (even when self-registration is disabled) and choose their role and groups;
 - change a user's role and group memberships;
 - reset passwords and revoke sessions;
+- remove the [two-factor authentication](#two-factor-authentication) of someone who lost their phone and their backup codes;
 - **disable** a user. Their sessions and MetaMCP OAuth tokens are revoked, their API keys are rejected and sign-in is refused. Re-enabling them makes their API keys work again; they simply sign in again;
 - **delete** a user, transferring their resources to someone else or to the organisation, or deleting them.
 
 MetaMCP refuses any change that would leave the instance without an active administrator.
 
 Every change made here, every sign-in and every refused sign-in is recorded in the [activity log](/en/concepts/activity-log).
+
+### My account
+
+Everyone finds their own settings under **My account**, in the menu at the bottom of the sidebar: password, two-factor authentication, [alerts](/en/concepts/alerts), and the devices and MCP clients signed in with their account, each of which can be signed out.
+
+### Two-factor authentication
+
+People who sign in with a password can ask for a second proof: a 6-digit code from an authenticator app on their phone. MetaMCP also gives them 10 backup codes, each of which replaces the code of the app once. A device can be trusted for 30 days.
+
+- Sign-ins through SSO are not concerned: require the second factor at your identity provider.
+- MCP clients are not either: they use an API key, or an OAuth access granted from a session that is already open.
+- Ten wrong codes in a row lock the second step for 15 minutes.
+- The secrets are encrypted with the [encryption key](/en/deployment/secrets-encryption) of the instance.
+
+An administrator can remove it for someone else, from their entry in **Administration → Users**. If the only administrator lost their phone and their codes, remove it in the database, with the address of the account:
+
+```bash
+docker compose exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<'SQL'
+DELETE FROM two_factors WHERE user_id = (SELECT id FROM users WHERE email = 'admin@example.com');
+UPDATE users SET two_factor_enabled = false WHERE email = 'admin@example.com';
+SQL
+```
 
 ### Forgotten passwords
 

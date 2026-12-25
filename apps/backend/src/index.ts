@@ -3,6 +3,7 @@ import express from "express";
 import { activityLogsRepository } from "./db/repositories/activity-logs.repo";
 import { mcpRequestAuditLogsRepository } from "./db/repositories/mcp-request-audit-logs.repo";
 import { mcpServersRepository } from "./db/repositories/mcp-servers.repo";
+import { startAlerts } from "./lib/attention/alerts.service";
 import { startLogRetention } from "./lib/log-retention";
 import { startUpdateScheduler } from "./lib/mcp-updates/scheduler";
 import {
@@ -18,6 +19,7 @@ import {
 } from "./lib/stdio-transport/process-isolation";
 import { httpRateLimit } from "./middleware/rate-limits.middleware";
 import authRouter from "./routers/auth";
+import healthRouter from "./routers/health";
 import mcpProxyRouter from "./routers/mcp-proxy";
 import metricsRouter from "./routers/metrics";
 import oauthRouter from "./routers/oauth";
@@ -53,6 +55,9 @@ app.use((req, res, next) => {
     defaultJson(req, res, next);
   }
 });
+
+// Mount the probes of orchestrators (/health)
+app.use(healthRouter);
 
 // Mount the metrics for Prometheus (/metrics)
 app.use(metricsRouter);
@@ -119,6 +124,9 @@ async function start(): Promise<void> {
   // Versions of MCP servers: checks and automatic updates
   startUpdateScheduler();
 
+  // Mails and webhooks about what needs someone's attention
+  startAlerts();
+
   app.listen(12009, async (error?: Error) => {
     // Express 5 reports listen failures (port in use...) here
     if (error) {
@@ -184,9 +192,3 @@ process.on("unhandledRejection", (reason) => {
 
 process.on("SIGTERM", () => gracefulShutdown("SIGTERM"));
 process.on("SIGINT", () => gracefulShutdown("SIGINT"));
-
-app.get("/health", (req, res) => {
-  res.json({
-    status: "ok",
-  });
-});

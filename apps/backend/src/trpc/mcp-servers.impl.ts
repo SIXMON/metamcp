@@ -11,6 +11,7 @@ import {
   ListMcpServersResponseSchema,
   type McpServer,
   McpServerTypeEnum,
+  type TestMcpServerResponse,
   UpdateMcpServerRequestSchema,
   UpdateMcpServerResponseSchema,
 } from "@repo/zod-types";
@@ -23,6 +24,7 @@ import {
   namespaceMappingsRepository,
   oauthSessionsRepository,
 } from "../db/repositories";
+import { mcpServerHealthRepository } from "../db/repositories/mcp-server-health.repo";
 import { resourceSharesRepository } from "../db/repositories/resource-shares.repo";
 import {
   type ServerTemplateRow,
@@ -47,6 +49,8 @@ import { mcpServerPool } from "../lib/metamcp/mcp-server-pool";
 import { clearOverrideCache } from "../lib/metamcp/metamcp-middleware/tool-overrides.functional";
 import { metaMcpServerPool } from "../lib/metamcp/metamcp-server-pool";
 import { applyServerConfiguration } from "../lib/metamcp/server-changed";
+import { healthOf } from "../lib/metamcp/server-health";
+import { testServer } from "../lib/metamcp/server-test";
 import { convertDbServerToParams } from "../lib/metamcp/utils";
 import {
   canBeFollowedBy,
@@ -73,15 +77,20 @@ export async function serializeServersForPrincipal(
   servers: DatabaseMcpServer[],
 ): Promise<McpServer[]> {
   const templateUuids = servers.map((server) => server.template_uuid);
-  const [accessMap, owners, shareCounts, templates] = await Promise.all([
-    accessService.resolveAccess(principal, "mcp_server", servers),
-    loadOwners(servers.map((server) => server.user_id)),
-    resourceSharesRepository.countForResources(
-      "mcp_server",
-      servers.map((server) => server.uuid),
-    ),
-    serverTemplatesRepository.findByUuids(templateUuids),
-  ]);
+  const [accessMap, owners, shareCounts, templates, health] = await Promise.all(
+    [
+      accessService.resolveAccess(principal, "mcp_server", servers),
+      loadOwners(servers.map((server) => server.user_id)),
+      resourceSharesRepository.countForResources(
+        "mcp_server",
+        servers.map((server) => server.uuid),
+      ),
+      serverTemplatesRepository.findByUuids(templateUuids),
+      mcpServerHealthRepository.findByServerUuids(
+        servers.map((server) => server.uuid),
+      ),
+    ],
+  );
   const templateUses = await serverTemplatesRepository.countServers([
     ...templates.keys(),
   ]);
@@ -95,6 +104,9 @@ export async function serializeServersForPrincipal(
       access,
       owner: server.user_id ? (owners.get(server.user_id) ?? null) : null,
       shareCount: shareCounts.get(server.uuid) ?? 0,
+      health: healthOf(server, health.get(server.uuid), {
+        withError: hasLevel(access, "edit"),
+      }),
       secretsRedacted: false,
       template: template
         ? {
@@ -579,6 +591,38 @@ export const mcpServersImplementations = {
     }
   },
 
+  /**
+   * Connects to a server to see whether it works, whatever happened before:
+   * also gives another chance to one MetaMCP stopped starting.
+   */
+  test: async (
+    input: { uuid: string },
+    principal: AccessPrincipal,
+  ): Promise<TestMcpServerResponse> => {
+    try {
+      const server = await mcpServersRepository.findByUuid(input.uuid);
+      const access = server
+        ? await accessService.resolveAccessOne(principal, "mcp_server", server)
+        : null;
+      if (!server || !access) {
+        return { success: false, message: notFoundMessage("MCP server") };
+      }
+      if (!hasLevel(access, "edit")) {
+        return {
+          success: false,
+          message: forbiddenMessage("test this MCP server", "edit"),
+        };
+      }
+      return await testServer(server);
+    } catch (error) {
+      logger.error("Error testing an MCP server:", error);
+      return {
+        success: false,
+        message: publicErrorMessage(error, "Internal server error"),
+      };
+    }
+  },
+
   delete: async (
     input: {
       uuid: string;
@@ -808,6 +852,9 @@ export const mcpServersImplementations = {
         resetErrors:
           updatedServer.type === McpServerTypeEnum.enum.STDIO ||
           server.type === McpServerTypeEnum.enum.STDIO,
+        connectionChanged: changedServerFields(server, updatedServer).some(
+          (field) => !["name", "description", "owner"].includes(field),
+        ),
       });
       mcpUpdates.checkInBackground(updatedServer);
 

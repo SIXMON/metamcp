@@ -23,8 +23,11 @@ import {
   EitherProtocolTransport,
   processOf,
 } from "./either-protocol-transport";
+import { serverRequiresForwardedHeaders } from "./header-forwarding";
 import { metamcpLogStore } from "./log-store";
 import { serverErrorTracker } from "./server-error-tracker";
+import { describeCrash, describeFailure, serverHealth } from "./server-health";
+import { keepOutput, outputOf } from "./server-output";
 import { resolveEnvVariables } from "./utils";
 
 const sleep = (time: number) =>
@@ -96,8 +99,10 @@ export const createMetaMcpClient = (
     // Handle stderr stream when set to "pipe"
     if (serverProcess.stderr) {
       const stderrStream = serverProcess.stderr;
+      const connection = transport;
 
       stderrStream?.on("data", (chunk: Buffer) => {
+        keepOutput(connection, chunk);
         metamcpLogStore.addLog(
           serverParams.name,
           "error",
@@ -216,6 +221,8 @@ export const connectMetaMcpClient = async (
   let retry = true;
   // Set when the last attempt started a recorded program directly
   let directLaunchFailed = false;
+  // Why the last attempt failed
+  let lastFailure = "";
 
   logger.info(
     `Connecting to server ${serverParams.name} (${serverParams.uuid}) with max attempts: ${maxAttempts}`,
@@ -238,6 +245,7 @@ export const connectMetaMcpClient = async (
     let client: Client | undefined;
     let launch: LauncherLaunch | undefined;
     let connected = false;
+    let crash: string | undefined;
 
     try {
       // Remember whether this server was previously flagged ERROR. We used to
@@ -279,6 +287,8 @@ export const connectMetaMcpClient = async (
             "error",
             `Process crashed with code ${exitCode ?? "null"} and signal ${signal ?? "null"}`,
           );
+          crash = describeCrash(exitCode, signal, outputOf(transport));
+          void serverHealth.failed(serverParams.uuid, crash);
 
           // Notify the pool about the crash
           if (onProcessCrash) {
@@ -301,6 +311,7 @@ export const connectMetaMcpClient = async (
         "info",
         `Connected to server ${serverParams.uuid}`,
       );
+      void serverHealth.succeeded(serverParams.uuid);
 
       // Started through npx / uvx: next time, start their program directly
       if (launch && !launch.direct && serverProcess) {
@@ -334,6 +345,7 @@ export const connectMetaMcpClient = async (
         },
       };
     } catch (error) {
+      lastFailure = crash ?? describeFailure(error, outputOf(transport));
       if (launch?.direct) {
         launcherBypass.forget(launch.params);
         directLaunchFailed = true;
@@ -535,6 +547,9 @@ export const connectMetaMcpClient = async (
       retry = count < maxAttempts;
       if (retry) {
         await sleep(waitFor);
+      } else if (!serverRequiresForwardedHeaders(serverParams)) {
+        // One that gets the client's credentials may only refuse those
+        void serverHealth.failed(serverParams.uuid, lastFailure, { error });
       }
     }
   }

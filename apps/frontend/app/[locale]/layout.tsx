@@ -1,7 +1,10 @@
 import { notFound } from "next/navigation";
-import { ReactNode } from "react";
+import type { ReactNode } from "react";
 
-import { SUPPORTED_LOCALES, SupportedLocale } from "../../lib/i18n";
+import { Document } from "@/components/document";
+import { isSupportedLocale } from "@/lib/i18n";
+
+export { metadata } from "@/lib/metadata";
 
 interface LocaleLayoutProps {
   children: ReactNode;
@@ -13,11 +16,8 @@ export default async function LocaleLayout({
   params,
 }: LocaleLayoutProps) {
   const { locale } = await params;
-
-  // Validate that the locale is supported
-  if (!SUPPORTED_LOCALES.includes(locale as SupportedLocale)) {
+  if (!isSupportedLocale(locale)) {
     notFound();
   }
-
-  return <div lang={locale}>{children}</div>;
+  return <Document locale={locale}>{children}</Document>;
 }
