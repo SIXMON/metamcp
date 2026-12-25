@@ -51,6 +51,8 @@ describe.skipIf(!hasDatabase)("attention (integration)", async () => {
   const { attentionImplementations } =
     await import("../../trpc/attention.impl");
   const { connectMetaMcpClient } = await import("../metamcp/client");
+  const { serverErrorTracker } =
+    await import("../metamcp/server-error-tracker");
   const { serverHealth } = await import("../metamcp/server-health");
   const { convertDbServerToParams } = await import("../metamcp/utils");
   const { sendAlerts } = await import("./alerts.service");
@@ -143,6 +145,8 @@ describe.skipIf(!hasDatabase)("attention (integration)", async () => {
 
     const params = await convertDbServerToParams(server);
     if (!params) throw new Error("no parameters");
+    // Without the pauses of 5 seconds between attempts
+    serverErrorTracker.setServerMaxAttempts(server.uuid, 1);
     expect(await connectMetaMcpClient(params)).toBeUndefined();
     await expect
       .poll(() => healthOf(server.uuid))
