@@ -61,7 +61,7 @@ grep '^BETTER_AUTH_SECRET=' .env
 
 **Also add:**
 
-- `METAMCP_IMAGE=ghcr.io/sixmon/metamcp:<version>` to pin the version, for example `3.3.0`;
+- `METAMCP_IMAGE=ghcr.io/sixmon/metamcp:<version>` to pin the version, for example `3.4.0`;
 - optionally `ADMIN_EMAILS=admin@example.com`, an administrator that stays one whatever happens;
 - optionally `LOG_LEVEL=info` for the first start, to see the encryption in the logs.
 
@@ -70,7 +70,7 @@ grep '^BETTER_AUTH_SECRET=' .env
 Replace the file with the one of the version you install, then carry over your own changes.
 
 ```bash
-VERSION=3.3.0
+VERSION=3.4.0
 ```
 
 ```bash
@@ -154,7 +154,7 @@ The migrations cannot be undone: going back to 2.4 restores the backup of step 1
 With the manifests of `deploy/kubernetes`, the steps are the same: back up the database, add the encryption key, then change the image.
 
 - The key goes in `METAMCP_SECRETS_ENCRYPTION_KEY`, and reaches the `metamcp-secret` Secret.
-- The image goes in `METAMCP_IMAGE`, for example `ghcr.io/sixmon/metamcp:3.3.0`.
+- The image goes in `METAMCP_IMAGE`, for example `ghcr.io/sixmon/metamcp:3.4.0`.
 - The commands are in `deploy/kubernetes/README.md`.
 
 ## From an earlier version of this fork
@@ -164,10 +164,10 @@ From 3.0.0 or later, the configuration stays the same: only the image changes. R
 1. Back up the database:
 
    ```bash
-   docker exec metamcp-pg pg_dump -U metamcp_user -d metamcp_db -Fc > metamcp-before-3.3.0.dump
+   docker exec metamcp-pg pg_dump -U metamcp_user -d metamcp_db -Fc > metamcp-before-3.4.0.dump
    ```
 
-2. In `.env`, set `METAMCP_IMAGE=ghcr.io/sixmon/metamcp:3.3.0`.
+2. In `.env`, set `METAMCP_IMAGE=ghcr.io/sixmon/metamcp:3.4.0`.
 3. Pull the image and restart:
 
    ```bash
@@ -178,7 +178,7 @@ From 3.0.0 or later, the configuration stays the same: only the image changes. R
    docker compose up -d
    ```
 
-With Kubernetes, set `METAMCP_IMAGE=ghcr.io/sixmon/metamcp:3.3.0` and deploy again as described in `deploy/kubernetes/README.md`.
+With Kubernetes, set `METAMCP_IMAGE=ghcr.io/sixmon/metamcp:3.4.0` and deploy again as described in `deploy/kubernetes/README.md`.
 
 ### 3.1.0
 
