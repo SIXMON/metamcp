@@ -259,7 +259,8 @@ more after upgrading and the tokens will be persisted normally.
 - Inspector log shows `Failed to register OAuth client` before the
   authorization redirect even fires
 - Upstreams known to hit this: **Salesforce Hosted MCP** (Connected App
-  required), **Zendesk**, **ServiceNow**, **Microsoft Graph**
+  required), **Zendesk**, **ServiceNow**, everything behind **Microsoft
+  Entra**. When the provider offers no registration at all, MetaMCP says so
 
 **Root Cause**: The upstream does not implement
 [RFC 7591 Dynamic Client Registration](https://datatracker.ietf.org/doc/html/rfc7591).
@@ -278,10 +279,14 @@ pre-registered Connected App / OAuth client with a fixed `client_id`.
 
 3. **Fill in at minimum the `client_id`**. For confidential clients also
    provide `client_secret` and set `token_endpoint_auth_method` to
-   `client_secret_basic` or `client_secret_post`.
+   `client_secret_basic` or `client_secret_post`: with `none`, the secret is
+   not sent (`AADSTS7000218` with Microsoft Entra).
 
 4. **Optionally set `scope`** to a space-separated list, e.g.
-   `api refresh_token` for Salesforce.
+   `api refresh_token` for Salesforce. It replaces the scopes the server
+   announces. Without a scope that gives a refresh token (often
+   `offline_access`), you have to sign in again each time the access token
+   expires; MetaMCP adds it by itself for Microsoft Entra.
 
 5. **Save and re-trigger the authorize flow.** MetaMCP populates
    `oauth_sessions.client_information` for that server, the SDK skips the

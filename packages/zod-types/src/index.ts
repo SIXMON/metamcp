@@ -5,6 +5,7 @@ export * from "./server-templates.zod";
 export * from "./namespaces.zod";
 export * from "./endpoints.zod";
 export * from "./oauth.zod";
+export * from "./entra";
 export * from "./tools.zod";
 export * from "./logs.zod";
 export * from "./metamcp.zod";

@@ -116,6 +116,54 @@ describe("tryRefreshUpstreamTokens", () => {
     expect(posted).toEqual(["https://idp.example.com/token"]);
   });
 
+  it.each([
+    {
+      provider: "asks Entra for another refresh token",
+      token_endpoint:
+        "https://login.microsoftonline.com/organizations/oauth2/v2.0/token",
+      granted: "api://app/MCP.Access",
+      sent: "api://app/MCP.Access offline_access",
+    },
+    {
+      provider: "does not mix .default with permissions for Entra",
+      token_endpoint:
+        "https://login.microsoftonline.com/tenant/oauth2/v2.0/token",
+      granted: "https://api.example/Read https://api.example/.default",
+      sent: "https://api.example/.default offline_access",
+    },
+    {
+      provider: "sends the others the scope they granted",
+      token_endpoint: "https://idp.example.com/token",
+      granted: "api read",
+      sent: "api read",
+    },
+  ])("$provider", async ({ token_endpoint, granted, sent }) => {
+    const { tryRefreshUpstreamTokens, findByMcpServerUuid, upsert } =
+      await loadModule();
+    findByMcpServerUuid.mockResolvedValue({
+      mcp_server_uuid: SERVER.uuid,
+      client_information: { client_id: "c1" },
+      tokens: {
+        access_token: "OLD",
+        token_type: "Bearer",
+        refresh_token: "RT_old",
+        scope: granted,
+      },
+      token_endpoint,
+    });
+    upsert.mockResolvedValue({});
+    const scopes: (string | null)[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
+      if (init?.method !== "POST") return new Response("", { status: 404 });
+      expect(String(url)).toBe(token_endpoint);
+      scopes.push((init.body as URLSearchParams).get("scope"));
+      return jsonResponse(200, { access_token: "NEW", token_type: "Bearer" });
+    });
+
+    expect((await tryRefreshUpstreamTokens(SERVER)).status).toBe("refreshed");
+    expect(scopes).toEqual([sent]);
+  });
+
   it("returns no_session when no oauth_sessions row exists", async () => {
     const { tryRefreshUpstreamTokens, findByMcpServerUuid, upsert } =
       await loadModule();

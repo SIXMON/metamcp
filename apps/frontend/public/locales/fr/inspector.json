@@ -286,5 +286,7 @@
     "maxTokensHelp": "Longueur maximale de la réponse",
     "stopSequencesHelp": "Motifs de texte qui arrêtent la génération"
   },
-  "oauthRedirectConfirm": "Ce serveur MCP vous demande de vous connecter avec {{host}}. Continuer vers sa page de connexion ?"
+  "oauthRedirectConfirm": "Ce serveur MCP vous demande de vous connecter avec {{host}}. Continuer vers sa page de connexion ?",
+  "oauthNeedsClient": "{{host}} ne permet pas à MetaMCP de s'enregistrer seul. Créez-y une application, puis saisissez son ID client dans les paramètres de ce serveur, sous « Client OAuth préenregistré ».",
+  "oauthClientOfAnotherProvider": "Ce serveur demande maintenant de se connecter avec {{host}}, mais le client de ses paramètres a servi avec un autre fournisseur. Effacez les champs sous « Client OAuth préenregistré », enregistrez, puis saisissez le client créé chez ce fournisseur."
 }

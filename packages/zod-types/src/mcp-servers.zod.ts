@@ -184,7 +184,18 @@ export const OAuthClientInfoRequestSchema = oauthClientInfoBaseSchema
   .refine((data) => isValidOptionalUrl(data.token_endpoint), {
     message: "token_endpoint must be a valid URL",
     path: ["token_endpoint"],
-  });
+  })
+  // A code is only sent to the authorization server that gave it: without a
+  // token endpoint, it would go to the one the MCP server announces.
+  .refine(
+    (data) =>
+      isEmptyString(data.authorization_endpoint) ||
+      !isEmptyString(data.token_endpoint),
+    {
+      message: "token_endpoint is required when authorization_endpoint is set",
+      path: ["token_endpoint"],
+    },
+  );
 
 export type OAuthClientInfoRequest = z.infer<
   typeof OAuthClientInfoRequestSchema
@@ -295,7 +306,16 @@ export const createServerFormSchema = z
   .refine((data) => isValidOptionalUrl(data.oauth_token_endpoint), {
     message: "validation:oauthTokenEndpoint.invalid",
     path: ["oauth_token_endpoint"],
-  });
+  })
+  .refine(
+    (data) =>
+      isEmptyString(data.oauth_authorization_endpoint) ||
+      !isEmptyString(data.oauth_token_endpoint),
+    {
+      message: "validation:oauthTokenEndpoint.required",
+      path: ["oauth_token_endpoint"],
+    },
+  );
 
 export type CreateServerFormData = z.infer<typeof createServerFormSchema>;
 
@@ -374,7 +394,16 @@ export const EditServerFormSchema = z
   .refine((data) => isValidOptionalUrl(data.oauth_token_endpoint), {
     message: "validation:oauthTokenEndpoint.invalid",
     path: ["oauth_token_endpoint"],
-  });
+  })
+  .refine(
+    (data) =>
+      isEmptyString(data.oauth_authorization_endpoint) ||
+      !isEmptyString(data.oauth_token_endpoint),
+    {
+      message: "validation:oauthTokenEndpoint.required",
+      path: ["oauth_token_endpoint"],
+    },
+  );
 
 export type EditServerFormData = z.infer<typeof EditServerFormSchema>;
 

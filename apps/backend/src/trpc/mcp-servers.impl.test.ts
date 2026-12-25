@@ -1,3 +1,4 @@
+import { OAuthClientInfoRequestSchema } from "@repo/zod-types";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { OAuthSessionsRepository } from "../db/repositories/oauth-sessions.repo";
@@ -41,6 +42,7 @@ describe("buildPreRegisteredClientInformation", () => {
       grant_types: ["authorization_code", "refresh_token"],
       response_types: ["code"],
       token_endpoint_auth_method: "none",
+      pre_registered: true,
     });
   });
 
@@ -69,6 +71,7 @@ describe("buildPreRegisteredClientInformation", () => {
       authorization_endpoint:
         "https://login.salesforce.com/services/oauth2/authorize",
       token_endpoint: "https://login.salesforce.com/services/oauth2/token",
+      pre_registered: true,
     });
   });
 
@@ -111,6 +114,24 @@ describe("buildPreRegisteredClientInformation", () => {
     );
 
     expect(result).not.toHaveProperty("client_secret");
+  });
+});
+
+describe("OAuthClientInfoRequestSchema", () => {
+  const authorization_endpoint = "https://idp.example.com/authorize";
+  const token_endpoint = "https://idp.example.com/token";
+  const accepts = (endpoints: Record<string, string>) =>
+    OAuthClientInfoRequestSchema.safeParse({ client_id: "c1", ...endpoints })
+      .success;
+
+  it("takes an authorization endpoint only with its token endpoint", () => {
+    expect(accepts({ authorization_endpoint })).toBe(false);
+    expect(accepts({ authorization_endpoint, token_endpoint: " " })).toBe(
+      false,
+    );
+    expect(accepts({ authorization_endpoint, token_endpoint })).toBe(true);
+    expect(accepts({ token_endpoint })).toBe(true);
+    expect(accepts({})).toBe(true);
   });
 });
 
