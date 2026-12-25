@@ -286,5 +286,7 @@
     "maxTokensHelp": "Maximum response length",
     "stopSequencesHelp": "Text patterns that end generation"
   },
-  "oauthRedirectConfirm": "This MCP server asks you to sign in with {{host}}. Continue to its sign-in page?"
+  "oauthRedirectConfirm": "This MCP server asks you to sign in with {{host}}. Continue to its sign-in page?",
+  "oauthNeedsClient": "{{host}} does not let MetaMCP register by itself. Create an application there, then enter its client ID in the settings of this server, under \"Pre-registered OAuth client\".",
+  "oauthClientOfAnotherProvider": "This server now asks you to sign in with {{host}}, but the client in its settings was used with another provider. Clear the fields under \"Pre-registered OAuth client\", save, then enter the client created at this provider."
 }

@@ -46,6 +46,7 @@ import {
   Notification,
   StdErrNotificationSchema,
 } from "../lib/notificationTypes";
+import { SignInError } from "../lib/oauth-authorization";
 import { createAuthProvider } from "../lib/oauth-provider";
 import { trpc } from "../lib/trpc";
 import { useTranslations } from "./useTranslations";
@@ -346,18 +347,21 @@ export function useConnection({
     );
   });
 
-  const handleAuthError = useMemoizedFn(async (error: unknown) => {
-    if (allowOAuthFlow && !isMetaMCP && is401Error(error)) {
-      sessionStorage.setItem(SESSION_KEYS.SERVER_URL, url || "");
-      sessionStorage.setItem(SESSION_KEYS.MCP_SERVER_UUID, mcpServerUuid);
+  // Returns whether to connect again; the page is left for a sign-in
+  const handleAuthError = useMemoizedFn(
+    async (error: unknown, retryCount: number) => {
+      if (allowOAuthFlow && !isMetaMCP && is401Error(error)) {
+        // The access token may only have expired
+        if (retryCount === 0 && (await authProvider.refresh())) return true;
 
-      const result = await auth(authProvider, {
-        serverUrl: url || "",
-      });
-      return result === "AUTHORIZED";
-    }
-    return false;
-  });
+        sessionStorage.setItem(SESSION_KEYS.SERVER_URL, url || "");
+        sessionStorage.setItem(SESSION_KEYS.MCP_SERVER_UUID, mcpServerUuid);
+
+        await auth(authProvider, { serverUrl: url || "" });
+      }
+      return false;
+    },
+  );
 
   // A connection attempt in progress: pages re-render (and re-trigger their
   // auto-connect) while it runs, and each attempt opens a proxy session.
@@ -687,9 +691,9 @@ export function useConnection({
             return;
           }
 
-          // One authorization attempt per connection: a server that keeps
-          // answering 401 after a successful flow must not loop.
-          const shouldRetry = retryCount < 1 && (await handleAuthError(error));
+          // Renewed tokens are tried once: a server that refuses them too
+          // asks for a new sign-in, which the user confirms.
+          const shouldRetry = await handleAuthError(error, retryCount);
           if (shouldRetry) {
             return connect(undefined, retryCount + 1);
           }
@@ -723,7 +727,20 @@ export function useConnection({
         setConnectionStatus("connected");
       } catch (e) {
         console.error(e);
-        if (!isStale()) setConnectionStatus("error");
+        if (isStale()) return;
+        if (e instanceof SignInError) {
+          toast.error(
+            t(
+              e.reason === "needs-client"
+                ? "inspector:oauthNeedsClient"
+                : "inspector:oauthClientOfAnotherProvider",
+              { host: e.host },
+            ),
+            // Longer than usual: it says what to do, and is not shown elsewhere
+            { duration: 20_000 },
+          );
+        }
+        setConnectionStatus("error");
       }
     },
   );

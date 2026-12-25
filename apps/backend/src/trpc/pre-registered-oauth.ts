@@ -21,6 +21,8 @@ export function buildPreRegisteredClientInformation(
     grant_types: ["authorization_code", "refresh_token"],
     response_types: ["code"],
     token_endpoint_auth_method: oauth.token_endpoint_auth_method ?? "none",
+    // Tells it from a client MetaMCP registered: what was entered is sent as is
+    pre_registered: true,
   };
 
   if (oauth.client_secret && oauth.client_secret.trim() !== "") {

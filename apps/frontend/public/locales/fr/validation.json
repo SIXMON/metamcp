@@ -27,7 +27,8 @@
     "invalid": "L'endpoint d'autorisation doit être une URL valide"
   },
   "oauthTokenEndpoint": {
-    "invalid": "L'endpoint de jeton doit être une URL valide"
+    "invalid": "L'endpoint de jeton doit être une URL valide",
+    "required": "L'endpoint de jeton est obligatoire dès que l'endpoint d'autorisation est renseigné"
   },
   "namespaceName": {
     "required": "Le nom du namespace est obligatoire",

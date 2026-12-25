@@ -221,8 +221,8 @@ MetaMCP presents the address of its own document instead,
 an `https` address it can reach.
 
 Some enterprise SaaS providers — for example **Salesforce Hosted MCP**,
-Zendesk, ServiceNow, and Microsoft Graph — do **not** implement RFC 7591 and
-require you to register a client out-of-band, then plug the resulting
+Zendesk, ServiceNow, and everything behind Microsoft Entra — do **not**
+implement RFC 7591 and require you to register a client out-of-band, then plug the resulting
 `client_id` (and optionally `client_secret`) into MetaMCP.
 
 For those upstreams, expand the **"Pre-registered OAuth client (advanced)"**
@@ -233,10 +233,10 @@ fill in:
 | --- | --- |
 | `client_id` | The client identifier issued by the upstream's Connected App / OAuth app. Required when any other field in this section is set. |
 | `client_secret` | Confidential clients only. Public PKCE clients can leave this blank. |
-| `authorization_endpoint` | The upstream's `/authorize` URL. Most servers advertise this via the `.well-known/oauth-authorization-server` document and you can leave this blank. |
+| `authorization_endpoint` | The upstream's `/authorize` URL, used instead of the one the server announces. Most servers announce it and you can leave this blank. Parameters it holds (`?access_type=offline`) are kept. Needs `token_endpoint` too. |
 | `token_endpoint` | The upstream's `/token` URL. Same caveat as above. |
-| `scope` | Space-separated OAuth scopes (e.g. `api refresh_token offline_access`). |
-| `token_endpoint_auth_method` | `none` (default), `client_secret_basic`, or `client_secret_post`. |
+| `scope` | Space-separated OAuth scopes (e.g. `api refresh_token offline_access`), asked for instead of those the server announces. |
+| `token_endpoint_auth_method` | `none` (default), `client_secret_basic`, or `client_secret_post`. A secret is only sent with one of the last two. |
 
 MetaMCP **derives the `redirect_uri` server-side** from `APP_URL +
 "/fe-oauth/callback"`. You configure that exact value as one of the
@@ -265,6 +265,36 @@ to the authorization-code-with-PKCE flow.
 Configure your Connected App in Salesforce Setup with
 `https://<your-metamcp-host>/fe-oauth/callback` as a callback URL and the
 PKCE flow enabled for the same scopes.
+</Card>
+
+<Card title="Microsoft Entra example (Azure Resource Manager)" icon="microsoft">
+Microsoft hosts an MCP server for Azure at `https://mcp.management.azure.com`
+(in preview). Entra does not let MetaMCP register, so create the application
+yourself, in **App registrations**:
+
+1. Add the platform **Web**, with the redirect URI
+   `https://<your-metamcp-host>/fe-oauth/callback`. Not *Single-page
+   application*: Entra then refuses the token requests of the backend.
+2. Under **Certificates & secrets**, create a client secret and copy its value.
+3. Give the application the delegated permission the server asks for
+   (`MCP.Access` for Azure Resource Manager; [Microsoft's
+   guide](https://learn.microsoft.com/azure/azure-resource-manager/management/azure-resource-manager-mcp-other-clients)
+   says how to make it appear in your tenant). An administrator may have to
+   grant it.
+
+In MetaMCP, fill in the client ID and the secret, and choose
+`client_secret_post`. Leave the scope blank: the one the server announces is
+asked for. For an application limited to **your tenant only**, also fill in
+both endpoints, with your tenant ID:
+
+```
+https://login.microsoftonline.com/<tenant-id>/oauth2/v2.0/authorize
+https://login.microsoftonline.com/<tenant-id>/oauth2/v2.0/token
+```
+
+With Entra, MetaMCP asks for `offline_access` by itself, so that the
+connection is renewed without signing in again. Everyone who uses the server
+through MetaMCP acts as the account that signed in.
 </Card>
 
 <Warning>

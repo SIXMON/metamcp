@@ -20,7 +20,7 @@
 //
 // Acceptance criterion #3 from the OAuth-CORS-fix PR.
 
-import { ServerParameters } from "@repo/zod-types";
+import { entraScope, isEntraUrl, ServerParameters } from "@repo/zod-types";
 
 import { oauthSessionsRepository } from "../../db/repositories";
 import logger from "../../utils/logger";
@@ -140,6 +140,9 @@ async function doRefresh(
       `refresh_token=${redactToken(currentTokens.refresh_token)}`,
   );
 
+  const scope =
+    typeof currentTokens.scope === "string" ? currentTokens.scope : undefined;
+
   let newTokens: OAuthTokens;
   try {
     newTokens = await refreshAccessToken({
@@ -148,10 +151,9 @@ async function doRefresh(
       clientId,
       clientSecret,
       authMethod,
-      scope:
-        typeof currentTokens.scope === "string"
-          ? currentTokens.scope
-          : undefined,
+      // Else Entra gives no new refresh token, and the first one ends after
+      // 90 days
+      scope: isEntraUrl(tokenEndpoint) ? entraScope(scope) : scope,
     });
   } catch (error) {
     if (error instanceof UpstreamTokenError) {

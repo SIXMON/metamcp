@@ -15,6 +15,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useTranslations } from "@/hooks/useTranslations";
+import { getAppUrl } from "@/lib/env";
 
 interface AdvancedOAuthSectionProps {
   // Generic-typed form; the fields below must exist on the parent form.
@@ -74,6 +75,11 @@ export function AdvancedOAuthSection({
         >
           <p className="text-xs text-muted-foreground">
             {t("mcp-servers:advancedOauth.description")}
+          </p>
+          <p className="break-all text-xs text-muted-foreground">
+            {t("mcp-servers:advancedOauth.callbackUrl", {
+              url: `${getAppUrl()}/fe-oauth/callback`,
+            })}
           </p>
 
           <div className="flex flex-col gap-2">
@@ -152,6 +158,9 @@ export function AdvancedOAuthSection({
               placeholder="https://login.salesforce.com/services/oauth2/token"
               autoComplete="off"
             />
+            <p className="text-xs text-muted-foreground">
+              {t("mcp-servers:advancedOauth.endpointsHelp")}
+            </p>
             {errors.oauth_token_endpoint?.message && (
               <p className="text-sm text-red-500">
                 {errors.oauth_token_endpoint.message}

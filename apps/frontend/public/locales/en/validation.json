@@ -27,7 +27,8 @@
     "invalid": "Authorization endpoint must be a valid URL"
   },
   "oauthTokenEndpoint": {
-    "invalid": "Token endpoint must be a valid URL"
+    "invalid": "Token endpoint must be a valid URL",
+    "required": "Token endpoint is required when the authorization endpoint is set"
   },
   "namespaceName": {
     "required": "Namespace name is required",
